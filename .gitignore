@@ -1,5 +1,5 @@
 # ============================================================================
-# HiderBlog Source Control Boundary (ST95 R00.01 / SEC-05)
+# HiderBlog Source Control Boundary
 # Runtime configuration, databases, sessions, caches, backups, logs, uploads,
 # local private backups, and build artifacts MUST NOT be committed.
 # ============================================================================
@@ -26,6 +26,7 @@
 # Runtime public uploads and static mirror cache
 /public/uploads/*
 !/public/uploads/.gitkeep
+!/public/uploads/.htaccess
 /public/cache/
 
 # Database, secret, backup, and log extensions anywhere

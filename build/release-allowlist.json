@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "HiderBlog Clean Production Release Allowlist (ST95 R00.01 / SEC-05)",
+  "description": "HiderBlog Clean Production Release Allowlist",
   "include_files": [
     "config.example.php",
     "cron.php",
@@ -93,10 +93,6 @@
     "^tools(/.*)?$",
     "^tests(/.*)?$",
     "^dist(/.*)?$",
-    "^HiderBlog_Stable_95(/.*)?$",
-    "^0[0-7]_.*\\.md$",
-    "^02_DATABASE_SCHEMA\\.sql$",
-    "^PROGRESS_TRACKER\\.json$",
     "(^|/)(__MACOSX|\\.DS_Store|Thumbs\\.db|desktop\\.ini)$",
     "\\.(sqlite|sqlite3|sqlite-wal|sqlite-shm|db|log|bak|env|key|pem|hbenc|zip)$"
   ],

@@ -200,7 +200,6 @@ final class ReleaseSupport
 
             if ($mode === 'source' && (
                 str_starts_with($rel, '.local-private/')
-                || str_starts_with($rel, 'HiderBlog_Stable_95/')
                 || str_starts_with($rel, 'dist/')
             )) {
                 continue;

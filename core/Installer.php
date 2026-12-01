@@ -931,7 +931,6 @@ final class Installer
     {
         $candidates = [
             $this->basePath . '/core/Database/schema.sql',
-            $this->basePath . '/02_DATABASE_SCHEMA.sql',
         ];
 
         foreach ($candidates as $path) {

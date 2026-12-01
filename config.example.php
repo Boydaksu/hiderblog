@@ -41,7 +41,7 @@ return [
         'page_ttl' => 3600,
         'litespeed_enabled' => true,
         'litespeed_ttl' => 3600,
-        'public_mirror' => false, // ST95 R00.03: fail-closed until R01.08 (SEC-13) cache partitioning
+        'public_mirror' => false, // Statik disk aynası kapalı: önbellek PHP CachePolicy üzerinden sunulur
     ],
     'safety' => [
         'allow_unsigned_updates' => false,       // ST95 R00.03: re-enable in R02.04 (SEC-08) after Ed25519 manifest signing

@@ -407,22 +407,28 @@ try {
         json_encode(['run1' => $pseudoRun1['ran'], 'run1_stopped' => $pseudoRun1['bounded_stopped'], 'run2' => $pseudoRun2['ran'], 'c1' => $customRanAfter1, 'c2' => $customRanAfter2]),
     );
 
-    // Budget cutoff check (explicit timeBudgetMs=1.0ms with 2x 3ms slow jobs)
+    // Budget cutoff check (explicit timeBudgetMs=1.0ms with 2x 3.5ms slow jobs).
+    // Uses an isolated Cron holding only the slow jobs so the result does not depend on how fast
+    // the built-in jobs happen to run on the host machine (previously flaky on fast hardware).
     $slowCount = 0;
-    $cron->registerJob('r0108_slow_1', 'Slow 1', 'Test', 60, static function () use (&$slowCount): array {
+    $budgetCron = new Cron($app->make(Database::class), $app->make(Config::class));
+    $budgetCron->registerJob('r0108_slow_1', 'Slow 1', 'Test', 60, static function () use (&$slowCount): array {
         usleep(3500);
         $slowCount++;
         return ['summary' => 's1'];
     });
-    $cron->registerJob('r0108_slow_2', 'Slow 2', 'Test', 60, static function () use (&$slowCount): array {
+    $budgetCron->registerJob('r0108_slow_2', 'Slow 2', 'Test', 60, static function () use (&$slowCount): array {
         usleep(3500);
         $slowCount++;
         return ['summary' => 's2'];
     });
-    $budgetReport = $cron->runDue(trigger: 'pseudo', force: true, maxJobs: 10, timeBudgetMs: 1.0);
+    $budgetReport = $budgetCron->runDue(trigger: 'pseudo', force: true, maxJobs: 10, timeBudgetMs: 1.0);
     $assert(
         'perf01_pseudo_cron_respects_time_budget_cutoff',
-        $budgetReport['bounded_stopped'] === true && $budgetReport['ran'] === 1,
+        $budgetReport['bounded_stopped'] === true
+            && $budgetReport['ran'] === 1
+            && $slowCount === 1
+            && ($budgetReport['jobs']['r0108_slow_2']['reason'] ?? '') === 'time_budget_exceeded',
         'ran=' . $budgetReport['ran'] . ', stopped=' . ($budgetReport['bounded_stopped'] ? '1' : '0'),
     );
 

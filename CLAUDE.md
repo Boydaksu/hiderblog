@@ -1,0 +1,32 @@
+# HiderBlog2
+
+Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** (cPanel/FTP, root/SSH/Composer/Node gerekmez). Aktif plan ve kararlar: `DEVIR_RAPORU.md`. Değişiklik geçmişi: `CHANGELOG.md`.
+
+## Komutlar
+- Tüm testler: `php tools/test_runner.php` (JSON için `--json`, tek paket için `--only=lint|r00.01|…|r01.08`)
+  - `r00.01` temiz release ZIP'ini (`dist/`) üretir; `r00.02` bu ZIP'i kullanır. Tek başına `r00.02` koşacaksan önce `r00.01`'i çalıştır.
+  - Ekran görüntüleri için Chrome/Edge otomatik bulunur (`HB_CHROME_PATH` ile değiştirilebilir); tarayıcı yoksa atlanır.
+- Release: `php tools/build_clean_release.php` → `php tools/verify_release_zip.php`
+- Secret tarama: `php tools/secret_scan.php --target=. --mode=source`
+- Yerel sunucu: `php -S 127.0.0.1:8080 -t public public/index.php` (config: `config.php`, gitignore'lu)
+- Ortam: ServBay (PHP 8.4, MariaDB, nginx), SQLite `storage/database.sqlite`
+
+## Dizinler
+- `core/`: çekirdek (App/DI, Router, Database + QueryBuilder, Auth, Security/*, Content/*, Cache, Cron, Media, SEO, Admin controller'ları)
+- `modules/`: opsiyonel modüller (ads, affiliate, newsletter, wp_importer, ve dondurulacaklar: ai_assistant, webhooks, analytics)
+- `themes/default`: ön yüz teması; `public/`: tek web kökü (index.php, assets, uploads)
+- `storage/`: çalışma verisi (DB, cache, session, log, `test-output/`); hiçbiri commit edilmez
+- `tests/`: kabul testleri (`rXX_YY_*.php`, eski iş numaralarıyla adlandırılmış); yeni testler `tests/<alan>/` altına
+- `tools/`: test runner, release builder, secret scan, SBOM; `build/`: release allowlist + manifestler
+
+## Kurallar
+- Üretimde sıfır bağımlılık. Geliştirme araçları serbest, ama release ZIP'ine girmez.
+- SQL her zaman QueryBuilder ya da parametreli sorgu ile. HTML çıktısı escape edilir, kullanıcı HTML'i `HtmlSanitizer`'dan geçer.
+- Yetki kontrolü `AuthorizationPolicy`'de, içerik görünürlüğü `ContentAccessPolicy`'de; controller'larda kopyalanmaz.
+- Dış HTTP isteği yalnızca `SafeHttpClient` ile. Riskli özellikler `SafetyFlags` ile kapalı başlar.
+- Commit öncesi `php tools/test_runner.php` yeşil olmalı. Commit mesajları Türkçe, kısa.
+- Kod yorumlarındaki `ST95`, `R01.xx`, `SEC-xx` etiketleri eski bir sürecin izleridir; dosyaya dokunurken sadeleştirilebilir.
+
+## Bilinen açıklar (sıradaki aşamalar)
+- Migration defteri yok: yerel `storage/database.sqlite` R01 migration'larını içermiyor (`audit_logs.correlation_id`, `users.totp_secret` genişliği). Aşama 2'de çözülecek.
+- Admin HTML'i controller'ların içinde, şablon katmanı yok (Aşama 4).

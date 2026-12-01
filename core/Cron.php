@@ -134,7 +134,7 @@ final class Cron
                 $report = $nl->processQueueBatch(null, $nowTs);
 
                 $summary = match (true) {
-                    !empty($report['blocked']) => '[PAUSED/R02.01] Otomatik e-bülten gönderimi güvenlik kilidiyle duraklatıldı (kuyruk korundu)',
+                    !empty($report['blocked']) => '[DURAKLATILDI] Otomatik e-bülten gönderimi güvenlik kilidiyle duraklatıldı (kuyruk korundu)',
                     $report['throttled'] => sprintf('Saatlik limit dolu (%d/%d)', $report['sent_last_hour'], $nl->hourlyLimit),
                     default => sprintf('%d gönderildi, %d yeniden denenecek, %d hatalı', $report['sent'], $report['retried'], $report['failed']),
                 };
@@ -162,7 +162,7 @@ final class Cron
             handler: static function () use ($app): array {
                 if (!SafetyFlags::fromConfig($app->config)->outboundHttpAllowed()) {
                     return [
-                        'summary' => '[PAUSED/R02.01] SSRF koruması nedeniyle otomatik dış link taraması duraklatıldı',
+                        'summary' => '[DURAKLATILDI] SSRF koruması nedeniyle otomatik dış link taraması duraklatıldı',
                         'report' => [
                             'checked' => 0,
                             'broken' => 0,

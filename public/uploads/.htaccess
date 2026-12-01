@@ -1,0 +1,32 @@
+# ==============================================================================
+# HiderBlog Uploads Security Rules (ST95 R01.06 / SEC-06)
+# Explicitly disables script execution (PHP, CGI, SSI, Python, Perl) inside uploads/.
+# ==============================================================================
+
+Options -ExecCGI -Indexes -Includes
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+<IfModule mod_mime.c>
+    RemoveHandler .php .php3 .php4 .php5 .php7 .php8 .phtml .phar .cgi .pl .py .rb .sh
+    RemoveType .php .php3 .php4 .php5 .php7 .php8 .phtml .phar
+</IfModule>
+
+<FilesMatch "\.(?i:php[0-9]?|pht|phtml|phps|phar|cgi|pl|py|rb|sh|asp|aspx|jsp|shtml|htaccess|user\.ini)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>
