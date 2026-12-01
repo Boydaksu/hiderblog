@@ -399,6 +399,12 @@ HTML;
                 'href' => $adminBase . '/series',
             ];
             $items[] = [
+                'id' => 'menus',
+                'section' => 'İçerik',
+                'label' => 'Menü',
+                'href' => $adminBase . '/menus',
+            ];
+            $items[] = [
                 'id' => 'comments',
                 'section' => 'İçerik',
                 'label' => 'Yorumlar',

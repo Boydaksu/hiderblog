@@ -10,6 +10,7 @@ use Core\Auth\User;
 use Core\Config;
 use Core\Content\ContentRenderer;
 use Core\Content\PostRepository;
+use Core\Content\PostVersionConflict;
 use Core\Content\PublicationException;
 use Core\Content\PublicationService;
 use Core\Content\SeriesRepository;
@@ -192,7 +193,10 @@ final class PostController
                 $input['status'] = $targetStatus->value;
             }
 
-            $this->posts->update($id, $input, $user->id);
+            $expected = isset($input['expected_version']) && $input['expected_version'] !== '' ? (int) $input['expected_version'] : null;
+            unset($input['expected_version']);
+            $this->posts->update($id, $input, $user->id, $expected);
+            $this->posts->clearAutosave($id, $user->id);
             $updated = $this->posts->findById($id);
 
             $this->auth->recordAudit($user->id, 'post.update', $type->value, $id, [
@@ -208,6 +212,26 @@ final class PostController
             $this->session->flash('success', $type->label() . ' güncellendi.');
 
             return Response::redirect($this->config->adminPath . '/' . $type->routeSegment() . '/' . $id . '/edit', HttpStatus::SEE_OTHER);
+        } catch (PostVersionConflict $conflict) {
+            $current = $conflict->current;
+            if ($request->wantsJson) {
+                return Response::json([
+                    'ok' => false,
+                    'conflict' => true,
+                    'error' => $conflict->getMessage(),
+                    'current_version' => (int) ($current['lock_version'] ?? 0),
+                    'updated_at' => $current['updated_at'] ?? null,
+                ], HttpStatus::CONFLICT);
+            }
+
+            // Keep the editor's text on screen; saving again now deliberately overwrites the newer
+            // version (which stays recoverable in the revision history).
+            $this->session->flash('error', sprintf(
+                'Bu içerik siz düzenlerken %s (UTC) tarihinde başka biri tarafından kaydedildi. Sizin metniniz aşağıda duruyor. Yeniden kaydederseniz onların sürümü revizyon geçmişine alınır ve sizinki kaydedilir.',
+                (string) ($current['updated_at'] ?? '?'),
+            ));
+
+            return $this->renderForm($request, $type, array_merge($existing, $input, ['lock_version' => (int) ($current['lock_version'] ?? 0)]), HttpStatus::CONFLICT);
         } catch (PublicationException | AuthorizationException $e) {
             if ($request->wantsJson) {
                 return Response::json(['ok' => false, 'error' => $e->getMessage()], HttpStatus::FORBIDDEN);
@@ -356,6 +380,41 @@ final class PostController
         $this->session->flash('success', $type->label() . ' kalıcı olarak silindi.');
 
         return Response::redirect($this->config->adminPath . '/' . $type->routeSegment() . '?status=trash', HttpStatus::SEE_OTHER);
+    }
+
+    /**
+     * Saves (or with ?discard=1 removes) the editor's unsaved state. JSON only.
+     */
+    public function autosave(Request $request): Response
+    {
+        $id = (int) $request->routeParam('id', 0);
+        $post = $this->posts->findById($id);
+        $user = $this->auth->user();
+        if ($post === null || $user === null) {
+            return Response::json(['ok' => false, 'error' => 'İçerik bulunamadı.'], HttpStatus::NOT_FOUND);
+        }
+        if (!$this->policy->decide($user, 'post.edit', $post)->allowed) {
+            return Response::json(['ok' => false, 'error' => 'Yetkiniz yok.'], HttpStatus::FORBIDDEN);
+        }
+
+        if ((string) ($request->input('discard') ?? '') === '1') {
+            $this->posts->clearAutosave($id, $user->id);
+
+            return Response::json(['ok' => true, 'discarded' => true])->withNoCache();
+        }
+
+        try {
+            $saved = $this->posts->saveAutosave($id, $user->id, $request->allInput(), (int) ($post['lock_version'] ?? 0));
+        } catch (InvalidArgumentException $e) {
+            return Response::json(['ok' => false, 'error' => $e->getMessage()], HttpStatus::UNPROCESSABLE_ENTITY);
+        }
+
+        return Response::json([
+            'ok' => $saved,
+            'saved_at' => gmdate('c'),
+            // Tells the editor someone else saved in the meantime (its next real save will conflict).
+            'stale' => isset($post['lock_version']) && (string) ($request->input('expected_version') ?? '') !== '' && (int) $request->input('expected_version') !== (int) $post['lock_version'],
+        ])->withNoCache();
     }
 
     public function restoreRevision(Request $request): Response
@@ -773,15 +832,19 @@ HTML;
         // Revisions card (rendered outside main <form> to avoid nested <form> HTML error!)
         $revisionsHtml = '';
         if ($isEdit) {
-            $revs = $this->posts->revisions($postId);
+            $revs = $this->posts->revisions($postId, 30);
             if ($revs === []) {
-                $revsBody = '<div class="empty-state">Henüz kaydedilmiş revizyon yok (başlık/içerik değiştikçe en fazla son 5 sürüm saklanır).</div>';
+                $revsBody = '<div class="empty-state">Henüz revizyon yok. Her kayıtta önceki sürüm burada saklanır.</div>';
             } else {
                 $revsBody = '<div class="stack-sm">';
                 foreach ($revs as $rev) {
                     $revId = (int) $rev['id'];
+                    $reasonLabel = match ((string) ($rev['reason'] ?? '')) {
+                        'before_restore' => ' &bull; geri yüklemeden önceki hal',
+                        default => '',
+                    };
                     $revsBody .= sprintf(
-                        '<div class="rev-item"><div><strong>%s</strong><div class="sub-path">%s &bull; %s</div></div>'
+                        '<div class="rev-item"><div><strong>%s</strong><div class="sub-path">%s &bull; %s' . $reasonLabel . '</div></div>'
                         . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s">'
                         . '<button type="submit" class="btn btn-ghost btn-sm">Geri Yükle</button></form></div>',
                         $e((string) $rev['title']),
@@ -794,7 +857,25 @@ HTML;
                 $revsBody .= '</div>';
             }
 
-            $revisionsHtml = '<section class="card"><div class="card-header"><h2 class="card-title">Revizyon Geçmişi (Son ' . PostRepository::MAX_REVISIONS . ' Sürüm)</h2></div>' . $revsBody . '</section>';
+            $revisionsHtml = '<section class="card"><div class="card-header"><h2 class="card-title">Revizyon Geçmişi</h2><span class="badge badge-neutral">' . count($revs) . '</span></div>' . $revsBody . '</section>';
+        }
+
+        // Optimistic locking + autosave wiring for the editor form
+        $versionField = $isEdit && array_key_exists('lock_version', $post)
+            ? '<input type="hidden" name="expected_version" value="' . (int) $post['lock_version'] . '">'
+            : '';
+        $autosaveAttrs = $isEdit
+            ? ' data-autosave-url="' . $e($baseUrl . '/' . $postId . '/autosave') . '" data-autosave-key="hb-draft-' . $postId . '"'
+            : ' data-autosave-key="hb-draft-new-' . $e($segment) . '"';
+        $autosaveBanner = '';
+        if ($isEdit) {
+            $draft = $this->posts->findAutosave($postId, $user->id);
+            if ($draft !== null && (string) $draft['updated_at'] > (string) ($post['updated_at'] ?? '')) {
+                $autosaveBanner = '<div class="alert alert-warn" role="status" data-autosave-restore=\'' . $e((string) json_encode($draft['payload'], JSON_UNESCAPED_UNICODE)) . '\'>'
+                    . '<span><strong>Kaydedilmemiş değişiklikler bulundu</strong> (' . $e((string) $draft['updated_at']) . ' UTC). '
+                    . '<button type="button" class="btn btn-ghost btn-sm" data-autosave-apply>Geri yükle</button> '
+                    . '<button type="button" class="btn btn-ghost btn-sm" data-autosave-discard>Yok say</button></span></div>';
+            }
         }
 
         $taxonomyCards = '';
@@ -862,8 +943,10 @@ HTML;
             . '</div>';
 
         $content = <<<HTML
-<form method="post" action="{$e($formAction)}" class="editor-grid">
+{$autosaveBanner}
+<form method="post" action="{$e($formAction)}" class="editor-grid" data-editor-form{$autosaveAttrs}>
 <input type="hidden" name="_csrf" value="{$e($csrf)}">
+{$versionField}
 
 <div class="stack-md">
 <section class="card stack-md">
@@ -910,7 +993,12 @@ HTML;
 <button type="button" data-md-action="ul" title="Madde listesi">Liste</button>
 <button type="button" data-md-action="ol" title="Numaralı liste">1. Liste</button>
 <button type="button" data-md-action="quote" title="Alıntı">Alıntı</button>
-<button type="button" data-md-action="callout" title="İpucu / Uyarı kutusu">Kutu</button>
+<button type="button" data-md-action="callout" title="İpucu kutusu (:::tip)">İpucu</button>
+<button type="button" data-md-action="warning" title="Uyarı kutusu (:::warning)">Uyarı</button>
+<button type="button" data-md-action="summary" title="Özet kutusu (:::summary)">Özet</button>
+<button type="button" data-md-action="faq" title="Sıkça sorulan sorular (:::faq)">SSS</button>
+<button type="button" data-md-action="steps" title="Adım adım (:::steps)">Adımlar</button>
+<button type="button" data-md-action="proscons" title="Artılar / eksiler (:::pros / :::cons)">Artı/Eksi</button>
 <button type="button" data-md-action="link" title="Bağlantı (Ctrl+K)">Link</button>
 <button type="button" data-md-action="image" title="Görsel">Görsel</button>
 <button type="button" data-md-action="table" title="Tablo">Tablo</button>
@@ -1019,7 +1107,7 @@ HTML;
 
         return $this->view->render($heading, $content, $user, [
             'activeNav' => $segment,
-            'headExtra' => '<script src="/assets/editor.js" defer></script>',
+            'headExtra' => '<script src="/assets/editor.js" defer></script><script src="/assets/autosave.js" defer></script>',
         ])->withStatus($status);
     }
 

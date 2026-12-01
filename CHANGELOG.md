@@ -1,5 +1,36 @@
 # Değişiklik Günlüğü
 
+## Aşama 4: Yayıncılık çekirdeği (2026-12-01)
+- **Revizyonlar:**
+  - Artık tam anlık görüntü tutuluyor: başlık, özet, içerik, format, SEO başlık/açıklama ve kapak görseli.
+  - Eskiden en fazla 5 revizyon tutuluyordu; artık son 50 saklanıyor (`content.revisions_keep` ile değiştirilebilir).
+  - Geri yükleme bütün alanları geri getiriyor; geri yüklemeden önceki hal de revizyon olarak kalıyor, yani geri yükleme de geri alınabiliyor.
+- **Çakışma koruması:**
+  - `posts.lock_version` ile iyimser kilit eklendi; iki sekmede düzenlenen bir yazıda eski sürümden yapılan kayıt artık sessizce üzerine yazmıyor.
+  - Böyle bir kayıtta 409 dönüyor ve editördeki metin ekranda korunuyor.
+  - Bilinçli olarak tekrar kaydetmek mümkün; o durumda diğer kişinin sürümü revizyon geçmişine giriyor.
+- **Otomatik kayıt:**
+  - Değişiklikler anında tarayıcıya, 20 saniyede bir sunucuya taslak olarak kaydediliyor (`autosaves` tablosu). Yayındaki yazı bu taslakla değişmiyor.
+  - Sayfadan kaydetmeden çıkarken uyarı veriliyor; kaydedilmemiş bir taslak varsa "Geri yükle / Yok say" seçeneği sunuluyor (`public/assets/autosave.js`).
+- **Markdown özel blokları:**
+  - Yeni bloklar: `:::tip`, `:::warning`, `:::info`, `:::important`, `:::summary`, `:::faq` (### soru), `:::steps` (### adım), `:::pros` ve `:::cons`.
+  - Bloklar iç içe kullanılabiliyor; bilinmeyen bir tür düz metin olarak kalıyor.
+  - Editör araç çubuğuna bu bloklar için düğmeler eklendi; temada stilleri var.
+- **Site içi arama:**
+  - `/{dil}/ara?q=` (ayrıca `/search`) adresinden çalışıyor; başlıkta arama kutusu var.
+  - Kilitli içeriklerin gövdesinde arama yapılmıyor; `%` ve `_` gibi joker karakterler düz metin olarak aranıyor.
+  - Arama sayfaları noindex ve önbelleğe alınmıyor.
+- **Yazar sayfası:**
+  - `/{dil}/author/{slug}` adresinde biyografi, avatar, sosyal bağlantılar ve yazılar gösteriliyor; ProfilePage JSON-LD üretiliyor.
+  - Adres giriş kullanıcı adını değil ayrı bir `author_slug`'ı kullanıyor (migration 0005).
+  - Yazı sayfasındaki yazar adı bu sayfaya bağlanıyor.
+- **Menü yönetimi:** admin → Menü. Dile özel ya da tüm dillere ortak bağlantılar eklenebiliyor; güvensiz bağlantılar (ör. `javascript:`) reddediliyor. Menü boşsa ilk 6 kategori gösteriliyor.
+- **Hata düzeltmesi:** kategori ve etiket arşivleri sayfalanıyordu ama sayfa bağlantıları hiç gösterilmiyordu; artık ortak bir sayfalama parçası var.
+- **Testler:**
+  - `tests/content/publishing_test.php` (32 kontrol).
+  - Zamanlanmış yayının cron ile doğru yayınlandığı bu testte doğrulandı.
+- **Taşınan iş:** admin HTML'ini şablonlara ayırma işi Aşama 6'ya alındı.
+
 ## Aşama 3: İş kuyruğu (2026-12-01)
 - **`core/Jobs/JobQueue.php`:** veritabanı tabanlı kalıcı kuyruk (`jobs` tablosu, migration 0003).
   - Kiralama (lease): ölen bir işçinin işi süre dolunca başka bir işçi tarafından alınır.

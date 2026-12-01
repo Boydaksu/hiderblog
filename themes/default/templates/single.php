@@ -31,7 +31,11 @@ $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 <header class="article-header">
 <h1><?= $e((string) $post['title']) ?></h1>
 <div class="meta-row">
+<?php if (($authorUrl ?? '') !== ''): ?>
+<a href="<?= $e((string) $authorUrl) ?>" rel="author"><?= $e((string) ($post['author_name'] ?? 'Editör')) ?></a>
+<?php else: ?>
 <span><?= $e((string) ($post['author_name'] ?? 'Editör')) ?></span>
+<?php endif; ?>
 <?php if (!empty($post['published_at'])): ?>
 <span>&bull;</span>
 <time datetime="<?= $e((string) $post['published_at']) ?>"><?= $e(substr((string) $post['published_at'], 0, 10)) ?></time>

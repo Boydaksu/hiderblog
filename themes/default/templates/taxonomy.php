@@ -33,6 +33,7 @@ $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 ]) ?>
 <?php endforeach; ?>
 </section>
+<?= $partial('partials/pagination.php', ['listing' => $listing, 'paginationBase' => $paginationBase ?? '?']) ?>
 <?php endif; ?>
 <?php if ($hasSidebar): ?></div><div class="sidebar-col"><?= $sidebarAdsHtml ?></div></div><?php endif; ?>
 </div>

@@ -6,6 +6,7 @@ namespace Core\Controllers;
 
 use Core\App;
 use Core\Config;
+use Core\Content\AuthorRepository;
 use Core\Content\CommentEngine;
 use Core\Content\ContentAccessPolicy;
 use Core\Content\ContentLocker;
@@ -26,6 +27,7 @@ use Core\Response;
 use Core\Security\SafetyFlags;
 use Core\SeoEngine;
 use Core\ThemeManager;
+use Core\Themes\SiteMenu;
 use Modules\Ads\AdManager;
 use Modules\Ads\AdPosition;
 use Modules\Analytics\AnalyticsEngine;
@@ -53,7 +55,100 @@ final class FrontController
         private readonly App $app,
         private readonly SeriesRepository $series,
         private readonly ?ContentAccessPolicy $accessPolicy = null,
+        private readonly ?AuthorRepository $authors = null,
+        private readonly ?SiteMenu $menu = null,
     ) {}
+
+    /**
+     * Site search: /{lang}/ara?q=… (also /{lang}/search). Not indexed, not cached.
+     */
+    public function search(Request $request): Response
+    {
+        $lang = strtolower((string) $request->routeParam('lang', $this->config->defaultLocale));
+        if (!in_array($lang, $this->configuredLocales(), true)) {
+            return $this->seo->handleFallback($request);
+        }
+
+        $query = trim((string) ($request->queryParam('q') ?? ''));
+        $page = max(1, (int) ($request->queryParam('page') ?? 1));
+        $listing = $this->posts->searchPublished($query, $lang, $page);
+        $e = static fn(string $v): string => Response::escape($v);
+        $title = $lang === 'en' ? 'Search' : 'Arama';
+        $headTags = '<title>' . $e(($query !== '' ? $query . ' – ' : '') . $title . ' | ' . $this->seo->siteName) . '</title>' . "\n"
+            . '<meta name="robots" content="noindex, follow">';
+
+        $html = $this->themes->render('templates/search.php', [
+            'lang' => $lang,
+            'locales' => $this->configuredLocales(),
+            'siteName' => $this->seo->siteName,
+            'navCategories' => $this->navCategories($lang),
+            'navItems' => $this->navItems($lang),
+            'headTags' => $headTags,
+            'query' => $query,
+            'listing' => $listing,
+            'cardPictures' => $this->renderCardPictures($listing['items']),
+            'paginationBase' => '/' . $lang . '/ara?' . http_build_query(['q' => $query]) . '&',
+            'analyticsBeacon' => $this->analytics->renderBeaconSnippet(null),
+        ]);
+
+        return Response::html($html, HttpStatus::OK)
+            ->withHeader('X-Robots-Tag', 'noindex, follow')
+            ->withNoCache();
+    }
+
+    /**
+     * Author profile + their published posts: /{lang}/author/{slug}.
+     */
+    public function author(Request $request): Response
+    {
+        $lang = strtolower((string) $request->routeParam('lang', $this->config->defaultLocale));
+        $author = $this->authors?->findBySlug(strtolower((string) $request->routeParam('slug', '')));
+        if ($author === null || !in_array($lang, $this->configuredLocales(), true)) {
+            return $this->seo->handleFallback($request);
+        }
+
+        $page = max(1, (int) ($request->queryParam('page') ?? 1));
+        $listing = $this->authors->publishedPosts($author['id'], $lang, $page);
+        $e = static fn(string $v): string => Response::escape($v);
+        $canonical = $this->seo->siteUrl . '/' . $lang . '/author/' . $author['slug'] . ($listing['current_page'] > 1 ? '?page=' . $listing['current_page'] : '');
+        $bio = trim($author['bio']);
+        $personLd = [
+            '@context' => 'https://schema.org',
+            '@type' => 'ProfilePage',
+            'mainEntity' => array_filter([
+                '@type' => 'Person',
+                'name' => $author['display_name'],
+                'description' => $bio !== '' ? mb_substr($bio, 0, 300) : null,
+                'image' => $author['avatar_url'] !== '' ? $author['avatar_url'] : null,
+                'sameAs' => $author['social_links'] !== [] ? array_values($author['social_links']) : null,
+                'url' => $canonical,
+            ]),
+        ];
+        $headTags = '<title>' . $e($author['display_name'] . ' | ' . $this->seo->siteName) . '</title>' . "\n"
+            . ($bio !== '' ? '<meta name="description" content="' . $e(mb_substr($bio, 0, 300)) . '">' . "\n" : '')
+            . '<link rel="canonical" href="' . $e($canonical) . '">' . "\n"
+            // Only empty author archives are kept out of the index (thin content).
+            . ($listing['total'] === 0 ? '<meta name="robots" content="noindex, follow">' . "\n" : '')
+            . '<script type="application/ld+json">' . json_encode($personLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';
+
+        $html = $this->themes->render('templates/author.php', [
+            'lang' => $lang,
+            'locales' => $this->configuredLocales(),
+            'siteName' => $this->seo->siteName,
+            'navCategories' => $this->navCategories($lang),
+            'navItems' => $this->navItems($lang),
+            'headTags' => $headTags,
+            'author' => $author,
+            'listing' => $listing,
+            'cardPictures' => $this->renderCardPictures($listing['items']),
+            'paginationBase' => '/' . $lang . '/author/' . $author['slug'] . '?',
+            'analyticsBeacon' => $this->analytics->renderBeaconSnippet(null),
+        ]);
+
+        return Response::html($html, HttpStatus::OK)
+            ->withCacheControl(1800)
+            ->withLiteSpeedCache(1800, ['author:' . $author['id'], 'lang:' . $lang]);
+    }
 
     public function homeDefault(Request $request): Response
     {
@@ -205,8 +300,10 @@ final class FrontController
             'locales' => $this->configuredLocales(),
             'siteName' => $this->seo->siteName,
             'navCategories' => $this->navCategories($lang),
+            'navItems' => $this->navItems($lang),
             'headTags' => $headTags,
             'post' => $post,
+            'authorUrl' => ($authorSlug = $this->authors?->slugFor((int) ($post['author_id'] ?? 0))) !== null ? '/' . $lang . '/author/' . $authorSlug : '',
             'rendered' => $rendered,
             'heroPicture' => $heroPicture,
             'seriesNav' => $seriesNav,
@@ -287,6 +384,7 @@ final class FrontController
             'locales' => $this->configuredLocales(),
             'siteName' => $siteName,
             'navCategories' => $this->navCategories($lang),
+            'navItems' => $this->navItems($lang),
             'headTags' => $headTags,
             'series' => $series,
             'chapters' => $chapters,
@@ -345,6 +443,7 @@ final class FrontController
             'siteName' => $siteName,
             'siteDescription' => $siteDesc,
             'navCategories' => $this->navCategories($lang),
+            'navItems' => $this->navItems($lang),
             'headTags' => $headTags,
             'listing' => $listing,
             'cardPictures' => $cardPictures,
@@ -397,9 +496,11 @@ final class FrontController
             'locales' => $this->configuredLocales(),
             'siteName' => $siteName,
             'navCategories' => $this->navCategories($lang),
+            'navItems' => $this->navItems($lang),
             'headTags' => $headTags,
             'taxonomy' => $taxonomy,
             'listing' => $listing,
+            'paginationBase' => '/' . $lang . '/' . $type->value . '/' . (string) $taxonomy['slug'] . '?',
             'cardPictures' => $this->renderCardPictures($listing['items']),
             'sidebarAdsHtml' => $sidebarAdsHtml,
             'analyticsBeacon' => $this->analytics->renderBeaconSnippet(null),
@@ -439,6 +540,24 @@ final class FrontController
         }
 
         return $map;
+    }
+
+    /**
+     * Primary navigation: the menu from the admin panel, or the top categories when none is set.
+     *
+     * @return list<array{label: string, href: string}>
+     */
+    private function navItems(string $lang): array
+    {
+        $items = $this->menu?->forLang($lang) ?? [];
+        if ($items !== []) {
+            return $items;
+        }
+
+        return array_map(
+            static fn(array $c): array => ['label' => (string) $c['name'], 'href' => '/' . (string) $c['lang'] . '/category/' . (string) $c['slug']],
+            $this->navCategories($lang),
+        );
     }
 
     /**

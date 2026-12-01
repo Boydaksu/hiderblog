@@ -570,6 +570,7 @@ final class Installer
                     );
                 }
             });
+            (new \Core\Content\AuthorRepository($db))->assignMissingSlugs();
 
             if ($db->driver === DatabaseDriver::SQLITE) {
                 $pdo = $db->connect();

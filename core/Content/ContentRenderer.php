@@ -115,6 +115,31 @@ final class ContentRenderer
                 continue;
             }
 
+            // 1b. Custom block container: ":::type Optional title" ... ":::"
+            if (preg_match('/^:::\s*([a-z]+)\s*(.*)$/i', $trimmed, $dirMatch) === 1 && isset(self::DIRECTIVES[strtolower($dirMatch[1])])) {
+                $type = strtolower($dirMatch[1]);
+                $title = trim($dirMatch[2]);
+                $bodyLines = [];
+                $depth = 1;
+                $i++;
+                while ($i < $count) {
+                    $inner = trim($lines[$i]);
+                    if (preg_match('/^:::\s*[a-z]+/i', $inner) === 1) {
+                        $depth++;
+                    } elseif ($inner === ':::') {
+                        $depth--;
+                        if ($depth === 0) {
+                            $i++;
+                            break;
+                        }
+                    }
+                    $bodyLines[] = $lines[$i];
+                    $i++;
+                }
+                $out[] = $this->renderDirective($type, $title, implode("\n", $bodyLines));
+                continue;
+            }
+
             // 2. ATX Headings (# to ######)
             if (preg_match('/^(#{1,6})\s+(.+?)\s*#*$/', $trimmed, $hMatch) === 1) {
                 $level = strlen($hMatch[1]);
@@ -242,6 +267,7 @@ final class ContentRenderer
                     || preg_match('/^[-*+]\s+/', $cur) === 1
                     || preg_match('/^\d+\.\s+/', $cur) === 1
                     || preg_match('/^(?:\[paywall\]|<!--\s*(?:paywall|more)\s*-->)$/i', $cur) === 1
+                    || ($paraLines !== [] && preg_match('/^:::\s*([a-z]+)/i', $cur, $dm) === 1 && isset(self::DIRECTIVES[strtolower($dm[1])]))
                 ) {
                     break;
                 }
@@ -255,6 +281,87 @@ final class ContentRenderer
         }
 
         return implode("\n", $out);
+    }
+
+    /** Supported ":::type" containers and their default (Turkish) titles. */
+    private const array DIRECTIVES = [
+        'info' => 'Bilgi',
+        'note' => 'Not',
+        'tip' => 'İpucu',
+        'important' => 'Önemli',
+        'warning' => 'Uyarı',
+        'summary' => 'Özet',
+        'faq' => 'Sıkça Sorulan Sorular',
+        'steps' => 'Adım Adım',
+        'pros' => 'Artılar',
+        'cons' => 'Eksiler',
+    ];
+
+    /**
+     * Renders a ":::type" container. Bodies are Markdown (nesting allowed); everything is escaped
+     * by the regular Markdown path, so containers cannot inject raw HTML.
+     */
+    private function renderDirective(string $type, string $title, string $body): string
+    {
+        $label = Response::escape($title !== '' ? $title : self::DIRECTIVES[$type]);
+
+        switch ($type) {
+            case 'info':
+            case 'note':
+            case 'tip':
+            case 'important':
+            case 'warning':
+                $tone = $type === 'info' ? 'note' : $type;
+
+                return sprintf('<aside class="callout callout-%s"><strong class="callout-title">%s</strong>%s</aside>', $tone, $label, $this->markdownToHtml($body));
+
+            case 'summary':
+                return sprintf('<aside class="summary-box"><strong class="summary-title">%s</strong>%s</aside>', $label, $this->markdownToHtml($body));
+
+            case 'faq':
+                // "### Question" lines start items; the text until the next one is the answer.
+                $items = '';
+                foreach (preg_split('/^###\s+/m', "\n" . trim($body)) ?: [] as $chunk) {
+                    $chunk = trim($chunk);
+                    if ($chunk === '') {
+                        continue;
+                    }
+                    [$question, $answer] = array_pad(explode("\n", $chunk, 2), 2, '');
+                    if (trim($answer) === '') {
+                        continue;
+                    }
+                    $items .= sprintf(
+                        '<details class="faq-item"><summary>%s</summary><div class="faq-answer">%s</div></details>',
+                        $this->parseInline(trim($question)),
+                        $this->markdownToHtml($answer),
+                    );
+                }
+
+                return sprintf('<section class="faq-block"><h2 class="faq-title">%s</h2>%s</section>', $label, $items);
+
+            case 'steps':
+                // "### Step title" lines start steps; plain lists also work.
+                if (preg_match('/^###\s+/m', $body) !== 1) {
+                    return sprintf('<section class="steps-block"><strong class="steps-title">%s</strong>%s</section>', $label, $this->markdownToHtml($body));
+                }
+                $steps = '';
+                foreach (preg_split('/^###\s+/m', "\n" . trim($body)) ?: [] as $chunk) {
+                    $chunk = trim($chunk);
+                    if ($chunk === '') {
+                        continue;
+                    }
+                    [$stepTitle, $stepBody] = array_pad(explode("\n", $chunk, 2), 2, '');
+                    $steps .= sprintf('<li><strong>%s</strong>%s</li>', $this->parseInline(trim($stepTitle)), $this->markdownToHtml($stepBody));
+                }
+
+                return sprintf('<section class="steps-block"><strong class="steps-title">%s</strong><ol class="steps">%s</ol></section>', $label, $steps);
+
+            case 'pros':
+            case 'cons':
+                return sprintf('<aside class="%s-box"><strong class="%s-title">%s</strong>%s</aside>', $type, $type, $label, $this->markdownToHtml($body));
+        }
+
+        return $this->markdownToHtml($body);
     }
 
     /**

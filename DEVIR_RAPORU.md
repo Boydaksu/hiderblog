@@ -100,7 +100,7 @@ Tarih: 2026-12-01. Bu belge projenin tek aktif planıdır. Önceki planlama dok�
   - CLI cron ve sınırlı pseudo-cron ile çalışır
 - Newsletter gönderimi, WP içe aktarma (parçalı, devam ettirilebilir) ve görsel varyantları kuyruğa taşınır.
 
-### Aşama 4: Yayıncılık çekirdeği
+### Aşama 4: Yayıncılık çekirdeği ✅ (2026-12-01; şablonlara ayırma Aşama 6'ya taşındı)
 - Admin HTML'ini şablon dosyalarına ayır.
 - Tek içerik formatı kararı, otomatik kayıt, çakışma koruması, tam revizyon geçmişi + geri alma.
 - Menü yönetimi, site içi arama, yazar sayfası, zamanlanmış yayının doğrulanması.

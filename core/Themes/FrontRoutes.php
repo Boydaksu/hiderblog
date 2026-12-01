@@ -20,6 +20,9 @@ final class FrontRoutes
         $router->get('/{lang:[a-z]{2}}/category/{slug:[a-z0-9\-]+}', [FrontController::class, 'categoryArchive'], 'front.category');
         $router->get('/{lang:[a-z]{2}}/tag/{slug:[a-z0-9\-]+}', [FrontController::class, 'tagArchive'], 'front.tag');
         $router->get('/{lang:[a-z]{2}}/series/{slug:[a-z0-9\-]+}', [FrontController::class, 'seriesArchive'], 'front.series');
+        $router->get('/{lang:[a-z]{2}}/ara', [FrontController::class, 'search'], 'front.search');
+        $router->get('/{lang:[a-z]{2}}/search', [FrontController::class, 'search'], 'front.search.en');
+        $router->get('/{lang:[a-z]{2}}/author/{slug:[a-z0-9\-]+}', [FrontController::class, 'author'], 'front.author');
         $router->get('/{lang:[a-z]{2}}/{slug:[a-z0-9\-]+}', [FrontController::class, 'single'], 'front.single');
     }
 }

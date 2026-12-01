@@ -16,6 +16,7 @@
     "public/assets/admin.css",
     "public/assets/admin.js",
     "public/assets/editor.js",
+    "public/assets/autosave.js",
     "public/uploads/.gitkeep",
     "public/uploads/.htaccess",
     "storage/.htaccess",

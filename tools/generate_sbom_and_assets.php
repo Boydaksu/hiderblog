@@ -17,6 +17,7 @@ $assetPaths = [
     'public/assets/admin.css',
     'public/assets/admin.js',
     'public/assets/editor.js',
+    'public/assets/autosave.js',
     'themes/default/assets/style.css',
 ];
 

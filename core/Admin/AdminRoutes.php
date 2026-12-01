@@ -21,6 +21,7 @@ use Core\Controllers\Admin\DecayAdminController;
 use Core\Controllers\Admin\EngagementAdminController;
 use Core\Controllers\Admin\MaintenanceAdminController;
 use Core\Controllers\Admin\MediaController;
+use Core\Controllers\Admin\MenuAdminController;
 use Core\Controllers\Admin\MigrationAdminController;
 use Core\Controllers\Admin\NewsletterAdminController;
 use Core\Controllers\Admin\PaywallAdminController;
@@ -89,6 +90,7 @@ final class AdminRoutes
             $r->post('/posts/{id:\d+}/restore', [PostController::class, 'restore'], 'posts.restore', $authMiddleware);
             $r->post('/posts/{id:\d+}/delete', [PostController::class, 'destroy'], 'posts.delete', $authMiddleware);
             $r->post('/posts/{id:\d+}/revisions/{revId:\d+}/restore', [PostController::class, 'restoreRevision'], 'posts.revisions.restore', $authMiddleware);
+            $r->post('/posts/{id:\d+}/autosave', [PostController::class, 'autosave'], 'posts.autosave', $authMiddleware);
 
             // Pages CRUD + Revisions + i18n
             $r->get('/pages', [PostController::class, 'indexPages'], 'pages.index', $authMiddleware);
@@ -100,6 +102,7 @@ final class AdminRoutes
             $r->post('/pages/{id:\d+}/restore', [PostController::class, 'restore'], 'pages.restore', $authMiddleware);
             $r->post('/pages/{id:\d+}/delete', [PostController::class, 'destroy'], 'pages.delete', $authMiddleware);
             $r->post('/pages/{id:\d+}/revisions/{revId:\d+}/restore', [PostController::class, 'restoreRevision'], 'pages.revisions.restore', $authMiddleware);
+            $r->post('/pages/{id:\d+}/autosave', [PostController::class, 'autosave'], 'pages.autosave', $authMiddleware);
 
             // Hybrid Editor server-side preview + Zero-JS TOC & Smart Internal Links
             $r->post('/editor/preview', [PostController::class, 'preview'], 'editor.preview', $authMiddleware);
@@ -110,6 +113,10 @@ final class AdminRoutes
             $r->post('/taxonomies', [TaxonomyController::class, 'store'], 'taxonomies.store', $editorMiddleware);
             $r->post('/taxonomies/{id:\d+}', [TaxonomyController::class, 'update'], 'taxonomies.update', $editorMiddleware);
             $r->post('/taxonomies/{id:\d+}/delete', [TaxonomyController::class, 'destroy'], 'taxonomies.delete', $editorMiddleware);
+
+            // Primary navigation menu (Editor/Admin)
+            $r->get('/menus', [MenuAdminController::class, 'index'], 'menus.index', $editorMiddleware);
+            $r->post('/menus', [MenuAdminController::class, 'save'], 'menus.save', $editorMiddleware);
 
             // Post Series / Guide Mode CRUD (Editor/Admin)
             $r->get('/series', [SeriesController::class, 'index'], 'series.index', $editorMiddleware);

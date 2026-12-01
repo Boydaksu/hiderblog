@@ -10,6 +10,7 @@ use Core\Backup\BackupRestorer;
 use Core\Api\ApiRoutes;
 use Core\Api\ApiTokenManager;
 use Core\Auth\PasswordResetService;
+use Core\Content\AuthorRepository;
 use Core\Content\CommentEngine;
 use Core\Content\ContentDecayRadar;
 use Core\Content\ContentAccessPolicy;
@@ -46,6 +47,7 @@ use Core\Seo\FeedGenerator;
 use Core\Modules\ModuleRegistry;
 use Core\Seo\SeoRoutes;
 use Core\Themes\FrontRoutes;
+use Core\Themes\SiteMenu;
 use ErrorException;
 use Modules\Ads\AdManager;
 use Modules\Affiliate\AffiliateManager;
@@ -222,7 +224,7 @@ final class App
             /** @var TaxonomyRepository $taxonomies */
             $taxonomies = $app->make(TaxonomyRepository::class);
 
-            return new PostRepository($db, $taxonomies);
+            return new PostRepository($db, $taxonomies, max(1, $app->config->int('content.revisions_keep', PostRepository::MAX_REVISIONS)));
         });
 
         $this->singleton(PublicationService::class, static function (self $app): PublicationService {
@@ -432,6 +434,8 @@ final class App
             $app->make(Database::class),
             lockFile: $app->storagePath('cache/migrate.lock'),
         ));
+        $this->singleton(AuthorRepository::class, static fn(self $app): AuthorRepository => new AuthorRepository($app->make(Database::class)));
+        $this->singleton(SiteMenu::class, static fn(self $app): SiteMenu => new SiteMenu($app->make(Database::class)));
         $this->singleton(JobQueue::class, static fn(self $app): JobQueue => new JobQueue($app->make(Database::class)));
         $this->singleton(BackupRestorer::class, static fn(self $app): BackupRestorer => new BackupRestorer(
             $app->make(Database::class),

@@ -31,7 +31,13 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 ## Veritabanı şeması
 - Şema yalnızca `core/Database/migrations/` altındaki numaralı dosyalarla değişir (`NNNN_ad.sql`, `.sqlite.sql`+`.mysql.sql` ya da `.php`). Uygulanmış bir dosya asla değiştirilmez; yeni dosya eklenir.
 - `0001_baseline.*` iki sürücü için aynı tablo/kolonları tanımlar; `tests/database/migrator_test.php` bunu denetler.
+- Baseline sonrası migration'lar idempotent olmalı: kolon/index eklemeden önce kontrol et (`Migrator::columnExists`/`indexExists`, PHP migration) ya da `IF NOT EXISTS` kullan.
 - Yedek/geri yükleme: `BackupManager` (oluşturma), `Backup/BackupRestorer` (doğrulama, geri yükleme). Geri yükleme her zaman önce güvenlik yedeği alır.
+
+## İçerik
+- Yeni yazıların formatı Markdown; özel bloklar `:::tür Başlık` … `:::` (tip, warning, info, important, summary, faq, steps, pros, cons) — `ContentRenderer::renderDirective`.
+- Yazı kaydı `PostRepository::update(..., $expectedVersion)` ile; sürüm uyuşmazsa `PostVersionConflict` (409). Sessiz üzerine yazma yok.
+- Yazar URL'leri `users.author_slug` kullanır; giriş kullanıcı adı ön yüzde asla gösterilmez.
 
 ## Arka plan işleri
 - Uzun süren iş `JobQueue::enqueue(type, payload)` ile kuyruğa alınır; işleyici `App::boot()` içinde `registerHandler()` ile kaydedilir (modül açıksa).

@@ -19,15 +19,22 @@ use InvalidArgumentException;
  */
 final class PostRepository
 {
-    public const int MAX_REVISIONS = 5;
+    /** Default number of revisions kept per post (config: content.revisions_keep). */
+    public const int MAX_REVISIONS = 50;
+
+    /** Fields captured in a revision snapshot and restored from it. */
+    public const array REVISION_FIELDS = ['title', 'excerpt', 'content', 'content_format', 'seo_title', 'seo_description', 'featured_image_id'];
 
     private const array ALLOWED_FORMATS = ['markdown', 'html', 'blocks'];
 
     private const array ALLOWED_SCHEMAS = ['Article', 'HowTo', 'FAQPage', 'NewsArticle'];
 
+    private ?bool $fullRevisions = null;
+
     public function __construct(
         private readonly Database $db,
         private readonly TaxonomyRepository $taxonomies,
+        private readonly int $revisionsKeep = self::MAX_REVISIONS,
     ) {}
 
     /**
@@ -230,19 +237,33 @@ final class PostRepository
     }
 
     /**
-     * Updates an existing post or page, recording a lightweight revision (max 5 kept) when title/content changes.
+     * Updates an existing post or page. The previous state is kept as a full revision whenever
+     * any revision field changes.
+     *
+     * Optimistic locking: pass the lock_version the editor loaded as $expectedVersion. If someone
+     * saved in between, nothing is written and PostVersionConflict is thrown (no silent overwrite).
      *
      * @param array<string, mixed> $data
+     * @throws PostVersionConflict
      */
-    public function update(int $id, array $data, int $editorId): bool
+    public function update(int $id, array $data, int $editorId, ?int $expectedVersion = null): bool
     {
         $existing = $this->findById($id);
         if ($existing === null) {
             return false;
         }
 
+        $versioned = array_key_exists('lock_version', $existing);
+        $currentVersion = (int) ($existing['lock_version'] ?? 0);
+        if ($versioned && $expectedVersion !== null && $expectedVersion !== $currentVersion) {
+            throw new PostVersionConflict($existing);
+        }
+
         $payload = $this->validateAndPrepare($data, $id, $existing);
         $payload['updated_at'] = gmdate('Y-m-d H:i:s');
+        if ($versioned) {
+            $payload['lock_version'] = $currentVersion + 1;
+        }
 
         $hasTaxonomiesKey = array_key_exists('taxonomy_ids', $data);
         /** @var list<int> $taxonomyIds */
@@ -250,19 +271,27 @@ final class PostRepository
             ? array_map('intval', $data['taxonomy_ids'])
             : [];
 
-        $contentChanged = ($existing['title'] !== $payload['title']) || ($existing['content'] !== $payload['content']);
+        $contentChanged = false;
+        foreach (self::REVISION_FIELDS as $field) {
+            if (array_key_exists($field, $payload) && (string) ($existing[$field] ?? '') !== (string) ($payload[$field] ?? '')) {
+                $contentChanged = true;
+                break;
+            }
+        }
 
-        $this->db->transaction(function (Database $tx) use ($id, $existing, $payload, $editorId, $contentChanged, $hasTaxonomiesKey, $taxonomyIds): void {
-            if ($contentChanged) {
-                $this->recordRevisionSnapshot(
-                    postId: $id,
-                    authorId: $editorId,
-                    title: (string) $existing['title'],
-                    content: (string) $existing['content'],
-                );
+        $this->db->transaction(function (Database $tx) use ($id, $existing, $payload, $editorId, $contentChanged, $hasTaxonomiesKey, $taxonomyIds, $versioned, $currentVersion): void {
+            $q = $tx->table('posts')->where('id', $id);
+            if ($versioned) {
+                // Atomic check: only succeeds if nobody saved since we read the row.
+                $q->where('lock_version', $currentVersion);
+            }
+            if ($q->update($payload) === 0 && $versioned) {
+                throw new PostVersionConflict($this->findById($id) ?? $existing);
             }
 
-            $tx->table('posts')->where('id', $id)->update($payload);
+            if ($contentChanged) {
+                $this->recordRevisionSnapshot($id, $editorId, $existing, 'update');
+            }
 
             if ($hasTaxonomiesKey) {
                 $this->taxonomies->syncForPost($id, $taxonomyIds);
@@ -359,18 +388,23 @@ final class PostRepository
     }
 
     /**
-     * Lists the stored revisions for a post (at most MAX_REVISIONS = 5, newest first).
+     * Lists stored revisions for a post, newest first.
      *
      * @return list<array<string, mixed>>
      */
-    public function revisions(int $postId): array
+    public function revisions(int $postId, int $limit = 0): array
     {
+        $cols = ['r.id', 'r.post_id', 'r.author_id', 'r.title', 'r.content', 'r.created_at', 'u.display_name AS author_name'];
+        if ($this->hasFullRevisions()) {
+            array_push($cols, 'r.excerpt', 'r.content_format', 'r.seo_title', 'r.seo_description', 'r.featured_image_id', 'r.reason');
+        }
+
         return $this->db->table('post_revisions', 'r')
-            ->select('r.id', 'r.post_id', 'r.author_id', 'r.title', 'r.content', 'r.created_at', 'u.display_name AS author_name')
+            ->select(...$cols)
             ->leftJoin('users', 'r.author_id', '=', 'u.id', 'u')
             ->where('r.post_id', $postId)
             ->orderBy('r.id', 'DESC')
-            ->limit(self::MAX_REVISIONS)
+            ->limit($limit > 0 ? $limit : $this->revisionsKeep)
             ->get();
     }
 
@@ -394,25 +428,29 @@ final class PostRepository
         }
 
         $this->db->transaction(function (Database $tx) use ($postId, $post, $revision, $editorId): void {
-            $this->recordRevisionSnapshot(
-                postId: $postId,
-                authorId: $editorId,
-                title: (string) $post['title'],
-                content: (string) $post['content'],
-            );
+            // The current state becomes a revision too, so a restore can itself be undone.
+            $this->recordRevisionSnapshot($postId, $editorId, $post, 'before_restore');
 
-            $contentToRestore = (string) $revision['content'];
-            if (($post['content_format'] ?? '') === 'html') {
-                $contentToRestore = HtmlSanitizer::clean($contentToRestore);
+            $restore = [
+                'title' => (string) $revision['title'],
+                'content' => (string) $revision['content'],
+                'updated_at' => gmdate('Y-m-d H:i:s'),
+            ];
+            // Older (pre-0004) revisions only stored title + content; keep other fields as they are.
+            if (($revision['content_format'] ?? null) !== null) {
+                foreach (['excerpt', 'content_format', 'seo_title', 'seo_description', 'featured_image_id'] as $field) {
+                    $restore[$field] = $revision[$field] ?? null;
+                }
+            }
+            $format = (string) ($restore['content_format'] ?? ($post['content_format'] ?? ''));
+            if ($format === 'html') {
+                $restore['content'] = HtmlSanitizer::clean($restore['content']);
+            }
+            if (array_key_exists('lock_version', $post)) {
+                $restore['lock_version'] = (int) $post['lock_version'] + 1;
             }
 
-            $tx->table('posts')
-                ->where('id', $postId)
-                ->update([
-                    'title' => (string) $revision['title'],
-                    'content' => $contentToRestore,
-                    'updated_at' => gmdate('Y-m-d H:i:s'),
-                ]);
+            $tx->table('posts')->where('id', $postId)->update($restore);
         });
 
         $updated = $this->findById($postId);
@@ -501,31 +539,148 @@ final class PostRepository
     }
 
     /**
-     * Inserts a revision snapshot and immediately prunes oldest snapshots beyond MAX_REVISIONS (5).
+     * Stores a full snapshot of $post and prunes the oldest beyond the retention limit.
+     *
+     * @param array<string, mixed> $post row as currently stored
      */
-    private function recordRevisionSnapshot(int $postId, int $authorId, string $title, string $content): void
+    private function recordRevisionSnapshot(int $postId, int $authorId, array $post, string $reason): void
     {
-        $this->db->insert('post_revisions', [
+        $row = [
             'post_id' => $postId,
             'author_id' => $authorId,
-            'title' => $title,
-            'content' => $content,
-        ]);
+            'title' => (string) ($post['title'] ?? ''),
+            'content' => (string) ($post['content'] ?? ''),
+        ];
+        if ($this->hasFullRevisions()) {
+            $row += [
+                'excerpt' => $post['excerpt'] ?? null,
+                'content_format' => $post['content_format'] ?? null,
+                'seo_title' => $post['seo_title'] ?? null,
+                'seo_description' => $post['seo_description'] ?? null,
+                'featured_image_id' => isset($post['featured_image_id']) ? (int) $post['featured_image_id'] : null,
+                'reason' => $reason,
+                'created_at' => gmdate('Y-m-d H:i:s'),
+            ];
+        }
+        $this->db->insert('post_revisions', $row);
 
-        // Keep strictly the latest MAX_REVISIONS (5) entries per post
+        $keep = max(1, $this->revisionsKeep);
         $keepIds = $this->db->table('post_revisions')
             ->select('id')
             ->where('post_id', $postId)
             ->orderBy('id', 'DESC')
-            ->limit(self::MAX_REVISIONS)
+            ->limit($keep)
             ->pluck('id');
 
-        if (count($keepIds) >= self::MAX_REVISIONS) {
+        if (count($keepIds) >= $keep) {
             $this->db->table('post_revisions')
                 ->where('post_id', $postId)
                 ->whereNotIn('id', array_map('intval', $keepIds))
                 ->delete();
         }
+    }
+
+    /**
+     * Public site search over published posts and pages in one language.
+     * Locked content is matched on title/excerpt only, so search cannot reveal what is behind a lock.
+     *
+     * @return array{items: list<array<string, mixed>>, total: int, current_page: int, last_page: int}
+     */
+    public function searchPublished(string $query, string $lang, int $page = 1, int $perPage = 12): array
+    {
+        $q = trim(preg_replace('/\s+/u', ' ', $query) ?? '');
+        $page = max(1, $page);
+        if (mb_strlen($q) < 2) {
+            return ['items' => [], 'total' => 0, 'current_page' => 1, 'last_page' => 1];
+        }
+        $q = mb_substr($q, 0, 100);
+        // '!' as LIKE escape character behaves the same on SQLite and MySQL (backslash does not).
+        $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q) . '%';
+        $where = "status = ? AND lang = ? AND type IN ('post', 'page')"
+            . " AND (title LIKE ? ESCAPE '!' OR excerpt LIKE ? ESCAPE '!' OR (COALESCE(lock_type, 'none') = 'none' AND content LIKE ? ESCAPE '!'))";
+        $params = [PostStatus::PUBLISHED->value, $lang, $like, $like, $like];
+
+        $total = (int) $this->db->fetchColumn('SELECT COUNT(*) FROM posts WHERE ' . $where, $params);
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $offset = (min($page, $lastPage) - 1) * $perPage;
+        $items = $this->db->fetchAll(
+            'SELECT id, lang, slug, title, excerpt, tldr_summary, featured_image_id, published_at, type FROM posts WHERE ' . $where
+            . " ORDER BY CASE WHEN title LIKE ? ESCAPE '!' THEN 0 ELSE 1 END, published_at DESC, id DESC LIMIT " . (int) $perPage . ' OFFSET ' . (int) $offset,
+            [...$params, $like],
+        );
+
+        return ['items' => $items, 'total' => $total, 'current_page' => min($page, $lastPage), 'last_page' => $lastPage];
+    }
+
+    /** Editor fields an autosave may hold. */
+    public const array AUTOSAVE_FIELDS = ['title', 'excerpt', 'content', 'content_format', 'seo_title', 'seo_description'];
+
+    private const int AUTOSAVE_MAX_BYTES = 2_000_000;
+
+    /**
+     * Stores the editor's unsaved state for (post, user). Never touches the post itself, so a
+     * published post is unchanged until the editor really saves.
+     *
+     * @param array<string, mixed> $input
+     */
+    public function saveAutosave(int $postId, int $userId, array $input, int $baseVersion): bool
+    {
+        if (!$this->db->tableExists('autosaves')) {
+            return false;
+        }
+        $payload = array_intersect_key($input, array_flip(self::AUTOSAVE_FIELDS));
+        $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        if ($json === false || strlen($json) > self::AUTOSAVE_MAX_BYTES) {
+            throw new InvalidArgumentException('Otomatik kayıt çok büyük.');
+        }
+
+        $now = gmdate('Y-m-d H:i:s');
+        $this->db->table('autosaves')->upsert(
+            ['post_id' => $postId, 'user_id' => $userId, 'base_version' => $baseVersion, 'payload' => $json, 'updated_at' => $now],
+            ['post_id', 'user_id'],
+            ['base_version', 'payload', 'updated_at'],
+        );
+
+        return true;
+    }
+
+    /**
+     * @return array{payload: array<string, mixed>, base_version: int, updated_at: string}|null
+     */
+    public function findAutosave(int $postId, int $userId): ?array
+    {
+        if (!$this->db->tableExists('autosaves')) {
+            return null;
+        }
+        $row = $this->db->fetchOne('SELECT payload, base_version, updated_at FROM autosaves WHERE post_id = ? AND user_id = ?', [$postId, $userId]);
+        if ($row === null) {
+            return null;
+        }
+        $payload = json_decode((string) $row['payload'], true);
+
+        return ['payload' => is_array($payload) ? $payload : [], 'base_version' => (int) $row['base_version'], 'updated_at' => (string) $row['updated_at']];
+    }
+
+    public function clearAutosave(int $postId, int $userId): void
+    {
+        if ($this->db->tableExists('autosaves')) {
+            $this->db->execute('DELETE FROM autosaves WHERE post_id = ? AND user_id = ?', [$postId, $userId]);
+        }
+    }
+
+    /** Whether post_revisions has the full-snapshot columns (migration 0004). */
+    private function hasFullRevisions(): bool
+    {
+        if ($this->fullRevisions === null) {
+            try {
+                $this->db->fetchAll('SELECT reason FROM post_revisions WHERE 1 = 0');
+                $this->fullRevisions = true;
+            } catch (\Throwable) {
+                $this->fullRevisions = false;
+            }
+        }
+
+        return $this->fullRevisions;
     }
 
     /**
