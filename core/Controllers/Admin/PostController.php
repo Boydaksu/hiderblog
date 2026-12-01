@@ -878,7 +878,7 @@ final class PostController
 
         return $this->view->render($heading, $content, $user, [
             'activeNav' => $segment,
-            'headExtra' => '<script src="/assets/editor.js" defer></script><script src="/assets/autosave.js" defer></script>',
+            'headExtra' => '<script src="' . Response::escape($this->view->asset('/assets/editor.js')) . '" defer></script><script src="' . Response::escape($this->view->asset('/assets/autosave.js')) . '" defer></script>',
         ])->withStatus($status);
     }
 

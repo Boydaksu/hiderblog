@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Core;
 
 use Core\Enums\HttpStatus;
+use Core\Support\AssetVersion;
 use Core\Support\FilesystemProbe;
 use Core\Themes\ThemeManifest;
 use RuntimeException;
@@ -231,8 +232,12 @@ final class ThemeManager
     public function assetUrl(string $relativeAsset): string
     {
         $clean = ltrim(str_replace('\\', '/', trim($relativeAsset)), '/');
+        $file = $this->resolveFile('assets/' . $clean);
 
-        return '/theme-assets/' . $clean;
+        // Served with "immutable" caching, so the URL must change when the file does.
+        return $file !== null
+            ? AssetVersion::url($file, '/theme-assets/' . $clean)
+            : '/theme-assets/' . $clean;
     }
 
     /**

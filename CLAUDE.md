@@ -10,7 +10,10 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Yedek: `php backup.php create|list|verify <dosya>|restore <dosya> --yes`
 - MariaDB testi (isteğe bağlı): `HB_TEST_MYSQL_DSN="mysql:host=127.0.0.1;port=3306" HB_TEST_MYSQL_USER=… HB_TEST_MYSQL_PASS=… php tests/database/migrator_test.php`
 - Arayüz kontrolü: `php tools/ui/capture.php [--only=front|admin]` → `storage/test-output/ui/*.png` + `report.json` (360 px gerçek mobil, açık/koyu, taşma raporu). Arayüz değişikliğinden sonra çalıştır ve görüntülere bak.
-- Release: `php tools/build_clean_release.php` → `php tools/verify_release_zip.php`
+- Sağlık raporu: `php doctor.php` (canlıya çıkış / güncelleme sonrası)
+- Release: `php tools/build_clean_release.php` → `php tools/verify_release_zip.php`; uçtan uca prova `tests/release/rehearsal_test.php`
+- Canlıya çıkış ve güncelleme prosedürü: `deploy/CANLIYA-CIKIS.md`. Pakete giren her kök dosya `build/release-allowlist.json` içinde olmalı.
+- CSS/JS adresleri her zaman sürümlü: admin `$view->asset('/assets/x.css')`, tema `$asset('style.css')`.
 - Secret tarama: `php tools/secret_scan.php --target=. --mode=source`
 - Yerel sunucu: `php -S 127.0.0.1:8080 -t public public/index.php` (config: `config.php`, gitignore'lu)
 - Ortam: ServBay (PHP 8.4, MariaDB, nginx), SQLite `storage/database.sqlite`

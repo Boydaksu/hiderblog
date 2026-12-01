@@ -1,5 +1,20 @@
 # Değişiklik Günlüğü
 
+## 1.0.0 — Aşama 7: Canlıya çıkış hazırlığı (2026-12-01)
+- **Önbellek sürümleme:**
+  - Tema ve admin CSS/JS adresleri artık içerik özetli (`?v=…`). Eskiden bu dosyalar bir yıllık "immutable" önbellekle ama sabit adresle sunuluyordu; güncellemeden sonra eski ziyaretçiler eski görünümü görmeye devam ederdi.
+  - Güncelleme komutu (`php migrate.php` / admin "Yedek al ve güncelle") her çalıştığında sayfa önbelleğini de temizliyor.
+- **`php doctor.php`:** canlıya çıkış ve güncelleme sonrası sağlık raporu. Kontrol ettikleri:
+  - sunucu gereksinimleri, hata ayıklama ve ortam ayarı, uygulama anahtarı, HTTPS, tahmin edilebilir yönetim adresi
+  - web kökü ayrımı, yazma izinleri, yüklemelerde betik engeli
+  - veritabanı bağlantısı, bütünlüğü ve şeması
+  - son yedeğin yaşı, gerçek cron
+- **Release provası (`tests/release/rehearsal_test.php`, 18 kontrol):** gerçek ZIP'ten kurulum ve sunma, `backup.php` ile yedek, bir sürüm geride kalmış kurulumu yeni ZIP + `migrate.php` ile güncelleme, ikinci bir siteye `backup.php restore` ve `doctor.php`. Hepsi pakette gelen araçlarla yapılıyor.
+- **Dokümanlar:**
+  - `deploy/CANLIYA-CIKIS.md`: kurulum, ilk kontroller, cron, içerik taşıma, güncelleme, yedek ve geri dönüş için Türkçe adım adım rehber.
+  - cPanel rehberindeki taşınacak dosyalar listesine yeni CLI araçları eklendi.
+- **Sürüm:** 1.0.0.
+
 ## Aşama 6 (2. bölüm): Admin şablonları ve kontrol paneli (2026-12-01)
 - **Admin şablon altyapısı:**
   - `AdminView::template()` / `page()` eklendi; şablonlar `core/Admin/views/*.php` altında ve `$e` (kaçış) ile `$view` (alt şablon) alıyor.

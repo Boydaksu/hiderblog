@@ -21,6 +21,7 @@ final class SchemaUpdater
         private readonly Migrator $migrator,
         private readonly BackupManager $backups,
         private readonly MaintenanceMode $maintenance,
+        private readonly ?\Core\Cache $cache = null,
     ) {}
 
     /**
@@ -41,6 +42,9 @@ final class SchemaUpdater
             return ['ok' => false, 'applied' => [], 'pending' => $status['pending'], 'backup' => null, 'error' => implode(' ', $status['problems'])];
         }
         if ($status['pending'] === []) {
+            // New code may still ship new CSS/JS URLs: drop cached pages that reference the old ones.
+            $this->cache?->purgeAll();
+
             return ['ok' => true, 'applied' => [], 'pending' => [], 'backup' => null, 'error' => null];
         }
 
@@ -60,6 +64,9 @@ final class SchemaUpdater
             }
 
             $result = $this->migrator->migrate();
+            if ($result['ok']) {
+                $this->cache?->purgeAll();
+            }
 
             return [
                 'ok' => $result['ok'],

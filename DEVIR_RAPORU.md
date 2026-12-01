@@ -115,7 +115,7 @@ Tarih: 2026-12-01. Bu belge projenin tek aktif planıdır. Önceki planlama dok�
 - 360 px mobil uyum, klavye ve kontrast erişilebilirliği.
 - Ön yüz temasının yenilenmesi ve sınırlı özelleştirici.
 
-### Aşama 7: Canlıya çıkış
+### Aşama 7: Canlıya çıkış 🔶 (yerelde hazır ✅ 2026-12-01; gerçek cPanel kurulumu ve MariaDB testi kullanıcıda)
 - Hash'li asset sürümleme, temiz ZIP.
 - Gerçek cPanel'de kurulum, restore provası ve güncelleme provası.
 - Anahtar rotasyonu (H4), canlı kontrol listesi.

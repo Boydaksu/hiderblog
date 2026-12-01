@@ -65,7 +65,7 @@ use Throwable;
  */
 final class App
 {
-    public const string VERSION = '1.0.0-dev';
+    public const string VERSION = '1.0.0';
 
     public private(set) string $basePath;
 
@@ -448,6 +448,7 @@ final class App
             $app->make(Migrator::class),
             $app->make(BackupManager::class),
             $app->make(MaintenanceMode::class),
+            $app->make(Cache::class),
         ));
 
         $this->singleton(AdManager::class, static function (self $app): AdManager {

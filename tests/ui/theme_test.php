@@ -101,6 +101,7 @@ try {
     $assert('exactly_one_h1_on_single', substr_count($single, '<h1') === 1);
     $assert('single_author_box', str_contains($single, 'class="author-box"') && str_contains($single, 'Kısa biyografi.'));
     $assert('search_has_label', str_contains($home, '<label for="site-search" class="visually-hidden">'));
+    $assert('theme_css_url_is_versioned', preg_match('#href="/theme-assets/style\.css\?v=[0-9a-f]{10}"#', $home) === 1);
     $assert('theme_has_no_inline_scripts', !preg_match('#<script(?![^>]*(application/ld\+json|data-post-id))[^>]*>#', $home . $single), 'only JSON-LD and the analytics beacon may be inline');
 } finally {
     Core\Event::clear();

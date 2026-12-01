@@ -32,7 +32,7 @@ use Core\App;
 <meta name="admin-base" content="<?= $e($adminBase) ?>">
 <title><?= $e($title) ?> &mdash; <?= $e($siteName) ?></title>
 <?= $themeInitScript ?>
-<link rel="stylesheet" href="/assets/admin.css">
+<link rel="stylesheet" href="<?= $e($view->asset('/assets/admin.css')) ?>">
 <?= $headExtra ?>
 </head>
 <body>
@@ -87,7 +87,7 @@ use Core\App;
 </main>
 </div>
 </div>
-<script src="/assets/admin.js" defer></script>
+<script src="<?= $e($view->asset('/assets/admin.js')) ?>" defer></script>
 <dialog class="cmdk-dialog" id="cmdk-dialog" aria-labelledby="cmdk-title">
 <div class="cmdk-head">
 <span class="cmdk-icon" aria-hidden="true">&#8984;</span>

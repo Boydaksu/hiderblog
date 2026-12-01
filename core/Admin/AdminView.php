@@ -11,6 +11,7 @@ use Core\Event;
 use Core\MaintenanceMode;
 use Core\Modules\ModuleRegistry;
 use Core\PluginManager;
+use Core\Support\AssetVersion;
 use Core\Response;
 use Core\Security\SecurityHeadersPolicy;
 use Core\Session;
@@ -64,6 +65,12 @@ final class AdminView
         $nonce = $this->cspNonce();
 
         return $nonce !== '' ? ' nonce="' . Response::escape($nonce) . '"' : '';
+    }
+
+    /** Versioned URL (?v=content hash) for a file under the public root, e.g. "/assets/admin.css". */
+    public function asset(string $webPath): string
+    {
+        return AssetVersion::publicUrl(AssetVersion::publicRoot($this->config), $webPath);
     }
 
     /**
@@ -212,7 +219,7 @@ final class AdminView
 <meta name="csrf-token" content="{$e($csrfToken)}">
 <title>Giriş &mdash; {$e($siteName)}</title>
 {$themeInitScript}
-<link rel="stylesheet" href="/assets/admin.css">
+<link rel="stylesheet" href="{$e($this->asset('/assets/admin.css'))}">
 </head>
 <body>
 <main class="auth-page">
@@ -254,7 +261,7 @@ final class AdminView
 </div>
 </section>
 </main>
-<script src="/assets/admin.js" defer></script>
+<script src="{$e($this->asset('/assets/admin.js'))}" defer></script>
 </body>
 </html>
 HTML;
@@ -286,7 +293,7 @@ HTML;
 <meta name="csrf-token" content="{$e($csrfToken)}">
 <title>İki Adımlı Doğrulama (2FA) &mdash; {$e($siteName)}</title>
 {$themeInitScript}
-<link rel="stylesheet" href="/assets/admin.css">
+<link rel="stylesheet" href="{$e($this->asset('/assets/admin.css'))}">
 </head>
 <body>
 <main class="auth-page">
@@ -317,7 +324,7 @@ HTML;
 </div>
 </section>
 </main>
-<script src="/assets/admin.js" defer></script>
+<script src="{$e($this->asset('/assets/admin.js'))}" defer></script>
 </body>
 </html>
 HTML;
