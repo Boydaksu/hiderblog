@@ -1,7 +1,7 @@
 {
     "bomFormat": "HiderBlog-SBOM",
     "specVersion": "1.0",
-    "generated_at_utc": "2026-12-01T18:41:08+00:00",
+    "generated_at_utc": "2026-12-01T18:58:56+00:00",
     "runtime_policy": "zero_production_install_dependency",
     "runtime_platform": {
         "php_version": "8.4.20",

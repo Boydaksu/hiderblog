@@ -73,7 +73,8 @@
     status.className = 'sub-path';
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
-    form.prepend(status);
+    // Outside the form: the form itself is a CSS grid, an extra child would shift its columns.
+    form.before(status);
 
     const saveToServer = async () => {
         if (!url || !dirty || submitting || !window.HiderAdmin) {
