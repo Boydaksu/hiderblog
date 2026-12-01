@@ -629,6 +629,102 @@ final class PostRepository
             ->paginate(max(1, $page), $perPage);
     }
 
+    /** Columns a post card needs (lists, related posts, previous/next). */
+    private const string CARD_COLUMNS = 'p.id, p.lang, p.slug, p.title, p.excerpt, p.tldr_summary, p.featured_image_id, p.published_at';
+
+    /**
+     * First category of each post, for card kickers. One query for the whole list.
+     *
+     * @param list<int> $postIds
+     * @return array<int, array{name: string, slug: string, lang: string}>
+     */
+    public function primaryCategories(array $postIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $postIds), static fn(int $id): bool => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = $this->db->fetchAll(
+            'SELECT pt.post_id, t.name, t.slug, t.lang FROM post_taxonomies pt '
+            . 'INNER JOIN taxonomies t ON t.id = pt.taxonomy_id '
+            . "WHERE t.type = 'category' AND pt.post_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ') '
+            . 'ORDER BY pt.post_id, t.id',
+            $ids,
+        );
+
+        $map = [];
+        foreach ($rows as $row) {
+            $map[(int) $row['post_id']] ??= ['name' => (string) $row['name'], 'slug' => (string) $row['slug'], 'lang' => (string) $row['lang']];
+        }
+
+        return $map;
+    }
+
+    /**
+     * Published posts sharing the most categories/tags with the given post, topped up with the
+     * latest posts in the same language when there are too few.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function relatedPublished(int $postId, string $lang, int $limit = 3): array
+    {
+        $limit = max(1, min(12, $limit));
+        $cols = self::CARD_COLUMNS;
+        $related = $this->db->fetchAll(
+            "SELECT {$cols}, COUNT(*) AS shared FROM posts p "
+            . 'INNER JOIN post_taxonomies pt ON pt.post_id = p.id '
+            . 'WHERE pt.taxonomy_id IN (SELECT taxonomy_id FROM post_taxonomies WHERE post_id = ?) '
+            . "AND p.id <> ? AND p.status = ? AND p.type = 'post' AND p.lang = ? "
+            . "GROUP BY {$cols} "
+            . 'ORDER BY shared DESC, p.published_at DESC, p.id DESC LIMIT ' . $limit,
+            [$postId, $postId, PostStatus::PUBLISHED->value, $lang],
+        );
+
+        if (count($related) < $limit) {
+            $exclude = array_merge([$postId], array_map(static fn(array $r): int => (int) $r['id'], $related));
+            $fill = $this->db->fetchAll(
+                "SELECT {$cols} FROM posts p "
+                . "WHERE p.status = ? AND p.type = 'post' AND p.lang = ? "
+                . 'AND p.id NOT IN (' . implode(',', array_fill(0, count($exclude), '?')) . ') '
+                . 'ORDER BY p.published_at DESC, p.id DESC LIMIT ' . ($limit - count($related)),
+                array_merge([PostStatus::PUBLISHED->value, $lang], $exclude),
+            );
+            $related = array_merge($related, $fill);
+        }
+
+        return array_values($related);
+    }
+
+    /**
+     * The published posts just before and after the given one (same language), by publish date.
+     *
+     * @param array<string, mixed> $post
+     * @return array{previous: ?array<string, mixed>, next: ?array<string, mixed>}
+     */
+    public function adjacentPublished(array $post): array
+    {
+        $publishedAt = (string) ($post['published_at'] ?? '');
+        if ($publishedAt === '') {
+            return ['previous' => null, 'next' => null];
+        }
+
+        $cols = self::CARD_COLUMNS;
+        $base = "SELECT {$cols} FROM posts p WHERE p.status = ? AND p.type = 'post' AND p.lang = ? AND p.id <> ? ";
+        $params = [PostStatus::PUBLISHED->value, (string) $post['lang'], (int) $post['id'], $publishedAt, $publishedAt, (int) $post['id']];
+
+        $previous = $this->db->fetchAll(
+            $base . 'AND (p.published_at < ? OR (p.published_at = ? AND p.id < ?)) ORDER BY p.published_at DESC, p.id DESC LIMIT 1',
+            $params,
+        );
+        $next = $this->db->fetchAll(
+            $base . 'AND (p.published_at > ? OR (p.published_at = ? AND p.id > ?)) ORDER BY p.published_at ASC, p.id ASC LIMIT 1',
+            $params,
+        );
+
+        return ['previous' => $previous[0] ?? null, 'next' => $next[0] ?? null];
+    }
+
     /** Editor fields an autosave may hold. */
     public const array AUTOSAVE_FIELDS = ['title', 'excerpt', 'content', 'content_format', 'seo_title', 'seo_description'];
 

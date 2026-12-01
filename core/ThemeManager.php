@@ -135,6 +135,51 @@ final class ThemeManager
         return ['ok' => true];
     }
 
+    /** Site colour modes: light/dark force one palette, auto follows the visitor's OS setting. */
+    public const array COLOR_MODES = ['light', 'dark', 'auto'];
+
+    private ?string $cachedColorMode = null;
+
+    /**
+     * The colour mode chosen in the admin panel (`theme_color_mode`); light when unset.
+     */
+    public function colorMode(): string
+    {
+        if ($this->cachedColorMode !== null) {
+            return $this->cachedColorMode;
+        }
+
+        $mode = 'light';
+        try {
+            $val = $this->db->table('settings')
+                ->where('setting_key', 'theme_color_mode')
+                ->value('setting_value');
+            if (is_string($val) && in_array($val, self::COLOR_MODES, true)) {
+                $mode = $val;
+            }
+        } catch (Throwable) {
+            // Settings table not ready yet: keep the default.
+        }
+
+        return $this->cachedColorMode = $mode;
+    }
+
+    public function setColorMode(string $mode): bool
+    {
+        if (!in_array($mode, self::COLOR_MODES, true)) {
+            return false;
+        }
+
+        $this->db->table('settings')->upsert(
+            ['setting_key' => 'theme_color_mode', 'setting_value' => $mode, 'autoload' => 1],
+            ['setting_key'],
+            ['setting_value', 'autoload'],
+        );
+        $this->cachedColorMode = $mode;
+
+        return true;
+    }
+
     /**
      * Returns the ordered theme directory chain: [activeThemeDir, parentThemeDir?, defaultThemeDir].
      *
@@ -193,6 +238,7 @@ final class ThemeManager
             throw new RuntimeException(sprintf('Theme template "%s" could not be resolved.', $template));
         }
 
+        $data['colorMode'] ??= $this->colorMode();
         $body = $this->renderFile($templatePath, $data);
 
         if ($layout !== null && $layout !== '') {
@@ -276,6 +322,7 @@ final class ThemeManager
     public function resetActiveCache(): void
     {
         $this->cachedActiveSlug = null;
+        $this->cachedColorMode = null;
     }
 
     /**

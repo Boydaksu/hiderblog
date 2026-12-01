@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Ön yüz yenilemesi
+- **Renk modu:** site artık varsayılan olarak açık temayla açılıyor (eskiden cihaz koyu moddaysa site de koyu oluyordu). Admin → Temalar → Görünüm'den Açık / Koyu / Otomatik seçilebiliyor (`theme_color_mode`); kaydedince sayfa önbelleği temizleniyor. Koyu palet daha yumuşak (`#151412` → `#1d1c1a`).
+- **Ana sayfa:** ilk sayfada büyük görselli manşet, altında iki yazılık ızgara, "Son yazılar" listesi ve yazı sayılarıyla "Konular". Kartlarda kategori etiketi ve okunur tarih ("30 Kasım 2026").
+- **Görselsiz yazılar:** boş yer yerine yazıya özgü renkte, baş harfli tipografik kapak.
+- **Yazı sonu:** önceki/sonraki yazı bağlantıları (`rel="prev/next"`) ve aynı kategori/etiketlerden 3 ilgili yazı (yetmezse en yenilerle tamamlanır).
+- `tools/ui/capture.php` siteyi otomatik moda alıyor, böylece koyu ekran görüntüleri gerçekten koyu paleti gösteriyor. `tests/ui/theme_test.php` yeni düzeni ve iki koyu paletin eşitliğini denetliyor (37 kontrol).
+
 ## 1.0.1 (2026-12-01)
 - `php user.php list` ve `php user.php reset-password <kullanıcı>` eklendi: yönetim paneline giremeyenler için parola sıfırlama. Parola gizli girişle iki kez sorulur, en az 10 karakter olmalıdır; kullanıcının bütün oturumları kapatılır ve işlem denetim günlüğüne yazılır. Araç pakete dahil.
 

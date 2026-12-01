@@ -186,6 +186,7 @@ final class AdminRoutes
             // Themes & Child-Theme Switcher (Admin)
             $r->get('/themes', [ThemeAdminController::class, 'index'], 'themes.index', $adminOnlyMiddleware);
             $r->post('/themes/{slug:[a-z0-9\-_]+}/activate', [ThemeAdminController::class, 'activate'], 'themes.activate', $adminOnlyMiddleware);
+            $r->post('/themes/appearance', [ThemeAdminController::class, 'saveAppearance'], 'themes.appearance', $adminOnlyMiddleware);
 
             // WordPress WXR (.xml) Migration Engine (Admin)
             if ($modules->enabled('wp_import')) {

@@ -39,9 +39,12 @@ $tokens = static function (string $block): array {
     return $out;
 };
 preg_match('/:root\s*\{(.*?)\}/s', $css, $lightBlock);
-preg_match('/@media \(prefers-color-scheme: dark\)\s*\{\s*:root\s*\{(.*?)\}/s', $css, $darkBlock);
+preg_match('/:root\[data-theme="dark"\]\s*\{(.*?)\}/s', $css, $darkBlock);
+preg_match('/@media \(prefers-color-scheme: dark\)\s*\{\s*:root\[data-theme="auto"\]\s*\{(.*?)\}/s', $css, $autoDarkBlock);
 $light = $tokens($lightBlock[1] ?? '');
 $dark = array_merge($light, $tokens($darkBlock[1] ?? ''));
+$assert('dark_palette_has_tokens', count($tokens($darkBlock[1] ?? '')) >= 8);
+$assert('auto_dark_matches_forced_dark', $tokens($darkBlock[1] ?? '') === $tokens($autoDarkBlock[1] ?? ''), 'the two dark palettes must stay in sync');
 
 $luminance = static function (string $hex): float {
     $c = array_map(static fn(string $h): float => hexdec($h) / 255, str_split(ltrim($hex, '#'), 2));
@@ -89,14 +92,33 @@ try {
     $db->execute("UPDATE users SET bio = 'Kısa biyografi.'");
     /** @var PostRepository $posts */
     $posts = $app->make(PostRepository::class);
-    $posts->create(['type' => 'post', 'status' => 'published', 'lang' => 'tr', 'slug' => 'tema-yazisi', 'title' => 'Tema yazısı', 'excerpt' => 'Özet', 'content' => 'Merhaba', 'content_format' => 'markdown'], 1);
+    foreach (['eski-yazi' => '2026-11-01 10:00:00', 'tema-yazisi' => '2026-11-02 10:00:00', 'ucuncu-yazi' => '2026-11-03 10:00:00', 'dorduncu-yazi' => '2026-11-04 10:00:00', 'en-yeni-yazi' => '2026-11-05 10:00:00'] as $slug => $at) {
+        $posts->create(['type' => 'post', 'status' => 'published', 'lang' => 'tr', 'slug' => $slug, 'title' => 'Yazı ' . $slug, 'excerpt' => 'Özet', 'content' => 'Merhaba', 'content_format' => 'markdown', 'published_at' => $at], 1);
+    }
+    $db->execute("UPDATE posts SET published_at = CASE slug WHEN 'eski-yazi' THEN '2026-11-01 10:00:00' WHEN 'tema-yazisi' THEN '2026-11-02 10:00:00' WHEN 'ucuncu-yazi' THEN '2026-11-03 10:00:00' WHEN 'dorduncu-yazi' THEN '2026-11-04 10:00:00' ELSE '2026-11-05 10:00:00' END");
 
     $home = $app->handle(new Request(HttpMethod::GET, '/tr'))->body;
     $single = $app->handle(new Request(HttpMethod::GET, '/tr/tema-yazisi'))->body;
 
+    $assert('color_mode_defaults_to_light', str_contains($home, 'data-theme="light"'));
+    /** @var Core\ThemeManager $themeManager */
+    $themeManager = $app->make(Core\ThemeManager::class);
+    $assert('color_mode_rejects_unknown', $themeManager->setColorMode('neon') === false);
+    $themeManager->setColorMode('auto');
+    $assert('color_mode_auto_rendered', str_contains($app->handle(new Request(HttpMethod::GET, '/tr/eski-yazi'))->body, 'data-theme="auto"'));
+    $themeManager->setColorMode('light');
+
+    $assert('home_has_lead_story', substr_count($home, 'class="post-item post-item--lead"') === 1 && str_contains($home, 'Yazı en-yeni-yazi'));
+    $assert('home_has_two_tiles', substr_count($home, 'class="post-item post-item--tile"') === 2);
+    $assert('home_latest_list', str_contains($home, 'id="latest-title"') && substr_count($home, 'class="post-item post-item--row"') === 2);
+    $assert('cover_for_imageless_posts', str_contains($home, 'class="post-cover cover-'));
+    $assert('human_dates', str_contains($home, '<time datetime="2026-11-05">5 Kasım 2026</time>'));
+    $assert('single_prev_next', str_contains($single, 'href="/tr/eski-yazi" rel="prev"') && str_contains($single, 'href="/tr/ucuncu-yazi" rel="next"'));
+    $assert('single_related_posts', str_contains($single, 'id="related-title"') && substr_count($single, 'post-item--tile') === 3 && !str_contains($single, 'href="/tr/tema-yazisi" class="post-thumb"'));
+
     $assert('skip_link_targets_main', str_contains($home, 'class="skip-link" href="#main"') && str_contains($home, 'id="main"'));
     $assert('no_js_mobile_menu', str_contains($home, 'id="nav-toggle"') && str_contains($home, 'for="nav-toggle"') && str_contains($home, 'id="site-nav"'));
-    $assert('home_list_markup', str_contains($home, '<ol class="post-list">') && str_contains($home, '<li class="post-item">'));
+    $assert('home_list_markup', str_contains($home, '<ol class="post-list">') && str_contains($home, '<li class="post-item post-item--row">'));
     $assert('exactly_one_h1_on_home', substr_count($home, '<h1') === 1);
     $assert('exactly_one_h1_on_single', substr_count($single, '<h1') === 1);
     $assert('single_author_box', str_contains($single, 'class="author-box"') && str_contains($single, 'Kısa biyografi.'));

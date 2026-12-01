@@ -76,6 +76,8 @@ $tax = $app->make(TaxonomyRepository::class);
 $media = $app->make(MediaEngine::class);
 $adminId = (int) $db->fetchColumn('SELECT id FROM users ORDER BY id LIMIT 1');
 $db->execute('UPDATE users SET bio = ? WHERE id = ?', ['Yazılım geliştirici. PHP, performans ve sade yayıncılık üzerine yazıyorum.', $adminId]);
+// Follow the browser's scheme so the light and dark screenshots show both palettes.
+$app->make(Core\ThemeManager::class)->setColorMode('auto');
 
 $cats = [];
 foreach (['PHP' => 'php', 'Performans' => 'performans', 'Yayıncılık' => 'yayincilik'] as $name => $slug) {

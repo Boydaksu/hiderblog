@@ -42,7 +42,7 @@ $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 <?php endif; ?>
 <?php if (!empty($post['published_at'])): ?>
 <span class="meta-sep">·</span>
-<time datetime="<?= $e((string) $post['published_at']) ?>"><?= $e(substr((string) $post['published_at'], 0, 10)) ?></time>
+<?= $partial('partials/date.php', ['date' => (string) $post['published_at']]) ?>
 <?php endif; ?>
 <span class="meta-sep">·</span>
 <span>~<?= (int) $rendered->readingTimeMinutes ?> <?= ($lang ?? 'tr') === 'en' ? 'min read' : 'dk okuma' ?></span>
@@ -106,6 +106,38 @@ $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 
 <?php if (is_array($seriesNav ?? null) && !empty($seriesNav['bottom_html'])): ?>
 <?= (string) $seriesNav['bottom_html'] ?>
+<?php endif; ?>
+
+<?php
+$prevPost = is_array($adjacent['previous'] ?? null) ? $adjacent['previous'] : null;
+$nextPost = is_array($adjacent['next'] ?? null) ? $adjacent['next'] : null;
+?>
+<?php if ($prevPost !== null || $nextPost !== null): ?>
+<nav class="post-nav" aria-label="<?= ($lang ?? 'tr') === 'en' ? 'More posts' : 'Diğer yazılar' ?>">
+<?php if ($prevPost !== null): ?>
+<a class="post-nav-prev" href="/<?= $e((string) $prevPost['lang']) ?>/<?= $e((string) $prevPost['slug']) ?>" rel="prev"><span><?= ($lang ?? 'tr') === 'en' ? '← Previous' : '← Önceki' ?></span><?= $e((string) $prevPost['title']) ?></a>
+<?php endif; ?>
+<?php if ($nextPost !== null): ?>
+<a class="post-nav-next" href="/<?= $e((string) $nextPost['lang']) ?>/<?= $e((string) $nextPost['slug']) ?>" rel="next"><span><?= ($lang ?? 'tr') === 'en' ? 'Next →' : 'Sonraki →' ?></span><?= $e((string) $nextPost['title']) ?></a>
+<?php endif; ?>
+</nav>
+<?php endif; ?>
+
+<?php if (($relatedPosts ?? []) !== []): ?>
+<section class="related" aria-labelledby="related-title">
+<h2 class="section-title" id="related-title"><?= ($lang ?? 'tr') === 'en' ? 'Read next' : 'Bunları da okuyun' ?></h2>
+<ol class="post-grid post-grid--3">
+<?php foreach ($relatedPosts as $rel): ?>
+<?= $partial('partials/post-card.php', [
+    'post' => $rel,
+    'pictureHtml' => $relatedPictures[(int) $rel['id']] ?? '',
+    'category' => $relatedCategories[(int) $rel['id']] ?? null,
+    'variant' => 'tile',
+    'headingLevel' => 3,
+]) ?>
+<?php endforeach; ?>
+</ol>
+</section>
 <?php endif; ?>
 
 <?php if (($post['type'] ?? 'post') === 'post'): ?>

@@ -88,7 +88,13 @@ final class ThemeAdminController
             );
         }
 
-        $content = $this->view->template('themes/index', compact('cards', 'discovered'));
+        $colorMode = $this->themes->colorMode();
+        $colorModes = [
+            'light' => 'Açık (önerilen)',
+            'dark' => 'Koyu',
+            'auto' => 'Otomatik — ziyaretçinin cihaz ayarına uyar',
+        ];
+        $content = $this->view->template('themes/index', compact('cards', 'discovered', 'colorMode', 'colorModes', 'baseUrl', 'csrf'));
 
         return $this->view->render('Temalar', $content, $user, [
             'activeNav' => 'themes',
@@ -116,6 +122,30 @@ final class ThemeAdminController
             }
             $this->session->flash('error', (string) ($result['error'] ?? 'Tema etkinleştirilemedi.'));
         }
+
+        return Response::redirect($this->config->adminPath . '/themes', HttpStatus::SEE_OTHER);
+    }
+
+    public function saveAppearance(Request $request): Response
+    {
+        $mode = (string) ($request->input('color_mode') ?? '');
+        if (!$this->themes->setColorMode($mode)) {
+            if ($request->wantsJson) {
+                return Response::json(['ok' => false, 'error' => 'Geçersiz renk modu.'], HttpStatus::UNPROCESSABLE_ENTITY);
+            }
+            $this->session->flash('error', 'Geçersiz renk modu.');
+
+            return Response::redirect($this->config->adminPath . '/themes', HttpStatus::SEE_OTHER);
+        }
+
+        $this->cache->purgeAll();
+        $user = $this->auth->user();
+        $this->auth->recordAudit($user?->id, 'theme.appearance', 'settings', null, ['color_mode' => $mode], $request->ip);
+
+        if ($request->wantsJson) {
+            return Response::json(['ok' => true, 'color_mode' => $mode]);
+        }
+        $this->session->flash('success', 'Görünüm ayarı kaydedildi ve sayfa önbelleği temizlendi.');
 
         return Response::redirect($this->config->adminPath . '/themes', HttpStatus::SEE_OTHER);
     }

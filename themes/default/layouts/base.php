@@ -13,13 +13,16 @@ declare(strict_types=1);
  * @var callable $e
  * @var callable $partial
  * @var callable $asset
+ * @var string $colorMode light|dark|auto (admin: Temalar → Görünüm)
  */
+$mode = in_array($colorMode ?? 'light', ['light', 'dark', 'auto'], true) ? $colorMode : 'light';
 ?>
 <!DOCTYPE html>
-<html lang="<?= $e($lang ?? 'tr') ?>">
+<html lang="<?= $e($lang ?? 'tr') ?>" data-theme="<?= $e($mode) ?>">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="<?= $mode === 'auto' ? 'light dark' : $e($mode) ?>">
 <?= $headTags ?? ('<title>' . $e($siteName ?? 'HiderBlog') . '</title>') ?>
 <link rel="stylesheet" href="<?= $e($asset('style.css')) ?>">
 </head>

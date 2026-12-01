@@ -300,6 +300,13 @@ final class FrontController
             : '';
         $seriesNav = $this->series->buildNavigationContext($post);
 
+        $relatedPosts = [];
+        $adjacent = ['previous' => null, 'next' => null];
+        if ($postType === 'post') {
+            $relatedPosts = $this->posts->relatedPublished($postId, $lang, 3);
+            $adjacent = $this->posts->adjacentPublished($post);
+        }
+
         $html = $this->themes->render('templates/single.php', [
             'lang' => $lang,
             'locales' => $this->configuredLocales(),
@@ -312,6 +319,10 @@ final class FrontController
             'rendered' => $rendered,
             'heroPicture' => $heroPicture,
             'seriesNav' => $seriesNav,
+            'relatedPosts' => $relatedPosts,
+            'relatedPictures' => $this->renderCardPictures($relatedPosts, lazyAll: true),
+            'relatedCategories' => $this->posts->primaryCategories(array_map(static fn(array $r): int => (int) $r['id'], $relatedPosts)),
+            'adjacent' => $adjacent,
             'comments' => $approvedComments,
             'commentFormHtml' => $commentFormHtml,
             'commentSubmitted' => $request->queryParam('comment') === 'submitted',
@@ -427,7 +438,15 @@ final class FrontController
             return $this->seo->handleFallback($request);
         }
 
-        $cardPictures = $this->renderCardPictures($listing['items']);
+        $isFirstPage = $page === 1;
+        $cardPictures = $this->renderCardPictures($listing['items'], $isFirstPage);
+        $cardCategories = $this->posts->primaryCategories(array_map(static fn(array $i): int => (int) $i['id'], $listing['items']));
+        $topics = $isFirstPage
+            ? array_slice(array_values(array_filter(
+                $this->taxonomies->list(TaxonomyType::CATEGORY, $lang),
+                static fn(array $t): bool => (int) ($t['post_count'] ?? 0) > 0,
+            )), 0, 10)
+            : [];
         $siteName = $this->seo->siteName;
         $siteDesc = $this->seo->setting('site_description', $siteName . ' — Modern yayın ve bilgi platformu.');
 
@@ -453,6 +472,9 @@ final class FrontController
             'listing' => $listing,
             'paginationBase' => '/' . $lang . '?',
             'cardPictures' => $cardPictures,
+            'cardCategories' => $cardCategories,
+            'isFirstPage' => $isFirstPage,
+            'topics' => $topics,
             'sidebarAdsHtml' => $sidebarAdsHtml,
             'analyticsBeacon' => $this->analytics->renderBeaconSnippet(null),
         ]);
@@ -537,16 +559,18 @@ final class FrontController
      * @param list<array<string, mixed>> $items
      * @return array<int, string>
      */
-    private function renderCardPictures(array $items): array
+    private function renderCardPictures(array $items, bool $withLead = false, bool $lazyAll = false): array
     {
         $media = $this->media->findByIds(array_map(static fn(array $i): int => (int) ($i['featured_image_id'] ?? 0), $items));
         $map = [];
-        foreach ($items as $idx => $item) {
+        foreach (array_values($items) as $idx => $item) {
             $m = $media[(int) ($item['featured_image_id'] ?? 0)] ?? null;
             if ($m === null || !$m->isImage()) {
                 continue;
             }
-            $map[(int) $item['id']] = $m->renderPicture($idx === 0, '(max-width: 640px) 100vw, 360px');
+            // The home page lead card is shown large; every other card is a thumbnail.
+            $sizes = $withLead && $idx === 0 ? '(max-width: 760px) 100vw, 640px' : '(max-width: 640px) 100vw, 360px';
+            $map[(int) $item['id']] = $m->renderPicture(!$lazyAll && $idx === 0, $sizes);
         }
 
         return $map;
