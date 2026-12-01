@@ -23,6 +23,7 @@ final readonly class ImportReport
         public int $skipped,
         public array $warnings = [],
         public array $errors = [],
+        public int $linksRewritten = 0,
     ) {}
 
     /**
@@ -38,6 +39,7 @@ final readonly class ImportReport
             'redirects_created' => $this->redirectsCreated,
             'comments_imported' => $this->commentsImported,
             'skipped' => $this->skipped,
+            'links_rewritten' => $this->linksRewritten,
             'warnings' => $this->warnings,
             'errors' => $this->errors,
         ];

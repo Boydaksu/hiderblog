@@ -164,6 +164,10 @@ final class FrontController
 
     public function homeDefault(Request $request): Response
     {
+        if (($legacy = $this->seo->legacyWordPressRedirect($request)) !== null) {
+            return $legacy;
+        }
+
         return $this->renderHome($request, $this->config->defaultLocale);
     }
 

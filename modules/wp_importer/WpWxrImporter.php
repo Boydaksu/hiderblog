@@ -49,6 +49,13 @@ final class WpWxrImporter
 
     private readonly SafeHttpClient $safeHttp;
 
+    /** Old site host and redirect switch for the running step (image redirects need them). */
+    private string $runSiteHost = '';
+
+    private bool $runCreateRedirects = false;
+
+    private int $runRedirects = 0;
+
     public function __construct(
         private readonly Database $db,
         private readonly PostRepository $posts,
@@ -104,7 +111,11 @@ final class WpWxrImporter
             'taxonomy_map' => [],
             'attachment_url_map' => [],
             'media_by_url' => [],
-            'counts' => ['posts' => 0, 'pages' => 0, 'taxonomies' => 0, 'media' => 0, 'redirects' => 0, 'comments' => 0, 'skipped' => 0, 'already_imported' => 0],
+            'counts' => ['posts' => 0, 'pages' => 0, 'taxonomies' => 0, 'media' => 0, 'redirects' => 0, 'comments' => 0, 'skipped' => 0, 'already_imported' => 0, 'links_rewritten' => 0],
+            'category_parents' => [],
+            'archive_redirects_done' => false,
+            'links_cursor' => 0,
+            'links_done' => false,
             'warnings' => [],
             'errors' => [],
         ];
@@ -127,6 +138,7 @@ final class WpWxrImporter
             skipped: (int) ($c['skipped'] ?? 0) + (int) ($c['already_imported'] ?? 0),
             warnings: array_values((array) ($state['warnings'] ?? [])),
             errors: array_values((array) ($state['errors'] ?? [])),
+            linksRewritten: (int) ($c['links_rewritten'] ?? 0),
         );
     }
 
@@ -174,6 +186,8 @@ final class WpWxrImporter
             $attachmentUrlMap[(int) $k] = (string) $v;
         }
         $siteBaseHost = (string) $state['site_host'];
+        $state += self::newState(); // states saved by older versions lack the newer keys
+        $categoryParents = (array) $state['category_parents'];
 
         if (!$state['pass1_done']) {
             // Pass 1: lightweight stream pass to collect base_site_url, categories, tags, and attachment URLs
@@ -205,6 +219,10 @@ final class WpWxrImporter
                             $slug = $this->childText($node, 'category_nicename');
                             $name = $this->childText($node, 'cat_name');
                             $desc = $this->childText($node, 'category_description');
+                            $parent = trim($this->childText($node, 'category_parent'));
+                            if ($slug !== '' && $parent !== '') {
+                                $categoryParents[$slug] = $parent;
+                            }
                             if ($name !== '') {
                                 $tid = $this->ensureTaxonomy(TaxonomyType::CATEGORY, $targetLang, $name, $slug, $desc, $taxonomiesImported);
                                 $taxonomyMap['category:' . ($slug !== '' ? $slug : Slugger::slugify($name))] = $tid;
@@ -246,6 +264,16 @@ final class WpWxrImporter
             }
 
             $state['pass1_done'] = true;
+        }
+
+        $this->runSiteHost = $siteBaseHost;
+        $this->runCreateRedirects = $createRedirects;
+        $this->runRedirects = 0;
+
+        // Old archive addresses (/category/x, /tag/x, /feed) → new ones, once per import.
+        if ($createRedirects && !$state['archive_redirects_done']) {
+            $counts['redirects'] += $this->createArchiveRedirects($taxonomyMap, $categoryParents, $targetLang, $warnings);
+            $state['archive_redirects_done'] = true;
         }
 
         // Rehydrate the per-run media cache (remote URL => MediaItem) from stored ids.
@@ -329,7 +357,7 @@ final class WpWxrImporter
                     continue;
                 }
 
-                $rawSlug = trim($this->childText($itemNode, 'post_name'));
+                $rawSlug = self::wpSlug($this->childText($itemNode, 'post_name'));
                 $slug = $rawSlug !== '' ? Slugger::slugify($rawSlug, 'yazi', 180) : Slugger::slugify($title, 'yazi', 180);
                 $rawContent = $this->childTextByNs($itemNode, self::CONTENT_NS, 'encoded');
                 $rawExcerpt = trim($this->childTextByNs($itemNode, self::EXCERPT_NS, 'encoded'));
@@ -419,12 +447,16 @@ final class WpWxrImporter
                     ], $authorId);
 
                     if ($hasMap && $wpPostId > 0) {
-                        $this->db->insert('import_items', [
+                        $mapRow = [
                             'source' => $source,
                             'source_id' => $wpPostId,
                             'local_id' => $newPostId,
                             'created_at' => gmdate('Y-m-d H:i:s'),
-                        ]);
+                        ];
+                        if ($oldLink !== '' && $this->importHasSourceUrl()) {
+                            $mapRow['source_url'] = mb_substr($oldLink, 0, 2048);
+                        }
+                        $this->db->insert('import_items', $mapRow);
                     }
 
                     if ($wpType === 'page') {
@@ -465,10 +497,21 @@ final class WpWxrImporter
             $reader2->close();
         }
 
+        // Last phase: point links between imported posts at their new addresses.
+        if ($done && !$state['links_done']) {
+            $linkStep = $this->rewriteInternalLinks($source, $siteBaseHost, (int) $state['links_cursor'], $deadline);
+            $state['links_cursor'] = $linkStep['cursor'];
+            $counts['links_rewritten'] = (int) ($counts['links_rewritten'] ?? 0) + $linkStep['rewritten'];
+            $state['links_done'] = $linkStep['done'];
+            $done = $linkStep['done'];
+        }
+
         if ($done) {
             $this->cache->purgeAll();
         }
 
+        $counts['redirects'] += $this->runRedirects;
+        $state['category_parents'] = $categoryParents;
         $counts['taxonomies'] = $taxonomiesImported;
         $counts['media'] = $mediaMigrated;
         $state['cursor'] = $cursor;
@@ -575,7 +618,7 @@ final class WpWxrImporter
                 $host = strtolower((string) (parse_url($remoteUrl, PHP_URL_HOST) ?? ''));
 
                 // If siteBaseHost is known, migrate images from that domain (or all when host empty)
-                if ($siteBaseHost !== '' && $host !== '' && $host !== $siteBaseHost && !str_ends_with($host, '.' . $siteBaseHost)) {
+                if ($siteBaseHost !== '' && $host !== '' && !$this->sameSite($host, $siteBaseHost)) {
                     return $m[0];
                 }
 
@@ -643,6 +686,17 @@ final class WpWxrImporter
             $migratedMediaByUrl[$remoteUrl] = $item;
             $mediaMigrated++;
 
+            // Old upload address (indexed by image search, hotlinked elsewhere) → the new file.
+            $oldHost = strtolower((string) (parse_url($remoteUrl, PHP_URL_HOST) ?? ''));
+            if ($this->runCreateRedirects && $this->sameSite($oldHost, $this->runSiteHost) && is_string($urlPath) && $urlPath !== '/') {
+                try {
+                    $this->seo->createRedirect($urlPath, $item->path, 301);
+                    $this->runRedirects++;
+                } catch (Throwable) {
+                    // A clash with an existing rule is not worth a warning per image.
+                }
+            }
+
             return $item;
         } catch (Throwable $e) {
             $warnings[] = sprintf('Görsel optimize edilemedi (%s): %s', $remoteUrl, $e->getMessage());
@@ -696,6 +750,163 @@ final class WpWxrImporter
         }
     }
 
+    /** WordPress stores non-ASCII slugs percent-encoded ("t%c3%bcrk%c3%a7e"); decode before slugifying. */
+    private static function wpSlug(string $raw): string
+    {
+        return rawurldecode(trim($raw));
+    }
+
+    /** Same site, ignoring "www." and subdomains of the old host. */
+    private function sameSite(string $host, string $siteHost): bool
+    {
+        if ($host === '' || $siteHost === '') {
+            return $host === '' || $siteHost === '';
+        }
+        $strip = static fn(string $h): string => preg_replace('/^www\./', '', strtolower($h)) ?? $h;
+        [$a, $b] = [$strip($host), $strip($siteHost)];
+
+        return $a === $b || str_ends_with($a, '.' . $b);
+    }
+
+    private ?bool $hasSourceUrl = null;
+
+    private function importHasSourceUrl(): bool
+    {
+        if ($this->hasSourceUrl === null) {
+            try {
+                $this->db->fetchAll('SELECT source_url FROM import_items WHERE 1 = 0');
+                $this->hasSourceUrl = true;
+            } catch (Throwable) {
+                $this->hasSourceUrl = false;
+            }
+        }
+
+        return $this->hasSourceUrl;
+    }
+
+    /**
+     * /category/{parent/child}, /tag/{slug} and /comments/feed of the old site → their new addresses.
+     *
+     * @param array<string, int> $taxonomyMap
+     * @param array<string, string> $categoryParents nicename => parent nicename
+     * @param list<string> $warnings
+     */
+    private function createArchiveRedirects(array $taxonomyMap, array $categoryParents, string $lang, array &$warnings): int
+    {
+        $made = 0;
+        $add = function (string $from, string $to) use (&$made): void {
+            try {
+                $this->seo->createRedirect($from, $to, 301);
+                $made++;
+            } catch (Throwable) {
+                // Same path or an existing manual rule: keep what is there.
+            }
+        };
+
+        foreach ($taxonomyMap as $key => $taxId) {
+            [$kind, $nicename] = array_pad(explode(':', (string) $key, 2), 2, '');
+            if ($nicename === '' || !in_array($kind, ['category', 'tag'], true)) {
+                continue;
+            }
+            $row = $this->db->fetchAll('SELECT slug FROM taxonomies WHERE id = ?', [(int) $taxId])[0] ?? null;
+            if ($row === null) {
+                continue;
+            }
+            $target = '/' . $lang . '/' . $kind . '/' . (string) $row['slug'];
+            if ($kind === 'tag') {
+                $add('/tag/' . self::wpSlug($nicename), $target);
+                continue;
+            }
+            // Hierarchical category URLs carry the parent chain: /category/parent/child.
+            $chain = [self::wpSlug($nicename)];
+            $cursor = $nicename;
+            for ($depth = 0; $depth < 10 && isset($categoryParents[$cursor]); $depth++) {
+                $cursor = $categoryParents[$cursor];
+                array_unshift($chain, self::wpSlug($cursor));
+            }
+            $add('/category/' . implode('/', $chain), $target);
+            if (count($chain) > 1) {
+                $add('/category/' . self::wpSlug($nicename), $target);
+            }
+        }
+
+        // /feed itself is a route here; the comments feed has no counterpart.
+        $add('/comments/feed', '/' . $lang . '/feed.xml');
+
+        return $made;
+    }
+
+    /**
+     * Rewrites href="…" in imported posts that point at an old address with a redirect rule,
+     * so readers and crawlers go straight to the new page instead of through a 301.
+     *
+     * @return array{cursor: int, rewritten: int, done: bool}
+     */
+    private function rewriteInternalLinks(string $source, string $siteHost, int $cursor, float $deadline): array
+    {
+        if (!$this->db->tableExists('import_items')) {
+            return ['cursor' => $cursor, 'rewritten' => 0, 'done' => true];
+        }
+
+        $map = [];
+        foreach ($this->db->fetchAll('SELECT source_path, target_url FROM redirects WHERE target_url IS NOT NULL') as $r) {
+            $map[(string) $r['source_path']] = (string) $r['target_url'];
+        }
+        if ($map === []) {
+            return ['cursor' => $cursor, 'rewritten' => 0, 'done' => true];
+        }
+
+        $rewritten = 0;
+        while (true) {
+            $rows = $this->db->fetchAll(
+                'SELECT i.id, p.id AS post_id, p.content FROM import_items i INNER JOIN posts p ON p.id = i.local_id '
+                . 'WHERE i.source = ? AND i.id > ? ORDER BY i.id LIMIT 50',
+                [$source, $cursor],
+            );
+            if ($rows === []) {
+                return ['cursor' => $cursor, 'rewritten' => $rewritten, 'done' => true];
+            }
+
+            foreach ($rows as $row) {
+                $cursor = (int) $row['id'];
+                $content = (string) $row['content'];
+                $changed = 0;
+                $new = preg_replace_callback(
+                    '/\bhref=(["\'])([^"\']+)\1/i',
+                    function (array $m) use ($map, $siteHost, &$changed): string {
+                        $url = html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                        $host = strtolower((string) (parse_url($url, PHP_URL_HOST) ?? ''));
+                        if ($host === '' ? !str_starts_with($url, '/') || str_starts_with($url, '//') : !$this->sameSite($host, $siteHost)) {
+                            return $m[0];
+                        }
+                        $path = parse_url($url, PHP_URL_PATH);
+                        if (!is_string($path) || $path === '' || $path === '/') {
+                            return $m[0];
+                        }
+                        $key = rtrim(rawurldecode($path), '/');
+                        if (!isset($map[$key])) {
+                            return $m[0];
+                        }
+                        $fragment = parse_url($url, PHP_URL_FRAGMENT);
+                        $changed++;
+
+                        return 'href=' . $m[1] . Response::escape($map[$key] . (is_string($fragment) && $fragment !== '' ? '#' . $fragment : '')) . $m[1];
+                    },
+                    $content,
+                ) ?? $content;
+
+                if ($changed > 0 && $new !== $content) {
+                    $this->db->execute('UPDATE posts SET content = ? WHERE id = ?', [$new, (int) $row['post_id']]);
+                    $rewritten += $changed;
+                }
+            }
+
+            if (microtime(true) >= $deadline) {
+                return ['cursor' => $cursor, 'rewritten' => $rewritten, 'done' => false];
+            }
+        }
+    }
+
     private function ensureTaxonomy(
         TaxonomyType $type,
         string $lang,
@@ -704,7 +915,7 @@ final class WpWxrImporter
         string $description,
         int &$counter,
     ): int {
-        $cleanSlug = $slug !== '' ? Slugger::slugify($slug, $type->value) : Slugger::slugify($name, $type->value);
+        $cleanSlug = $slug !== '' ? Slugger::slugify(self::wpSlug($slug), $type->value) : Slugger::slugify($name, $type->value);
         $existing = $this->taxonomies->findBySlug($type, $lang, $cleanSlug);
         if ($existing !== null) {
             return (int) $existing['id'];

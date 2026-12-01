@@ -11,6 +11,13 @@
 - EN ana sayfada site açıklaması Türkçe varsayılan yerine İngilizce.
 - `tools/ui/capture.php` siteyi otomatik moda alıyor, böylece koyu ekran görüntüleri gerçekten koyu paleti gösteriyor. `tests/ui/theme_test.php` yeni düzeni ve iki koyu paletin eşitliğini denetliyor (37 kontrol).
 
+## Yayınlanmamış — WordPress göçü
+- **Türkçe adresler düzeltildi:** WordPress yüzde-kodlu slug'ları (`t%c3%bcrk%c3%a7e`) çözülmeden aktarılıyordu; yazı ve kategori adresleri `t-c3-bcrk-c3-a7e` gibi bozuk çıkıyordu. Ayrıca eski adres yönlendirmeleri kodlu, gelen istekler çözülmüş karşılaştırıldığı için Türkçe adresli eski bağlantıların hiçbiri yönlenmiyordu. Yönlendirme yolları artık çözülmüş saklanıyor; eski kodlu kurallar da eşleşmeye devam ediyor.
+- **Ek yönlendirmeler:** kategori (iç içe `/category/ust/alt` dahil) ve etiket arşivleri, `/comments/feed`, eski görsel adresleri (`/wp-content/uploads/...` → yeni dosya) ve `/?p=123`, `/?page_id=123` kısa bağlantıları (yalnızca yayındaki yazılar).
+- **İç bağlantılar:** aktarılan yazılar arasındaki bağlantılar (eski alan adı, `www.` ya da göreli) son adımda yeni adreslere yazılıyor; okur ve Google yönlendirme zincirinden geçmiyor.
+- **Göç raporu** (Yönetim → İçe aktarma → Göç raporu): her yazının eski adresi, yeni adresi ve durumu (301 hazır / adres aynı / yönlendirme yok / yayında değil / silinmiş), sorunlular önce; CSV indirilebilir. Eski adresler `import_items.source_url`'de (migration `0007`).
+- `tests/import/wordpress_migration_test.php` (23 kontrol).
+
 ## Yayınlanmamış — SEO
 - **Arşiv sayfaları:** ana sayfa, kategori, etiket, yazar, seri ve arama artık tek yerden (`SeoEngine::renderArchiveHeadTags`) başlık alıyor: Open Graph/Twitter etiketleri (ilk yazının görseliyle), `og:locale`, hreflang (dil ana sayfaları arası) ve JSON-LD (WebSite + arama kutusu, CollectionPage/ProfilePage + yazı listesi, BreadcrumbList). Arama sayfası noindex, yapısal verisiz.
 - **Eksik açıklamalar:** açıklaması olmayan kategori/etiket/seri/yazar için otomatik meta açıklama; özeti olmayan yazılarda ilk paragraftan ~155 karakter (kelime sınırında).

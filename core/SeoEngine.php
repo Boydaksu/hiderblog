@@ -1021,9 +1021,7 @@ final class SeoEngine
      */
     public function matchRedirect(string $path): ?array
     {
-        $normalized = self::normalizePath($path);
-        $rule = $this->db->table('redirects')->where('source_path', $normalized)->first();
-
+        $rule = $this->findRedirect($path);
         if ($rule === null) {
             return null;
         }
@@ -1034,6 +1032,49 @@ final class SeoEngine
         );
 
         return $rule;
+    }
+
+    /**
+     * The redirect rule for a path, without counting a hit (reports, checks).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findRedirect(string $path): ?array
+    {
+        $normalized = self::normalizePath($path);
+        $rule = $this->db->table('redirects')->where('source_path', $normalized)->first();
+        if ($rule === null && preg_match('/[^\x20-\x7e]/', $normalized) === 1) {
+            // Rules saved before paths were stored decoded keep their percent-encoding (WordPress uses lowercase hex).
+            $encoded = implode('/', array_map('rawurlencode', explode('/', $normalized)));
+            $lowerHex = preg_replace_callback('/%[0-9A-F]{2}/', static fn(array $m): string => strtolower($m[0]), $encoded) ?? $encoded;
+            $rule = $this->db->table('redirects')->where('source_path', $lowerHex)->first()
+                ?? $this->db->table('redirects')->where('source_path', $encoded)->first();
+        }
+
+        return $rule;
+    }
+
+    /**
+     * WordPress short links (/?p=123, /?page_id=123) of imported posts: 301 to the new address.
+     */
+    public function legacyWordPressRedirect(Request $request): ?Response
+    {
+        $wpId = (int) ($request->queryParam('p') ?? $request->queryParam('page_id') ?? 0);
+        if ($wpId <= 0 || !$this->db->tableExists('import_items')) {
+            return null;
+        }
+
+        try {
+            $row = $this->db->fetchAll(
+                'SELECT p.lang, p.slug FROM import_items i INNER JOIN posts p ON p.id = i.local_id '
+                . 'WHERE i.source_id = ? AND p.status = ? ORDER BY i.id DESC LIMIT 1',
+                [$wpId, PostStatus::PUBLISHED->value],
+            )[0] ?? null;
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $row !== null ? Response::redirect($this->postUrl((string) $row['lang'], (string) $row['slug']), HttpStatus::MOVED_PERMANENTLY) : null;
     }
 
     /**
@@ -1544,7 +1585,8 @@ final class SeoEngine
     private static function normalizePath(string $path): string
     {
         $parsed = parse_url(trim($path), PHP_URL_PATH);
-        $clean = is_string($parsed) ? $parsed : '/';
+        // Stored and matched decoded: requests arrive decoded ("/türkçe"), WordPress links encoded ("/t%c3%bcrk%c3%a7e").
+        $clean = is_string($parsed) ? rawurldecode($parsed) : '/';
         $clean = preg_replace('#/+#', '/', '/' . ltrim($clean, '/')) ?? '/';
 
         return $clean !== '/' ? rtrim($clean, '/') : '/';

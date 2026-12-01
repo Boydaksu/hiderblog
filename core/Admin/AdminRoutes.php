@@ -191,6 +191,7 @@ final class AdminRoutes
             // WordPress WXR (.xml) Migration Engine (Admin)
             if ($modules->enabled('wp_import')) {
                 $r->get('/import', [MigrationAdminController::class, 'index'], 'import.index', $adminOnlyMiddleware);
+                $r->get('/import/report', [MigrationAdminController::class, 'report'], 'import.report', $adminOnlyMiddleware);
                 $r->post('/import/wordpress', [MigrationAdminController::class, 'importWordpress'], 'import.wordpress', $adminOnlyMiddleware);
                 $r->post('/import/jobs/{id:\d+}/step', [MigrationAdminController::class, 'step'], 'import.step', $adminOnlyMiddleware);
             }

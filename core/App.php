@@ -55,6 +55,7 @@ use Modules\AiAssistant\AiAssistant;
 use Modules\Analytics\AnalyticsEngine;
 use Modules\Newsletter\NewsletterManager;
 use Modules\Webhooks\WebhookDispatcher;
+use Modules\WpImporter\MigrationReport;
 use Modules\WpImporter\WpImportJob;
 use Modules\WpImporter\WpWxrImporter;
 use RuntimeException;
@@ -421,6 +422,10 @@ final class App
 
             return new WpWxrImporter($db, $posts, $taxonomies, $media, $seo, $renderer, $cache, $app->config);
         });
+        $this->singleton(MigrationReport::class, static fn(self $app): MigrationReport => new MigrationReport(
+            $app->make(Database::class),
+            $app->make(SeoEngine::class),
+        ));
 
         $this->singleton(BackupManager::class, static function (self $app): BackupManager {
             /** @var Database $db */

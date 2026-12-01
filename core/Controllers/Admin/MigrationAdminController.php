@@ -12,6 +12,7 @@ use Core\Jobs\JobQueue;
 use Core\Request;
 use Core\Response;
 use Core\Session;
+use Modules\WpImporter\MigrationReport;
 use Modules\WpImporter\WpImportJob;
 use Modules\WpImporter\WpWxrImporter;
 use Throwable;
@@ -30,7 +31,43 @@ final class MigrationAdminController
         private readonly AdminView $view,
         private readonly WpWxrImporter $importer,
         private readonly ?JobQueue $jobs = null,
+        private readonly ?MigrationReport $report = null,
     ) {}
+
+    /**
+     * Old address → new address check for everything imported; ?format=csv downloads it.
+     */
+    public function report(Request $request): Response
+    {
+        $user = $this->auth->user();
+        if ($user === null) {
+            return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
+        }
+
+        $data = $this->report?->build() ?? ['rows' => [], 'summary' => [], 'ok' => 0, 'problems' => 0];
+        if ($request->queryParam('format') === 'csv') {
+            return (new Response(MigrationReport::toCsv($data['rows']), HttpStatus::OK, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="goc-raporu-' . gmdate('Y-m-d') . '.csv"',
+            ]))->withNoCache();
+        }
+
+        $statusLabels = array_map(static fn(array $s): string => $s[0], MigrationReport::STATUSES);
+        $statusOk = array_map(static fn(array $s): bool => $s[1], MigrationReport::STATUSES);
+        $baseUrl = $this->config->adminPath . '/import';
+        $shown = array_slice($data['rows'], 0, 500);
+
+        return $this->view->page('Göç Raporu', 'import/report', [
+            'summary' => $data['summary'],
+            'okCount' => $data['ok'],
+            'problemCount' => $data['problems'],
+            'total' => count($data['rows']),
+            'rows' => $shown,
+            'statusLabels' => $statusLabels,
+            'statusOk' => $statusOk,
+            'baseUrl' => $baseUrl,
+        ], $user, ['activeNav' => 'import']);
+    }
 
     public function index(Request $request): Response
     {
@@ -209,20 +246,23 @@ final class MigrationAdminController
                 . '<progress max="100" value="' . $view['percent'] . '" style="width:100%" data-job-progress aria-label="İlerleme"></progress>'
                 . '<p style="margin:0;font-size:.9rem" data-job-text>' . sprintf('%d / %d öğe işlendi', $view['handled'], $view['total']) . '</p>'
                 . sprintf(
-                    '<p style="margin:0;font-size:.85rem;color:var(--fg-muted)" data-job-counts>Yazı %d &bull; Sayfa %d &bull; Görsel %d &bull; Yönlendirme %d &bull; Yorum %d &bull; Atlanan %d</p>',
+                    '<p style="margin:0;font-size:.85rem;color:var(--fg-muted)" data-job-counts>Yazı %d &bull; Sayfa %d &bull; Görsel %d &bull; Yönlendirme %d &bull; Yorum %d &bull; Atlanan %d &bull; Düzeltilen iç bağlantı %d</p>',
                     (int) ($r['posts_imported'] ?? 0),
                     (int) ($r['pages_imported'] ?? 0),
                     (int) ($r['media_migrated'] ?? 0),
                     (int) ($r['redirects_created'] ?? 0),
                     (int) ($r['comments_imported'] ?? 0),
                     (int) ($r['skipped'] ?? 0),
+                    (int) ($r['links_rewritten'] ?? 0),
                 )
                 . $errorHtml
                 . $continueBtn
+                . ($view['status'] === JobQueue::DONE ? '<p style="margin:0"><a class="btn btn-primary btn-sm" href="' . $e($baseUrl . '/report') . '">Göç raporunu aç: eski adresler yeni sitede çalışıyor mu?</a></p>' : '')
                 . '</section>';
         }
 
-        $content = $this->view->template('import/render-page', compact('baseUrl', 'csrf', 'jobHtml', 'langOptions'));
+        $hasImports = $this->report?->hasItems() ?? false;
+        $content = $this->view->template('import/render-page', compact('baseUrl', 'csrf', 'jobHtml', 'langOptions', 'hasImports'));
 
         return $this->view->render('WordPress Göç Motoru', $content, $user, [
             'activeNav' => 'import',
