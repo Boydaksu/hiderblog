@@ -8,10 +8,11 @@ use Core\Admin\AdminView;
 use Core\Auth;
 use Core\Config;
 use Core\Enums\HttpStatus;
+use Core\Jobs\JobQueue;
 use Core\Request;
 use Core\Response;
 use Core\Session;
-use Modules\WpImporter\ImportReport;
+use Modules\WpImporter\WpImportJob;
 use Modules\WpImporter\WpWxrImporter;
 use Throwable;
 
@@ -28,11 +29,36 @@ final class MigrationAdminController
         private readonly Config $config,
         private readonly AdminView $view,
         private readonly WpWxrImporter $importer,
+        private readonly ?JobQueue $jobs = null,
     ) {}
 
     public function index(Request $request): Response
     {
-        return $this->renderPage(null);
+        $jobId = (int) ($request->queryParam('job') ?? 0);
+
+        return $this->renderPage($jobId > 0 ? $jobId : null);
+    }
+
+    /**
+     * Runs the next bounded step of an import job and reports progress (polled by the import page).
+     */
+    public function step(Request $request): Response
+    {
+        $id = (int) $request->routeParam('id', '0');
+        $job = $this->jobs?->find($id);
+        if ($this->jobs === null || $job === null || $job['type'] !== WpImportJob::TYPE) {
+            return Response::error(HttpStatus::NOT_FOUND, 'İçe aktarma işi bulunamadı.', $request->wantsJson);
+        }
+
+        if (in_array($job['status'], [JobQueue::QUEUED, JobQueue::RUNNING], true)) {
+            $job = $this->jobs->runOne($id, 8_000.0)['job'] ?? $job;
+        }
+
+        if (!$request->wantsJson) {
+            return Response::redirect($this->config->adminPath . '/import?job=' . $id, HttpStatus::SEE_OTHER);
+        }
+
+        return Response::json(self::jobView($job))->withNoCache();
     }
 
     public function importWordpress(Request $request): Response
@@ -71,37 +97,74 @@ final class MigrationAdminController
         ];
 
         try {
-            $report = $this->importer->importFile($tmpPath, $user->id, $options);
-            $this->auth->recordAudit($user->id, 'migration.wordpress_wxr', 'migration', null, $report->toArray(), $request->ip);
-
-            if ($request->wantsJson) {
-                return Response::json(['ok' => true, 'report' => $report->toArray()], HttpStatus::CREATED);
+            if ($this->jobs === null) {
+                throw new \RuntimeException('İş kuyruğu kullanılamıyor.');
             }
 
-            $this->session->flash(
-                'success',
-                sprintf(
-                    'WordPress göçü tamamlandı: %d yazı, %d sayfa, %d kategori/etiket, %d WebP görsel, %d adet 301 yönlendirme aktarıldı.',
-                    $report->postsImported,
-                    $report->pagesImported,
-                    $report->taxonomiesImported,
-                    $report->mediaMigrated,
-                    $report->redirectsCreated,
-                ),
-            );
+            // Keep a private copy of the XML for the background job (storage/ is not web-accessible).
+            $dir = $this->config->string('paths.storage', $this->config->basePath . '/storage') . '/imports';
+            if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+                throw new \RuntimeException('storage/imports dizini oluşturulamadı.');
+            }
+            $stored = $dir . '/wxr-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.xml';
+            $moved = is_uploaded_file($tmpPath) ? @move_uploaded_file($tmpPath, $stored) : (PHP_SAPI === 'cli' && @copy($tmpPath, $stored));
+            if (!$moved) {
+                throw new \RuntimeException('Yüklenen dosya saklanamadı.');
+            }
 
-            return $this->renderPage($report);
+            $jobId = $this->jobs->enqueue(WpImportJob::TYPE, [
+                'file' => $stored,
+                'author_id' => $user->id,
+                'options' => $options,
+                'state' => WpWxrImporter::newState(),
+            ], maxAttempts: 3);
+            $this->auth->recordAudit($user->id, 'migration.wordpress_wxr.queued', 'job', $jobId, ['options' => $options, 'bytes' => $size], $request->ip);
+
+            if ($request->wantsJson) {
+                return Response::json([
+                    'ok' => true,
+                    'job_id' => $jobId,
+                    'step_url' => $this->config->adminPath . '/import/jobs/' . $jobId . '/step',
+                ], HttpStatus::ACCEPTED);
+            }
+
+            $this->session->flash('success', 'İçe aktarma kuyruğa alındı. Bu sayfa açıkken parça parça ilerler; kapatırsanız cron ile devam eder.');
+
+            return Response::redirect($this->config->adminPath . '/import?job=' . $jobId, HttpStatus::SEE_OTHER);
         } catch (Throwable $e) {
             if ($request->wantsJson) {
                 return Response::json(['ok' => false, 'error' => $e->getMessage()], HttpStatus::UNPROCESSABLE_ENTITY);
             }
-            $this->session->flash('error', 'Göç sırasında hata oluştu: ' . $e->getMessage());
+            $this->session->flash('error', 'İçe aktarma başlatılamadı: ' . $e->getMessage());
 
             return Response::redirect($this->config->adminPath . '/import', HttpStatus::SEE_OTHER);
         }
     }
 
-    private function renderPage(?ImportReport $report): Response
+    /**
+     * @param array<string, mixed> $job
+     * @return array<string, mixed>
+     */
+    private static function jobView(array $job): array
+    {
+        $progress = is_array($job['progress'] ?? null) ? $job['progress'] : [];
+        $total = (int) ($progress['total'] ?? 0);
+        $handled = (int) ($progress['handled'] ?? 0);
+
+        return [
+            'id' => (int) $job['id'],
+            'status' => (string) $job['status'],
+            'finished' => in_array($job['status'], [JobQueue::DONE, JobQueue::DEAD], true),
+            'total' => $total,
+            'handled' => $handled,
+            'percent' => $total > 0 ? min(100, (int) floor($handled * 100 / $total)) : ($job['status'] === JobQueue::DONE ? 100 : 0),
+            'report' => $progress['report'] ?? null,
+            'error' => $job['last_error'] ?? null,
+            'attempts' => (int) ($job['attempts'] ?? 0),
+        ];
+    }
+
+    private function renderPage(?int $jobId = null): Response
     {
         $user = $this->auth->user();
         if ($user === null) {
@@ -126,31 +189,41 @@ final class MigrationAdminController
             $langOptions .= '<option value="' . $e($loc) . '"' . $sel . '>' . $e(strtoupper($loc)) . '</option>';
         }
 
-        $reportHtml = '';
-        if ($report !== null) {
-            $warnList = '';
-            if ($report->warnings !== []) {
-                $lis = implode('', array_map(static fn(string $w): string => '<li>' . $e($w) . '</li>', array_slice($report->warnings, 0, 20)));
-                $warnList = '<div class="alert alert-warn"><div><strong>Uyarılar:</strong><ul style="margin:.4rem 0 0;padding-left:1.2rem">' . $lis . '</ul></div></div>';
-            }
-            $reportHtml = <<<HTML
-<section class="card stack-md">
-<h2 class="card-title">Göç Raporu</h2>
-<div class="stats-grid">
-<div class="stat-card"><span class="stat-label">Yazı</span><span class="stat-value">{$report->postsImported}</span></div>
-<div class="stat-card"><span class="stat-label">Sayfa</span><span class="stat-value">{$report->pagesImported}</span></div>
-<div class="stat-card"><span class="stat-label">Kategori / Etiket</span><span class="stat-value">{$report->taxonomiesImported}</span></div>
-<div class="stat-card"><span class="stat-label">WebP Görsel</span><span class="stat-value">{$report->mediaMigrated}</span></div>
-<div class="stat-card"><span class="stat-label">301 Yönlendirme</span><span class="stat-value">{$report->redirectsCreated}</span></div>
-<div class="stat-card"><span class="stat-label">Yorum</span><span class="stat-value">{$report->commentsImported}</span></div>
-</div>
-{$warnList}
-</section>
-HTML;
+
+        $jobHtml = '';
+        $job = $jobId !== null ? $this->jobs?->find($jobId) : null;
+        if ($job !== null && $job['type'] === WpImportJob::TYPE) {
+            $view = self::jobView($job);
+            $stepUrl = $baseUrl . '/jobs/' . $view['id'] . '/step';
+            $statusLabel = match ($view['status']) {
+                JobQueue::DONE => 'Tamamlandı',
+                JobQueue::DEAD => 'Başarısız',
+                default => 'Devam ediyor',
+            };
+            $r = is_array($view['report']) ? $view['report'] : [];
+            $errorHtml = $view['error'] !== null ? '<div class="alert alert-err" role="alert">' . $e((string) $view['error']) . '</div>' : '';
+            $runner = $view['finished'] ? '' : ' data-job-runner data-step-url="' . $e($stepUrl) . '" data-csrf="' . $e($csrf) . '"';
+            $continueBtn = $view['finished'] ? '' : '<form method="post" action="' . $e($stepUrl) . '"><input type="hidden" name="_csrf" value="' . $e($csrf) . '"><button type="submit" class="btn btn-ghost btn-sm">Sonraki adımı çalıştır</button></form>';
+            $jobHtml = '<section class="card stack-md"' . $runner . '>'
+                . '<div class="card-header"><h2 class="card-title">İçe Aktarma #' . $view['id'] . '</h2><span class="badge badge-neutral" data-job-status>' . $e($statusLabel) . '</span></div>'
+                . '<progress max="100" value="' . $view['percent'] . '" style="width:100%" data-job-progress aria-label="İlerleme"></progress>'
+                . '<p style="margin:0;font-size:.9rem" data-job-text>' . sprintf('%d / %d öğe işlendi', $view['handled'], $view['total']) . '</p>'
+                . sprintf(
+                    '<p style="margin:0;font-size:.85rem;color:var(--fg-muted)" data-job-counts>Yazı %d &bull; Sayfa %d &bull; Görsel %d &bull; Yönlendirme %d &bull; Yorum %d &bull; Atlanan %d</p>',
+                    (int) ($r['posts_imported'] ?? 0),
+                    (int) ($r['pages_imported'] ?? 0),
+                    (int) ($r['media_migrated'] ?? 0),
+                    (int) ($r['redirects_created'] ?? 0),
+                    (int) ($r['comments_imported'] ?? 0),
+                    (int) ($r['skipped'] ?? 0),
+                )
+                . $errorHtml
+                . $continueBtn
+                . '</section>';
         }
 
         $content = <<<HTML
-{$reportHtml}
+{$jobHtml}
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">WordPress WXR (.xml) Göç Motoru</h2>

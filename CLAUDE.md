@@ -33,6 +33,11 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - `0001_baseline.*` iki sürücü için aynı tablo/kolonları tanımlar; `tests/database/migrator_test.php` bunu denetler.
 - Yedek/geri yükleme: `BackupManager` (oluşturma), `Backup/BackupRestorer` (doğrulama, geri yükleme). Geri yükleme her zaman önce güvenlik yedeği alır.
 
+## Arka plan işleri
+- Uzun süren iş `JobQueue::enqueue(type, payload)` ile kuyruğa alınır; işleyici `App::boot()` içinde `registerHandler()` ile kaydedilir (modül açıksa).
+- İşleyiciler idempotent olmalı (teslim en az bir kez). Uzun işler `JobContext::shouldYield()` / deadline'a bakıp `JobQueue::again($payload, $progress)` döner.
+- Paylaşımlı hostingte CLI cron olmayabilir: admin sayfası `runOne()` ile adım adım ilerletebilir (`[data-job-runner]`, `public/assets/admin.js`).
+
 ## Kurallar
 - Üretimde sıfır bağımlılık. Geliştirme araçları serbest, ama release ZIP'ine girmez.
 - SQL her zaman QueryBuilder ya da parametreli sorgu ile. HTML çıktısı escape edilir, kullanıcı HTML'i `HtmlSanitizer`'dan geçer.

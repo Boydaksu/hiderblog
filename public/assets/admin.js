@@ -106,6 +106,48 @@
     });
 
     // ========================================================================
+    // Background job runner: drives a queued job (e.g. WordPress import) step by step
+    // while its page is open. Markup: [data-job-runner][data-step-url] with
+    // [data-job-progress], [data-job-text], [data-job-status], [data-job-counts].
+    // ========================================================================
+    document.querySelectorAll('[data-job-runner]').forEach((box) => {
+        const stepUrl = box.getAttribute('data-step-url') || '';
+        const bar = box.querySelector('[data-job-progress]');
+        const text = box.querySelector('[data-job-text]');
+        const statusEl = box.querySelector('[data-job-status]');
+        const counts = box.querySelector('[data-job-counts]');
+        let failures = 0;
+
+        const tick = async () => {
+            try {
+                const res = await window.HiderAdmin.request(stepUrl, { method: 'POST' });
+                const data = await res.json();
+                failures = 0;
+                if (bar) { bar.value = data.percent || 0; }
+                if (text) { text.textContent = `${data.handled || 0} / ${data.total || 0} öğe işlendi`; }
+                const r = data.report || {};
+                if (counts) {
+                    counts.textContent = `Yazı ${r.posts_imported || 0} • Sayfa ${r.pages_imported || 0} • Görsel ${r.media_migrated || 0} • Yönlendirme ${r.redirects_created || 0} • Yorum ${r.comments_imported || 0} • Atlanan ${r.skipped || 0}`;
+                }
+                if (data.finished) {
+                    if (statusEl) { statusEl.textContent = data.status === 'done' ? 'Tamamlandı' : 'Başarısız'; }
+                    if (data.error && text) { text.textContent += ` — ${data.error}`; }
+                    return;
+                }
+                window.setTimeout(tick, 300);
+            } catch (err) {
+                failures += 1;
+                if (failures < 5) {
+                    window.setTimeout(tick, 2000 * failures);
+                } else if (text) {
+                    text.textContent += ' — bağlantı kesildi; sayfayı yenileyin ya da cron ile devam etmesini bekleyin.';
+                }
+            }
+        };
+        tick();
+    });
+
+    // ========================================================================
     // Ctrl + K / Cmd + K Command Palette
     // ========================================================================
     const dialog = document.getElementById('cmdk-dialog');

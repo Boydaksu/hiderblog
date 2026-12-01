@@ -80,6 +80,75 @@ final class WpWxrImporter
         array $options = [],
         ?callable $downloader = null,
     ): ImportReport {
+        $state = self::newState();
+        do {
+            $step = $this->importChunk($xmlFilePath, $authorId, $options, $state, INF, PHP_INT_MAX, $downloader);
+            $state = $step['state'];
+        } while (!$step['done']);
+
+        return self::reportFromState($state);
+    }
+
+    /**
+     * Fresh resumable import state (stored in the job payload between steps).
+     *
+     * @return array<string, mixed>
+     */
+    public static function newState(): array
+    {
+        return [
+            'pass1_done' => false,
+            'cursor' => 0,
+            'total' => 0,
+            'site_host' => '',
+            'taxonomy_map' => [],
+            'attachment_url_map' => [],
+            'media_by_url' => [],
+            'counts' => ['posts' => 0, 'pages' => 0, 'taxonomies' => 0, 'media' => 0, 'redirects' => 0, 'comments' => 0, 'skipped' => 0, 'already_imported' => 0],
+            'warnings' => [],
+            'errors' => [],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $state
+     */
+    public static function reportFromState(array $state): ImportReport
+    {
+        $c = (array) ($state['counts'] ?? []);
+
+        return new ImportReport(
+            postsImported: (int) ($c['posts'] ?? 0),
+            pagesImported: (int) ($c['pages'] ?? 0),
+            taxonomiesImported: (int) ($c['taxonomies'] ?? 0),
+            mediaMigrated: (int) ($c['media'] ?? 0),
+            redirectsCreated: (int) ($c['redirects'] ?? 0),
+            commentsImported: (int) ($c['comments'] ?? 0),
+            skipped: (int) ($c['skipped'] ?? 0) + (int) ($c['already_imported'] ?? 0),
+            warnings: array_values((array) ($state['warnings'] ?? [])),
+            errors: array_values((array) ($state['errors'] ?? [])),
+        );
+    }
+
+    /**
+     * Imports one bounded step of a WXR file and returns the state to continue from.
+     * Items already imported from the same WordPress site (import_items map) are skipped, so a
+     * step that is retried after a crash, or a file imported twice, does not create duplicates.
+     *
+     * @param array<string, mixed> $state from newState() or a previous step
+     * @param float $deadline microtime(true) after which no new item is started
+     * @param (callable(string): ?string)|null $downloader
+     * @return array{state: array<string, mixed>, done: bool}
+     */
+    public function importChunk(
+        string $xmlFilePath,
+        int $authorId,
+        array $options,
+        array $state,
+        float $deadline,
+        int $maxItems = 25,
+        ?callable $downloader = null,
+    ): array {
         if (!FilesystemProbe::isReadableFile($xmlFilePath)) {
             throw new InvalidArgumentException('WXR XML dosyası okunamadı.');
         }
@@ -93,96 +162,116 @@ final class WpWxrImporter
         $createRedirects = (bool) ($options['create_redirects'] ?? true);
         $importComments = (bool) ($options['import_comments'] ?? true);
 
-        $postsImported = 0;
-        $pagesImported = 0;
-        $taxonomiesImported = 0;
-        $mediaMigrated = 0;
-        $redirectsCreated = 0;
-        $commentsImported = 0;
-        $skipped = 0;
-        $warnings = [];
-        $errors = [];
-
-        /** @var array<string, int> Map "category:slug" / "tag:slug" => local taxonomy ID */
-        $taxonomyMap = [];
-        /** @var array<int, string> Map WP attachment_id => remote attachment URL */
+        $counts = (array) $state['counts'];
+        $taxonomiesImported = (int) $counts['taxonomies'];
+        $warnings = array_values((array) $state['warnings']);
+        $errors = array_values((array) $state['errors']);
+        /** @var array<string, int> $taxonomyMap "category:slug" / "tag:slug" => local taxonomy ID */
+        $taxonomyMap = (array) $state['taxonomy_map'];
+        /** @var array<int, string> $attachmentUrlMap WP attachment_id => remote URL */
         $attachmentUrlMap = [];
-        /** @var array<string, MediaItem> Deduplication cache remote URL => migrated MediaItem */
-        $migratedMediaByUrl = [];
-
-        $siteBaseHost = '';
-
-        // Pass 1: Lightweight stream pass to collect base_site_url, categories, tags, and attachment URLs
-        $reader1 = new XMLReader();
-        if (!$reader1->open($xmlFilePath, 'UTF-8', LIBXML_NONET | LIBXML_COMPACT | LIBXML_NOCDATA)) {
-            throw new InvalidArgumentException('Geçersiz WXR XML dosyası.');
+        foreach ((array) $state['attachment_url_map'] as $k => $v) {
+            $attachmentUrlMap[(int) $k] = (string) $v;
         }
+        $siteBaseHost = (string) $state['site_host'];
 
-        try {
-            while ($reader1->read()) {
-                if ($reader1->nodeType !== XMLReader::ELEMENT) {
-                    continue;
-                }
-
-                $localName = $reader1->localName;
-
-                if ($localName === 'base_site_url' || ($localName === 'link' && $siteBaseHost === '' && $reader1->depth <= 2)) {
-                    $urlText = trim($reader1->readString());
-                    $host = parse_url($urlText, PHP_URL_HOST);
-                    if (is_string($host) && $host !== '') {
-                        $siteBaseHost = strtolower($host);
-                    }
-                    continue;
-                }
-
-                if ($localName === 'category' && $reader1->namespaceURI !== '') {
-                    $node = $this->expandElement($reader1);
-                    if ($node !== null) {
-                        $slug = $this->childText($node, 'category_nicename');
-                        $name = $this->childText($node, 'cat_name');
-                        $desc = $this->childText($node, 'category_description');
-                        if ($name !== '') {
-                            $tid = $this->ensureTaxonomy(TaxonomyType::CATEGORY, $targetLang, $name, $slug, $desc, $taxonomiesImported);
-                            $taxonomyMap['category:' . ($slug !== '' ? $slug : Slugger::slugify($name))] = $tid;
-                        }
-                    }
-                    continue;
-                }
-
-                if ($localName === 'tag' && $reader1->namespaceURI !== '') {
-                    $node = $this->expandElement($reader1);
-                    if ($node !== null) {
-                        $slug = $this->childText($node, 'tag_slug');
-                        $name = $this->childText($node, 'tag_name');
-                        $desc = $this->childText($node, 'tag_description');
-                        if ($name !== '') {
-                            $tid = $this->ensureTaxonomy(TaxonomyType::TAG, $targetLang, $name, $slug, $desc, $taxonomiesImported);
-                            $taxonomyMap['tag:' . ($slug !== '' ? $slug : Slugger::slugify($name))] = $tid;
-                        }
-                    }
-                    continue;
-                }
-
-                if ($localName === 'item') {
-                    $node = $this->expandElement($reader1);
-                    if ($node !== null && $this->childText($node, 'post_type') === 'attachment') {
-                        $wpId = (int) $this->childText($node, 'post_id');
-                        $attUrl = trim($this->childText($node, 'attachment_url'));
-                        if ($wpId > 0 && $attUrl !== '') {
-                            $attachmentUrlMap[$wpId] = $attUrl;
-                        }
-                    }
-                }
+        if (!$state['pass1_done']) {
+            // Pass 1: lightweight stream pass to collect base_site_url, categories, tags, and attachment URLs
+            $reader1 = new XMLReader();
+            if (!$reader1->open($xmlFilePath, 'UTF-8', LIBXML_NONET | LIBXML_COMPACT | LIBXML_NOCDATA)) {
+                throw new InvalidArgumentException('Geçersiz WXR XML dosyası.');
             }
-        } finally {
-            $reader1->close();
+
+            try {
+                while ($reader1->read()) {
+                    if ($reader1->nodeType !== XMLReader::ELEMENT) {
+                        continue;
+                    }
+
+                    $localName = $reader1->localName;
+
+                    if ($localName === 'base_site_url' || ($localName === 'link' && $siteBaseHost === '' && $reader1->depth <= 2)) {
+                        $urlText = trim($reader1->readString());
+                        $host = parse_url($urlText, PHP_URL_HOST);
+                        if (is_string($host) && $host !== '') {
+                            $siteBaseHost = strtolower($host);
+                        }
+                        continue;
+                    }
+
+                    if ($localName === 'category' && $reader1->namespaceURI !== '') {
+                        $node = $this->expandElement($reader1);
+                        if ($node !== null) {
+                            $slug = $this->childText($node, 'category_nicename');
+                            $name = $this->childText($node, 'cat_name');
+                            $desc = $this->childText($node, 'category_description');
+                            if ($name !== '') {
+                                $tid = $this->ensureTaxonomy(TaxonomyType::CATEGORY, $targetLang, $name, $slug, $desc, $taxonomiesImported);
+                                $taxonomyMap['category:' . ($slug !== '' ? $slug : Slugger::slugify($name))] = $tid;
+                            }
+                        }
+                        continue;
+                    }
+
+                    if ($localName === 'tag' && $reader1->namespaceURI !== '') {
+                        $node = $this->expandElement($reader1);
+                        if ($node !== null) {
+                            $slug = $this->childText($node, 'tag_slug');
+                            $name = $this->childText($node, 'tag_name');
+                            $desc = $this->childText($node, 'tag_description');
+                            if ($name !== '') {
+                                $tid = $this->ensureTaxonomy(TaxonomyType::TAG, $targetLang, $name, $slug, $desc, $taxonomiesImported);
+                                $taxonomyMap['tag:' . ($slug !== '' ? $slug : Slugger::slugify($name))] = $tid;
+                            }
+                        }
+                        continue;
+                    }
+
+                    if ($localName === 'item') {
+                        $node = $this->expandElement($reader1);
+                        if ($node !== null && in_array($this->childText($node, 'post_type'), ['post', 'page'], true)) {
+                            $state['total'] = (int) ($state['total'] ?? 0) + 1;
+                        }
+                        if ($node !== null && $this->childText($node, 'post_type') === 'attachment') {
+                            $wpId = (int) $this->childText($node, 'post_id');
+                            $attUrl = trim($this->childText($node, 'attachment_url'));
+                            if ($wpId > 0 && $attUrl !== '') {
+                                $attachmentUrlMap[$wpId] = $attUrl;
+                            }
+                        }
+                    }
+                }
+            } finally {
+                $reader1->close();
+            }
+
+            $state['pass1_done'] = true;
         }
 
-        // Pass 2: Stream <item> nodes for posts and pages
+        // Rehydrate the per-run media cache (remote URL => MediaItem) from stored ids.
+        /** @var array<string, MediaItem> $migratedMediaByUrl */
+        $migratedMediaByUrl = [];
+        foreach ((array) $state['media_by_url'] as $url => $mediaId) {
+            $item = $this->media->findById((int) $mediaId);
+            if ($item !== null) {
+                $migratedMediaByUrl[(string) $url] = $item;
+            }
+        }
+
+        $mediaMigrated = (int) $counts['media'];
+        $source = $siteBaseHost !== '' ? $siteBaseHost : 'wxr';
+        $hasMap = $this->db->tableExists('import_items');
+
+        // Pass 2: stream <item> nodes, skipping those handled by earlier steps.
         $reader2 = new XMLReader();
         if (!$reader2->open($xmlFilePath, 'UTF-8', LIBXML_NONET | LIBXML_COMPACT | LIBXML_NOCDATA)) {
             throw new InvalidArgumentException('WXR XML dosyası ikinci geçişte açılamadı.');
         }
+
+        $cursor = (int) $state['cursor'];
+        $index = 0;
+        $handled = 0;
+        $done = true;
 
         try {
             while ($reader2->read()) {
@@ -190,7 +279,20 @@ final class WpWxrImporter
                     continue;
                 }
 
+                if ($index < $cursor) {
+                    // Already handled by an earlier step; streaming past its children is cheap.
+                    $index++;
+                    continue;
+                }
+
+                if ($handled >= $maxItems || microtime(true) >= $deadline) {
+                    $done = false;
+                    break;
+                }
+
                 $itemNode = $this->expandElement($reader2);
+                $index++;
+                $cursor = $index;
                 if ($itemNode === null) {
                     continue;
                 }
@@ -199,6 +301,7 @@ final class WpWxrImporter
                 if (!in_array($wpType, ['post', 'page'], true)) {
                     continue;
                 }
+                $handled++;
 
                 $wpStatus = strtolower(trim($this->childText($itemNode, 'status')));
                 $mappedStatus = match ($wpStatus) {
@@ -210,13 +313,19 @@ final class WpWxrImporter
                 };
 
                 if ($mappedStatus === null) {
-                    $skipped++;
+                    $counts['skipped']++;
                     continue;
                 }
 
                 $title = trim($this->directChildText($itemNode, 'title'));
                 if ($title === '') {
-                    $skipped++;
+                    $counts['skipped']++;
+                    continue;
+                }
+
+                $wpPostId = (int) $this->childText($itemNode, 'post_id');
+                if ($hasMap && $wpPostId > 0 && $this->db->fetchColumn('SELECT local_id FROM import_items WHERE source = ? AND source_id = ?', [$source, $wpPostId]) !== false) {
+                    $counts['already_imported']++;
                     continue;
                 }
 
@@ -309,10 +418,19 @@ final class WpWxrImporter
                         'taxonomy_ids' => array_values(array_unique($itemTaxonomyIds)),
                     ], $authorId);
 
+                    if ($hasMap && $wpPostId > 0) {
+                        $this->db->insert('import_items', [
+                            'source' => $source,
+                            'source_id' => $wpPostId,
+                            'local_id' => $newPostId,
+                            'created_at' => gmdate('Y-m-d H:i:s'),
+                        ]);
+                    }
+
                     if ($wpType === 'page') {
-                        $pagesImported++;
+                        $counts['pages']++;
                     } else {
-                        $postsImported++;
+                        $counts['posts']++;
                     }
 
                     $createdPost = $this->posts->findById($newPostId);
@@ -327,7 +445,7 @@ final class WpWxrImporter
                             if ($normOld !== '/' && $normOld !== $newPath) {
                                 try {
                                     $this->seo->createRedirect($normOld, $newPath, 301);
-                                    $redirectsCreated++;
+                                    $counts['redirects']++;
                                 } catch (Throwable $re) {
                                     $warnings[] = '301 yönlendirme atlandı (' . $normOld . '): ' . $re->getMessage();
                                 }
@@ -337,7 +455,7 @@ final class WpWxrImporter
 
                     // Import WordPress comments for this post
                     if ($importComments) {
-                        $commentsImported += $this->importItemComments($itemNode, $newPostId);
+                        $counts['comments'] += $this->importItemComments($itemNode, $newPostId);
                     }
                 } catch (Throwable $e) {
                     $errors[] = sprintf('"%s" aktarılamadı: %s', $title, $e->getMessage());
@@ -347,19 +465,23 @@ final class WpWxrImporter
             $reader2->close();
         }
 
-        $this->cache->purgeAll();
+        if ($done) {
+            $this->cache->purgeAll();
+        }
 
-        return new ImportReport(
-            postsImported: $postsImported,
-            pagesImported: $pagesImported,
-            taxonomiesImported: $taxonomiesImported,
-            mediaMigrated: $mediaMigrated,
-            redirectsCreated: $redirectsCreated,
-            commentsImported: $commentsImported,
-            skipped: $skipped,
-            warnings: $warnings,
-            errors: $errors,
-        );
+        $counts['taxonomies'] = $taxonomiesImported;
+        $counts['media'] = $mediaMigrated;
+        $state['cursor'] = $cursor;
+        $state['site_host'] = $siteBaseHost;
+        $state['taxonomy_map'] = $taxonomyMap;
+        $state['attachment_url_map'] = $attachmentUrlMap;
+        $state['media_by_url'] = array_map(static fn(MediaItem $m): int => $m->id, $migratedMediaByUrl);
+        $state['counts'] = $counts;
+        // Keep the stored state bounded for very noisy imports.
+        $state['warnings'] = array_slice(array_values(array_unique($warnings)), -200);
+        $state['errors'] = array_slice($errors, -200);
+
+        return ['state' => $state, 'done' => $done];
     }
 
     /**

@@ -94,7 +94,7 @@ Tarih: 2026-12-01. Bu belge projenin tek aktif planıdır. Önceki planlama dok�
 - Yedek + **gerçek geri yükleme:** dry-run, doğrulama, temiz kuruluma restore testi.
 - Tüm testler hem SQLite'ta hem MariaDB'de (ServBay) koşar.
 
-### Aşama 3: İş kuyruğu
+### Aşama 3: İş kuyruğu ✅ (2026-12-01; görsel varyantları senkron bırakıldı)
 - Veritabanı tabanlı basit kuyruk (`jobs` tablosu):
   - kiralama (lease), yeniden deneme, başarısız işler kuyruğu
   - CLI cron ve sınırlı pseudo-cron ile çalışır

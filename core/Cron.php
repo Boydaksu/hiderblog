@@ -8,6 +8,7 @@ use Core\Content\PostRepository;
 use Core\Database\SqliteManager;
 use Core\Enums\DatabaseDriver;
 use Core\Enums\PostStatus;
+use Core\Jobs\JobQueue;
 use Core\Security\AuditLogger;
 use Core\Security\SafetyFlags;
 use Core\Seo\BrokenLinkChecker;
@@ -147,6 +148,30 @@ final class Cron
                 },
             );
         }
+
+        $this->registerJob(
+            name: 'process_jobs',
+            label: 'Arka Plan İşlerini Çalıştır',
+            description: 'Kuyruktaki işleri (ör. WordPress içe aktarma) çalıştırır. Trafikle tetiklenen çalışmada en fazla ~1 sn kullanır.',
+            intervalSeconds: 60,
+            handler: function (int $nowTs) use ($app): array {
+                /** @var Database $db */
+                $db = $app->make(Database::class);
+                if (!$db->tableExists('jobs')) {
+                    return ['summary' => 'Kuyruk tablosu yok: veritabanı güncellemesi bekliyor (php migrate.php)'];
+                }
+                /** @var JobQueue $queue */
+                $queue = $app->make(JobQueue::class);
+                $pseudo = $this->activeTrigger === 'pseudo';
+                $stats = $queue->work(maxJobs: $pseudo ? 3 : 50, timeBudgetMs: $pseudo ? 900.0 : 45_000.0);
+                $purged = $queue->purgeFinished();
+
+                return [
+                    'summary' => sprintf('%d iş çalıştı (%d bitti, %d devam ediyor, %d hatalı, %d kalıcı hata)%s', $stats['ran'], $stats['done'], $stats['continued'], $stats['failed'], $stats['dead'], $purged > 0 ? sprintf(', %d eski kayıt silindi', $purged) : ''),
+                    'stats' => $stats,
+                ];
+            },
+        );
 
         $this->registerJob(
             name: 'cleanup_expired_storage',
@@ -314,6 +339,9 @@ final class Cron
      *     jobs: array<string, array<string, mixed>>
      * }
      */
+    /** Trigger of the run in progress ('cli', 'pseudo', 'webhook'); lets jobs size their work. */
+    public private(set) string $activeTrigger = 'cli';
+
     public function runDue(
         string $trigger = 'cli',
         bool $force = false,
@@ -323,6 +351,7 @@ final class Cron
         ?float $timeBudgetMs = null,
     ): array {
         $ts = $nowTs ?? time();
+        $this->activeTrigger = $trigger;
         $isPseudo = $trigger === 'pseudo';
         $effectiveMaxJobs = $maxJobs ?? ($isPseudo ? 2 : 0);
         $effectiveBudgetMs = $timeBudgetMs ?? ($isPseudo ? 1500.0 : 0.0);

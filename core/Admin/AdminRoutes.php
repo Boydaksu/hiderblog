@@ -184,6 +184,7 @@ final class AdminRoutes
             if ($modules->enabled('wp_import')) {
                 $r->get('/import', [MigrationAdminController::class, 'index'], 'import.index', $adminOnlyMiddleware);
                 $r->post('/import/wordpress', [MigrationAdminController::class, 'importWordpress'], 'import.wordpress', $adminOnlyMiddleware);
+                $r->post('/import/jobs/{id:\d+}/step', [MigrationAdminController::class, 'step'], 'import.step', $adminOnlyMiddleware);
             }
 
             // One-Click Backup (.sql + uploads/ -> .zip) (Admin)
@@ -266,6 +267,7 @@ final class AdminRoutes
             $r->post('/cron/run', [CronAdminController::class, 'runNow'], 'cron.run', $adminOnlyMiddleware);
             $r->post('/cron/settings', [CronAdminController::class, 'saveSettings'], 'cron.settings', $adminOnlyMiddleware);
             $r->post('/cron/rotate-token', [CronAdminController::class, 'rotateToken'], 'cron.rotate_token', $adminOnlyMiddleware);
+            $r->post('/cron/jobs/{id:\d+}/retry', [CronAdminController::class, 'retryJob'], 'cron.jobs.retry', $adminOnlyMiddleware);
 
             // Headless REST API v1 Bearer Token Manager (Admin)
             if ($modules->enabled('api')) {

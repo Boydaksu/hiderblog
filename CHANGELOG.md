@@ -1,5 +1,22 @@
 # Değişiklik Günlüğü
 
+## Aşama 3: İş kuyruğu (2026-12-01)
+- **`core/Jobs/JobQueue.php`:** veritabanı tabanlı kalıcı kuyruk (`jobs` tablosu, migration 0003).
+  - Kiralama (lease): ölen bir işçinin işi süre dolunca başka bir işçi tarafından alınır.
+  - Üstel geri çekilmeyle yeniden deneme; `max_attempts` aşılınca iş "kalıcı hata" (dead) olur.
+  - Idempotency anahtarı ve parça parça devam eden işler (`JobQueue::again()`).
+  - İşleyicisi kayıtlı olmayan işler, deneme hakkı harcanmadan bekletilir.
+- **Cron:** `process_jobs` görevi CLI cron'da 45 sn, trafikle tetiklenen pseudo-cron'da en fazla ~0,9 sn çalışır; biten işleri 7 gün sonra siler.
+- **WordPress içe aktarma artık kuyrukta:**
+  - XML dosyası `storage/imports/` altına alınır, iş parça parça (25 öğe ya da zaman bütçesi) ilerler.
+  - Admin sayfası açıkken ilerleme çubuğuyla otomatik ilerler; sayfa kapanırsa cron devam ettirir.
+  - `import_items` eşlemesi sayesinde aynı site tekrar içe aktarılsa ya da bir adım yeniden çalışsa bile mükerrer yazı oluşmaz.
+- **Admin → Cron:** kuyruk durumu, son işler ve kalıcı hatalı işler için "Tekrar dene" düğmesi.
+- **Testler:** `tests/jobs/job_queue_test.php` (25 kontrol).
+- **Değişmeyenler:**
+  - E-bülten zaten kendi `mail_queue` tablosuyla zamanlanmış, saatlik limitli ve yeniden denemeli çalışıyor; olduğu gibi bırakıldı.
+  - Görsel varyantları yüklemede senkron üretilmeye devam ediyor (tek görselde kısa sürüyor; içe aktarmadaki toplu yük parçalama ile çözüldü).
+
 ## Aşama 2: Veri temeli (2026-12-01)
 - **Migration defteri:**
   - `core/Database/Migrator.php` ve `schema_migrations` tablosu eklendi; her migration için checksum ve durum tutuluyor.

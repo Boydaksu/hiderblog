@@ -95,7 +95,8 @@ try {
     $legacy->insert('users', ['username' => 'eski', 'email' => 'eski@example.com', 'password_hash' => 'x', 'display_name' => 'Eski']);
     $lm = new Migrator($legacy, $migrationsDir);
     $lStatus = $lm->status();
-    $assert('legacy_detected_for_adoption', $lStatus['adopt_legacy'] && $lStatus['pending'] === ['0002_legacy_schema_fixups'], json_encode($lStatus) ?: '');
+    $afterBaseline = array_values(array_diff(array_keys($lm->available()), [Migrator::BASELINE_ID]));
+    $assert('legacy_detected_for_adoption', $lStatus['adopt_legacy'] && $lStatus['pending'] === $afterBaseline && in_array('0002_legacy_schema_fixups', $afterBaseline, true), json_encode($lStatus) ?: '');
     $lRes = $lm->migrate();
     $assert(
         'legacy_adopted_and_fixed',
@@ -197,7 +198,7 @@ try {
     $maint->resetCache();
     $assert(
         'update_backs_up_then_migrates',
-        $upd['ok'] && $upd['applied'] === ['0002_legacy_schema_fixups'] && $upd['backup'] !== null && is_file($siteDir . '/storage/backups/' . $upd['backup']),
+        $upd['ok'] && ($upd['applied'][0] ?? '') === '0002_legacy_schema_fixups' && $upd['backup'] !== null && is_file($siteDir . '/storage/backups/' . $upd['backup']),
         json_encode($upd) ?: '',
     );
     $assert('update_restores_maintenance_state', $maint->isEnabled === false);

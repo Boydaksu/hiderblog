@@ -29,6 +29,7 @@ use Core\Database\SchemaUpdater;
 use Core\Database\SqliteManager;
 use Core\Enums\HttpMethod;
 use Core\Enums\HttpStatus;
+use Core\Jobs\JobQueue;
 use Core\Media\OgImageGenerator;
 use Core\Media\OrphanMediaScanner;
 use Core\Media\S3StorageClient;
@@ -52,6 +53,7 @@ use Modules\AiAssistant\AiAssistant;
 use Modules\Analytics\AnalyticsEngine;
 use Modules\Newsletter\NewsletterManager;
 use Modules\Webhooks\WebhookDispatcher;
+use Modules\WpImporter\WpImportJob;
 use Modules\WpImporter\WpWxrImporter;
 use RuntimeException;
 use Throwable;
@@ -430,6 +432,7 @@ final class App
             $app->make(Database::class),
             lockFile: $app->storagePath('cache/migrate.lock'),
         ));
+        $this->singleton(JobQueue::class, static fn(self $app): JobQueue => new JobQueue($app->make(Database::class)));
         $this->singleton(BackupRestorer::class, static fn(self $app): BackupRestorer => new BackupRestorer(
             $app->make(Database::class),
             $app->config,
@@ -785,6 +788,12 @@ final class App
                 /** @var WebhookDispatcher $webhooks */
                 $webhooks = $this->make(WebhookDispatcher::class);
                 $webhooks->registerHooks($this);
+            }
+
+            /** @var JobQueue $jobs */
+            $jobs = $this->make(JobQueue::class);
+            if ($modules->enabled('wp_import')) {
+                $jobs->registerHandler(WpImportJob::TYPE, new WpImportJob($this->make(WpWxrImporter::class)));
             }
 
             /** @var Cron $cron */

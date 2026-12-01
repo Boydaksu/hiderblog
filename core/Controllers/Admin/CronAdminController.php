@@ -8,7 +8,9 @@ use Core\Admin\AdminView;
 use Core\Auth;
 use Core\Config;
 use Core\Cron;
+use Core\Database;
 use Core\Enums\HttpStatus;
+use Core\Jobs\JobQueue;
 use Core\Request;
 use Core\Response;
 use Core\Session;
@@ -24,7 +26,77 @@ final class CronAdminController
         private readonly Config $config,
         private readonly AdminView $view,
         private readonly Cron $cron,
+        private readonly ?JobQueue $jobs = null,
+        private readonly ?Database $db = null,
     ) {}
+
+    /**
+     * Puts a permanently failed ("dead") background job back in the queue.
+     */
+    public function retryJob(Request $request): Response
+    {
+        $id = (int) $request->routeParam('id', '0');
+        $ok = $this->jobs?->retry($id) ?? false;
+        $user = $this->auth->user();
+        if ($ok) {
+            $this->auth->recordAudit($user?->id, 'job.retry', 'job', $id, [], $request->ip);
+        }
+
+        if ($request->wantsJson) {
+            return Response::json(['ok' => $ok], $ok ? HttpStatus::OK : HttpStatus::NOT_FOUND);
+        }
+        $this->session->flash($ok ? 'success' : 'error', $ok ? 'İş yeniden kuyruğa alındı.' : 'İş bulunamadı ya da yeniden denenebilir durumda değil.');
+
+        return Response::redirect($this->config->adminPath . '/cron#jobs', HttpStatus::SEE_OTHER);
+    }
+
+    private function jobsCard(string $csrf): string
+    {
+        if ($this->jobs === null || $this->db === null || !$this->db->tableExists('jobs')) {
+            return '';
+        }
+
+        $e = static fn(string $v): string => Response::escape($v);
+        $st = $this->jobs->stats();
+        $rows = '';
+        foreach ($this->jobs->recent(null, 15) as $job) {
+            $status = (string) $job['status'];
+            $badge = match ($status) {
+                JobQueue::DONE => 'badge-ok',
+                JobQueue::DEAD => 'badge-err',
+                JobQueue::RUNNING => 'badge-warn',
+                default => 'badge-neutral',
+            };
+            $retry = $status === JobQueue::DEAD
+                ? '<form method="post" action="' . $e($this->config->adminPath . '/cron/jobs/' . (int) $job['id'] . '/retry') . '" style="margin:0"><input type="hidden" name="_csrf" value="' . $e($csrf) . '"><button type="submit" class="btn btn-ghost btn-sm">Tekrar dene</button></form>'
+                : '';
+            $rows .= sprintf(
+                '<tr><td>#%d</td><td><code>%s</code></td><td><span class="badge %s">%s</span></td><td>%d/%d</td><td>%s</td><td style="max-width:28ch;overflow:hidden;text-overflow:ellipsis">%s</td><td>%s</td></tr>',
+                (int) $job['id'],
+                $e((string) $job['type']),
+                $badge,
+                $e($status),
+                (int) $job['attempts'],
+                (int) $job['max_attempts'],
+                $e(substr((string) $job['created_at'], 0, 16)),
+                $e((string) ($job['last_error'] ?? '')),
+                $retry,
+            );
+        }
+        $table = $rows === ''
+            ? '<div class="empty-state">Kuyrukta iş yok.</div>'
+            : '<div class="table-wrap"><table><thead><tr><th>#</th><th>Tür</th><th>Durum</th><th>Deneme</th><th>Oluşturma (UTC)</th><th>Son hata</th><th></th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+
+        return sprintf(
+            '<section class="card stack-md" id="jobs"><div class="card-header"><h2 class="card-title">Arka Plan İşleri</h2>'
+            . '<div class="chip-row"><span class="badge badge-neutral">%d bekliyor</span><span class="badge badge-warn">%d çalışıyor</span><span class="badge badge-err">%d kalıcı hata</span></div></div>'
+            . '<p style="margin:0;color:var(--fg-muted);font-size:.88rem">İşler <code>process_jobs</code> cron görevi ile çalışır. Gerçek bir CLI cron tanımlıysa büyük işler çok daha hızlı biter.</p>%s</section>',
+            $st[JobQueue::QUEUED] ?? 0,
+            $st[JobQueue::RUNNING] ?? 0,
+            $st[JobQueue::DEAD] ?? 0,
+            $table,
+        );
+    }
 
     /**
      * Public secret HTTP Webhook (`GET|POST /_hb/cron?token=...`) for shared hosts without CLI crontab.
@@ -220,6 +292,8 @@ final class CronAdminController
 </article>
 </section>
 HTML;
+
+        $content .= $this->jobsCard($this->session->csrfToken);
 
         return $this->view->render('Hibrit Cron Sistemi', $content, $user, [
             'activeNav' => 'cron',
