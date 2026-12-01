@@ -1,5 +1,25 @@
 # Değişiklik Günlüğü
 
+## Aşama 2: Veri temeli (2026-12-01)
+- **Migration defteri:**
+  - `core/Database/Migrator.php` ve `schema_migrations` tablosu eklendi; her migration için checksum ve durum tutuluyor.
+  - Migration dosyaları sürücüye göre SQL ya da PHP olabilir.
+  - Değiştirilmiş ya da yarım kalmış bir migration görülürse işlem durur.
+  - Eski kurulumlar otomatik devralınır.
+  - `schema.sql`'in yerini `0001_baseline.{mysql,sqlite}.sql` aldı.
+- **Güncelleme akışı:**
+  - `php migrate.php` ya da admin → Veritabanı → "Yedek al ve güncelle": bakım modu → veritabanı yedeği → migration.
+  - Bekleyen güncelleme varsa dashboard'da uyarı çıkar.
+- **Geri yükleme:**
+  - `core/Backup/BackupRestorer.php` eklendi: arşiv doğrulama, deneme yüklemesi, güvenlik yedeği aldıktan sonra geri yükleme.
+  - Admin'de Doğrula / Geri yükle / başka sunucudan yedek yükle; CLI karşılığı `php backup.php`.
+- **Yedek içeriği:**
+  - SQLite için birebir veritabanı kopyası, index ve trigger'lar, şema sürümü ve anahtar parmak izi artık yedekte.
+  - Farklı `app_key` ile alınmış bir yedekte uyarı verilir (2FA sırları çözülemez).
+- **Hata düzeltmesi:** SQL bölücü SQLite'ta ters bölüyü kaçış sayıyordu; ters bölü içeren yazılar geri yüklemede bozulurdu.
+- **Testler:** `tests/database/migrator_test.php` (19 kontrol; MariaDB'de `HB_TEST_MYSQL_*` ortam değişkenleriyle isteğe bağlı) ve `tests/backup/restore_test.php` (25 kontrol).
+- **Bilerek ertelenen:** settings içindeki JSON listeleri (API token, webhook, updater geçmişi) yalnızca dondurulmuş modüllerde; o modüller açılırsa tabloya taşınacak.
+
 ## Aşama 1: Modül kapsamı (2026-12-01)
 - `core/Modules/ModuleRegistry.php`: hangi özelliğin açık olduğunu belirleyen tek kaynak. `config.php` içinde `'modules' => ['ai' => true]` gibi değerlerle değiştirilebilir.
   - Açık (opsiyonel): reklam, affiliate, e-bülten, WordPress içe aktarma, analitik.

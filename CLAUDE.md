@@ -6,6 +6,9 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Tüm testler: `php tools/test_runner.php` (JSON için `--json`, tek paket için `--only=lint|r00.01|…|r01.08|features`)
   - `r00.01` temiz release ZIP'ini (`dist/`) üretir; `r00.02` bu ZIP'i kullanır. Tek başına `r00.02` koşacaksan önce `r00.01`'i çalıştır.
   - Ekran görüntüleri için Chrome/Edge otomatik bulunur (`HB_CHROME_PATH` ile değiştirilebilir); tarayıcı yoksa atlanır.
+- Veritabanı güncellemesi: `php migrate.php` (önce yedek alır), `--status` yalnızca durumu gösterir
+- Yedek: `php backup.php create|list|verify <dosya>|restore <dosya> --yes`
+- MariaDB testi (isteğe bağlı): `HB_TEST_MYSQL_DSN="mysql:host=127.0.0.1;port=3306" HB_TEST_MYSQL_USER=… HB_TEST_MYSQL_PASS=… php tests/database/migrator_test.php`
 - Release: `php tools/build_clean_release.php` → `php tools/verify_release_zip.php`
 - Secret tarama: `php tools/secret_scan.php --target=. --mode=source`
 - Yerel sunucu: `php -S 127.0.0.1:8080 -t public public/index.php` (config: `config.php`, gitignore'lu)
@@ -25,6 +28,11 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Dondurulmuş modülün kodu repoda kalır. `release_excluded` olanlar ZIP'e girmez (`build/release-allowlist.json`).
 - Güvenlik testleri dondurulmuş modülleri `tests/fixtures/modules_all_on.php` + `frozen_modules_overlay.php` ile açarak test eder.
 
+## Veritabanı şeması
+- Şema yalnızca `core/Database/migrations/` altındaki numaralı dosyalarla değişir (`NNNN_ad.sql`, `.sqlite.sql`+`.mysql.sql` ya da `.php`). Uygulanmış bir dosya asla değiştirilmez; yeni dosya eklenir.
+- `0001_baseline.*` iki sürücü için aynı tablo/kolonları tanımlar; `tests/database/migrator_test.php` bunu denetler.
+- Yedek/geri yükleme: `BackupManager` (oluşturma), `Backup/BackupRestorer` (doğrulama, geri yükleme). Geri yükleme her zaman önce güvenlik yedeği alır.
+
 ## Kurallar
 - Üretimde sıfır bağımlılık. Geliştirme araçları serbest, ama release ZIP'ine girmez.
 - SQL her zaman QueryBuilder ya da parametreli sorgu ile. HTML çıktısı escape edilir, kullanıcı HTML'i `HtmlSanitizer`'dan geçer.
@@ -34,5 +42,4 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Kod yorumlarındaki `ST95`, `R01.xx`, `SEC-xx` etiketleri eski bir sürecin izleridir; dosyaya dokunurken sadeleştirilebilir.
 
 ## Bilinen açıklar (sıradaki aşamalar)
-- Migration defteri yok: yerel `storage/database.sqlite` R01 migration'larını içermiyor (`audit_logs.correlation_id`, `users.totp_secret` genişliği). Aşama 2'de çözülecek.
 - Admin HTML'i controller'ların içinde, şablon katmanı yok (Aşama 4).

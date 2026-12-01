@@ -87,7 +87,7 @@ Tarih: 2026-12-01. Bu belge projenin tek aktif planıdır. Önceki planlama dok�
 - İçerik kilidi için 3c'deki gibi davran.
 - **Bitti kriteri:** kapalı modüller için sıfır rota/sorgu/ağ maliyeti (testle ölçülmüş), tüm testler yeşil.
 
-### Aşama 2: Veri temeli
+### Aşama 2: Veri temeli ✅ (2026-12-01; MariaDB'de gerçek koşu bekliyor)
 - `schema_migrations` defteri ve sürücüye özel migration dosyaları (SQLite ve MySQL ayrı). Regex DDL çevirisi kalkar.
 - "Güncelle" akışı: bakım modu → yedek → migration → sağlık kontrolü.
 - `settings` içindeki JSON listeleri gerçek tablolara taşı (tutulan modüller için).
