@@ -7,6 +7,7 @@ namespace Core\Controllers\Admin;
 use Core\Admin\AdminView;
 use Core\Auth;
 use Core\Backup\BackupInfo;
+use Core\Backup\BackupRestorer;
 use Core\BackupManager;
 use Core\Config;
 use Core\Enums\HttpStatus;
@@ -26,7 +27,120 @@ final class BackupAdminController
         private readonly Config $config,
         private readonly AdminView $view,
         private readonly BackupManager $backups,
+        private readonly ?BackupRestorer $restorer = null,
     ) {}
+
+    /**
+     * Verifies an archive and test-loads it into a scratch database. Changes nothing.
+     */
+    public function verify(Request $request): Response
+    {
+        $back = $this->config->adminPath . '/backups';
+        $path = $this->backups->resolveBackupPath((string) $request->routeParam('file', ''));
+        if ($path === null || $this->restorer === null) {
+            return Response::error(HttpStatus::NOT_FOUND, 'Yedek dosyası bulunamadı.', $request->wantsJson);
+        }
+
+        $report = $this->restorer->dryRun($path);
+        if ($request->wantsJson) {
+            return Response::json($report);
+        }
+
+        if ($report['ok']) {
+            $this->session->flash('success', sprintf('Yedek doğrulandı: %d tablo, %d satır deneme veritabanına sorunsuz yüklendi.', $report['tables'], $report['rows'])
+                . ($report['warnings'] !== [] ? ' Uyarı: ' . implode(' ', $report['warnings']) : ''));
+        } else {
+            $this->session->flash('error', 'Yedek doğrulanamadı: ' . implode(' ', $report['errors']));
+        }
+
+        return Response::redirect($back, HttpStatus::SEE_OTHER);
+    }
+
+    /**
+     * Replaces the site's database (and optionally uploads) with the archive's contents.
+     * Requires step-up and typing the confirmation phrase; a safety backup is taken first.
+     */
+    public function restore(Request $request): Response
+    {
+        $back = $this->config->adminPath . '/backups';
+        if (($blocked = $this->auth->enforceStepUp($request, $back, 'Yedekten geri yükleme')) !== null) {
+            return $blocked;
+        }
+
+        $file = (string) $request->routeParam('file', '');
+        $path = $this->backups->resolveBackupPath($file);
+        if ($path === null || $this->restorer === null) {
+            return Response::error(HttpStatus::NOT_FOUND, 'Yedek dosyası bulunamadı.', $request->wantsJson);
+        }
+
+        if (trim((string) ($request->input('confirm') ?? '')) !== 'GERİ YÜKLE') {
+            if ($request->wantsJson) {
+                return Response::json(['ok' => false, 'error' => 'Onay ifadesi eksik.'], HttpStatus::UNPROCESSABLE_ENTITY);
+            }
+            $this->session->flash('error', 'Geri yükleme için onay kutusuna "GERİ YÜKLE" yazın.');
+
+            return Response::redirect($back, HttpStatus::SEE_OTHER);
+        }
+
+        $actor = $this->auth->user();
+        $result = $this->restorer->restore($path, withUploads: $request->input('with_uploads', '1') !== '0');
+        // The audit table itself was just replaced, so this entry lands in the restored database.
+        $this->auth->recordAudit($actor?->id, 'backup.restore', 'backup', null, ['filename' => $file] + $result, $request->ip);
+
+        if ($request->wantsJson) {
+            return Response::json($result, $result['ok'] ? HttpStatus::OK : HttpStatus::UNPROCESSABLE_ENTITY);
+        }
+
+        if ($result['ok']) {
+            $this->session->flash('success', sprintf(
+                'Geri yükleme tamamlandı (%d medya dosyası). Önceki durumun yedeği: %s.%s Kullanıcılar yedekteki haline döndüğü için yeniden giriş gerekebilir.',
+                $result['uploads_restored'],
+                (string) $result['safety_backup'],
+                $result['warnings'] !== [] ? ' Uyarı: ' . implode(' ', $result['warnings']) : '',
+            ));
+        } else {
+            $this->session->flash('error', 'Geri yükleme başarısız: ' . implode(' ', $result['errors']));
+        }
+
+        return Response::redirect($back, HttpStatus::SEE_OTHER);
+    }
+
+    /**
+     * Accepts a backup ZIP from another server (e.g. moving hosts) into storage/backups/.
+     */
+    public function upload(Request $request): Response
+    {
+        $back = $this->config->adminPath . '/backups';
+        if (($blocked = $this->auth->enforceStepUp($request, $back, 'Yedek yükleme')) !== null) {
+            return $blocked;
+        }
+
+        $file = $request->file('archive');
+        if ($file === null || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_string($file['tmp_name'] ?? null)) {
+            $this->session->flash('error', 'Yedek dosyası yüklenemedi.');
+
+            return Response::redirect($back, HttpStatus::SEE_OTHER);
+        }
+
+        try {
+            $name = $this->backups->importArchive((string) $file['tmp_name']);
+            $path = (string) $this->backups->resolveBackupPath($name);
+            $check = $this->restorer?->verify($path);
+            if ($check !== null && !$check['ok']) {
+                $this->backups->delete($name);
+                $this->session->flash('error', 'Yüklenen arşiv geçersiz: ' . implode(' ', $check['errors']));
+
+                return Response::redirect($back, HttpStatus::SEE_OTHER);
+            }
+            $user = $this->auth->user();
+            $this->auth->recordAudit($user?->id, 'backup.upload', 'backup', null, ['filename' => $name], $request->ip);
+            $this->session->flash('success', 'Yedek yüklendi: ' . $name . '. Listeden doğrulayıp geri yükleyebilirsiniz.');
+        } catch (Throwable $e) {
+            $this->session->flash('error', 'Yedek yüklenemedi: ' . $e->getMessage());
+        }
+
+        return Response::redirect($back, HttpStatus::SEE_OTHER);
+    }
 
     public function index(Request $request): Response
     {
@@ -65,15 +179,27 @@ final class BackupAdminController
                     . '<td>%s</td><td>%s</td>'
                     . '<td><div class="row-actions">'
                     . '<a href="%s" class="btn btn-primary btn-sm">İndir (.zip)</a>'
+                    . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-ghost btn-sm">Doğrula</button></form>'
                     . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
-                    . '</div></td></tr>',
+                    . '</div>'
+                    . '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:.85rem">Bu yedeğe geri dön…</summary>'
+                    . '<form method="post" action="%s" class="stack-sm" style="margin-top:.4rem"><input type="hidden" name="_csrf" value="%s">'
+                    . '<p style="margin:0;font-size:.82rem;color:var(--fg-muted)">Veritabanının tamamı bu yedekle değiştirilir. Önce mevcut durumun yedeği otomatik alınır.</p>'
+                    . '<label class="checkbox-item"><input type="checkbox" name="with_uploads" value="1" checked><span>Medya dosyalarını da geri yükle (mevcut dosyalar silinmez)</span></label>'
+                    . '<input name="confirm" placeholder="Onay için: GERİ YÜKLE" autocomplete="off" aria-label="Onay ifadesi">'
+                    . '<button type="submit" class="btn btn-danger-ghost btn-sm">Geri yükle</button></form></details>'
+                    . '</td></tr>',
                     $e($item->filename),
                     $item->tableCount,
                     $item->uploadFilesCount,
                     $e($item->humanSize()),
                     $e(substr($item->createdAt, 0, 19)),
                     $e($baseUrl . '/' . $item->filename . '/download'),
+                    $e($baseUrl . '/' . $item->filename . '/verify'),
+                    $e($csrf),
                     $e($baseUrl . '/' . $item->filename . '/delete'),
+                    $e($csrf),
+                    $e($baseUrl . '/' . $item->filename . '/restore'),
                     $e($csrf),
                 );
             }
@@ -98,6 +224,17 @@ final class BackupAdminController
 </form>
 </section>
 
+<section class="card stack-md">
+<div class="card-header">
+<h2 class="card-title">Başka Sunucudan Yedek Yükle</h2>
+</div>
+<p style="margin:0;color:var(--fg-muted);font-size:.9rem">Taşınma ya da kurtarma için daha önce indirdiğiniz <code>.zip</code> yedeğini yükleyin. Arşiv yüklenirken doğrulanır; geri yükleme ayrı bir adımdır.</p>
+<form method="post" action="{$e($baseUrl . '/upload')}" enctype="multipart/form-data" class="row-actions">
+<input type="hidden" name="_csrf" value="{$e($csrf)}">
+<input type="file" name="archive" accept=".zip,application/zip" required>
+<button type="submit" class="btn btn-ghost">Yükle</button>
+</form>
+</section>
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Mevcut Yedekler ({$e((string) count($items))})</h2>

@@ -191,6 +191,9 @@ final class AdminRoutes
             $r->post('/backups/create', [BackupAdminController::class, 'create'], 'backups.create', $adminOnlyMiddleware);
             $r->get('/backups/{file:[a-zA-Z0-9._\-]+}/download', [BackupAdminController::class, 'download'], 'backups.download', $adminOnlyMiddleware);
             $r->post('/backups/{file:[a-zA-Z0-9._\-]+}/delete', [BackupAdminController::class, 'destroy'], 'backups.delete', $adminOnlyMiddleware);
+            $r->post('/backups/upload', [BackupAdminController::class, 'upload'], 'backups.upload', $adminOnlyMiddleware);
+            $r->post('/backups/{file:[a-zA-Z0-9._\-]+}/verify', [BackupAdminController::class, 'verify'], 'backups.verify', $adminOnlyMiddleware);
+            $r->post('/backups/{file:[a-zA-Z0-9._\-]+}/restore', [BackupAdminController::class, 'restore'], 'backups.restore', $adminOnlyMiddleware);
 
             // SQLite Zero-Configuration (WAL) Health & Maintenance (Admin)
             $r->get('/database', [DatabaseAdminController::class, 'index'], 'database.index', $adminOnlyMiddleware);

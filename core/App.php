@@ -6,6 +6,7 @@ namespace Core;
 
 use Core\Admin\AdminRoutes;
 use Core\Admin\AdminView;
+use Core\Backup\BackupRestorer;
 use Core\Api\ApiRoutes;
 use Core\Api\ApiTokenManager;
 use Core\Auth\PasswordResetService;
@@ -428,6 +429,13 @@ final class App
         $this->singleton(Migrator::class, static fn(self $app): Migrator => new Migrator(
             $app->make(Database::class),
             lockFile: $app->storagePath('cache/migrate.lock'),
+        ));
+        $this->singleton(BackupRestorer::class, static fn(self $app): BackupRestorer => new BackupRestorer(
+            $app->make(Database::class),
+            $app->config,
+            $app->make(BackupManager::class),
+            $app->make(MaintenanceMode::class),
+            $app->make(Migrator::class),
         ));
         $this->singleton(SchemaUpdater::class, static fn(self $app): SchemaUpdater => new SchemaUpdater(
             $app->make(Migrator::class),

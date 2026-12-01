@@ -662,9 +662,11 @@ final class Database
     /**
      * Splits a multi-statement SQL string into individual statements while respecting quotes and comments.
      *
+     * @param bool $backslashEscapes MySQL/MariaDB treat "\\" inside quoted strings as an escape character;
+     *                               SQLite does not (pass false for SQLite dumps).
      * @return list<string>
      */
-    public static function splitSqlStatements(string $sql): array
+    public static function splitSqlStatements(string $sql, bool $backslashEscapes = true): array
     {
         $statements = [];
         $buffer = '';
@@ -708,14 +710,18 @@ final class Database
                 }
             }
 
+            // Inside a quoted string a backslash escapes the next byte (MySQL only), so "\\'" never closes it
+            // and "\\\\" is one literal backslash.
+            if ($backslashEscapes && ($inSingle || $inDouble) && $char === '\\' && $next !== '') {
+                $buffer .= $char . $next;
+                $i++;
+                continue;
+            }
+
             if ($char === "'" && !$inDouble && !$inBacktick) {
                 if ($inSingle && $next === "'") {
                     $buffer .= "''";
                     $i++;
-                    continue;
-                }
-                if ($inSingle && $i > 0 && $sql[$i - 1] === '\\') {
-                    $buffer .= $char;
                     continue;
                 }
                 $inSingle = !$inSingle;

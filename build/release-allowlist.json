@@ -6,6 +6,7 @@
     "cron.php",
     "install.php",
     "migrate.php",
+    "backup.php",
     "core/.htaccess",
     "public/.htaccess",
     "public/bootstrap_profile.php",

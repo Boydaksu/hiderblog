@@ -125,6 +125,20 @@ final class BackupManager
             $lines[] = '';
         }
 
+        if ($driver === DatabaseDriver::SQLITE) {
+            // DROP TABLE removes indexes/triggers, so recreate them after the data.
+            $objects = $this->db->fetchAll(
+                "SELECT sql FROM sqlite_master WHERE type IN ('index', 'trigger') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY type, name",
+            );
+            if ($objects !== []) {
+                $lines[] = '-- Indexes & triggers';
+                foreach ($objects as $obj) {
+                    $lines[] = rtrim((string) $obj['sql'], ';') . ';';
+                }
+                $lines[] = '';
+            }
+        }
+
         $lines[] = $driver === DatabaseDriver::MYSQL
             ? 'SET FOREIGN_KEY_CHECKS = 1;'
             : 'PRAGMA foreign_keys = ON;';
@@ -163,9 +177,19 @@ final class BackupManager
         }
 
         $uploadFilesCount = 0;
+        $snapshotPath = null;
 
         try {
             $zip->addFromString('database.sql', $dump['sql']);
+
+            // SQLite: also ship a byte-exact, consistent copy of the database (restore uses this first).
+            $snapshotSha = null;
+            if ($this->db->driver === DatabaseDriver::SQLITE) {
+                $snapshotPath = $this->backupsDir . '/.snapshot-' . bin2hex(random_bytes(6)) . '.sqlite';
+                $this->db->execute('VACUUM INTO ' . $this->db->pdo->quote($snapshotPath));
+                $snapshotSha = hash_file('sha256', $snapshotPath) ?: null;
+                $zip->addFile($snapshotPath, 'database.sqlite');
+            }
 
             if ($includeUploads && is_dir($this->uploadsDir)) {
                 $uploadsReal = realpath($this->uploadsDir);
@@ -191,8 +215,12 @@ final class BackupManager
             }
 
             $manifest = [
+                'format' => 2,
                 'engine' => $this->config->appName,
                 'version' => App::VERSION,
+                'schema_version' => $this->latestSchemaVersion(),
+                'key_fingerprint' => self::keyFingerprint($this->config),
+                'database_sqlite_sha256' => $snapshotSha,
                 'php_version' => PHP_VERSION,
                 'db_driver' => $this->db->driver->value,
                 'table_count' => $dump['table_count'],
@@ -210,11 +238,15 @@ final class BackupManager
                 throw new RuntimeException('ZIP arşivi kapatılırken hata oluştu.');
             }
         } catch (\Throwable $e) {
-            $zip->close();
+            @$zip->close();
             if (is_file($tmpPath)) {
                 @unlink($tmpPath);
             }
             throw $e;
+        } finally {
+            if ($snapshotPath !== null && is_file($snapshotPath)) {
+                @unlink($snapshotPath);
+            }
         }
 
         @chmod($tmpPath, 0640);
@@ -383,6 +415,54 @@ final class BackupManager
         }
 
         return $ok;
+    }
+
+    /**
+     * Stores an archive brought from elsewhere (e.g. another server) under a standard backup name.
+     * The file is not trusted: callers must run BackupRestorer::verify() before using it.
+     */
+    public function importArchive(string $sourcePath, bool $isHttpUpload = true): string
+    {
+        if (!is_dir($this->backupsDir) && !@mkdir($this->backupsDir, 0750, true) && !is_dir($this->backupsDir)) {
+            throw new RuntimeException('Yedekleme dizini (storage/backups) oluşturulamadı.');
+        }
+        $zip = new ZipArchive();
+        if ($zip->open($sourcePath) !== true) {
+            throw new RuntimeException('Yüklenen dosya geçerli bir ZIP arşivi değil.');
+        }
+        $zip->close();
+
+        $filename = sprintf('hiderblog-backup-%s-%s.zip', gmdate('Ymd-His'), substr(bin2hex(random_bytes(4)), 0, 6));
+        $target = $this->backupsDir . '/' . $filename;
+        $moved = $isHttpUpload ? @move_uploaded_file($sourcePath, $target) : @copy($sourcePath, $target);
+        if (!$moved) {
+            throw new RuntimeException('Arşiv yedek dizinine taşınamadı.');
+        }
+        @chmod($target, 0640);
+
+        return $filename;
+    }
+
+    /**
+     * Short, non-reversible fingerprint of the app key that encrypted secrets in the database
+     * (2FA secrets, stored credentials). Restoring into a site with a different key keeps the data
+     * but those secrets can no longer be decrypted.
+     */
+    public static function keyFingerprint(Config $config): string
+    {
+        $key = $config->string('security.app_key', '');
+
+        return $key === '' ? '' : substr(hash('sha256', 'hiderblog-key-fingerprint|' . $key), 0, 16);
+    }
+
+    private function latestSchemaVersion(): ?string
+    {
+        if (!$this->db->tableExists('schema_migrations')) {
+            return null;
+        }
+        $id = $this->db->fetchColumn("SELECT id FROM schema_migrations WHERE status = 'applied' ORDER BY id DESC LIMIT 1");
+
+        return is_string($id) ? $id : null;
     }
 
     /**
