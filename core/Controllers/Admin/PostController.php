@@ -771,6 +771,7 @@ HTML;
             $schemaOptions .= '<option value="' . $e($sc) . '"' . $sel . '>' . $e($sc) . '</option>';
         }
 
+        $noindexChecked = (int) ($post['robots_noindex'] ?? 0) === 1 ? ' checked' : '';
         $lockOptions = '';
         foreach (LockType::cases() as $lt) {
             $sel = $lockTypeVal === $lt->value ? ' selected' : '';
@@ -1067,6 +1068,8 @@ HTML;
 <label for="canonical-url">Canonical URL (Opsiyonel)</label>
 <input id="canonical-url" name="canonical_url" type="url" value="{$e($canonicalVal)}">
 </div>
+<input type="hidden" name="robots_noindex" value="0">
+<label class="checkbox-item"><input type="checkbox" name="robots_noindex" value="1"{$noindexChecked}><span>Arama motorlarından gizle (noindex; site haritasına da girmez)</span></label>
 <div class="field">
 <label for="schema-data">Yapısal Veri JSON (FAQ / HowTo <code>schema_data</code>)</label>
 <textarea id="schema-data" name="schema_data" rows="3" style="font-family:var(--font-mono);font-size:.8rem" placeholder='{"faq":[{"question":"...","answer":"..."}]}'>{$e($schemaDataVal)}</textarea>

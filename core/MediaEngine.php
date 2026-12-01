@@ -215,6 +215,27 @@ final class MediaEngine
         ];
     }
 
+    /**
+     * Loads several media items with one query (avoids N+1 on archive pages).
+     *
+     * @param list<int> $ids
+     * @return array<int, MediaItem> keyed by id
+     */
+    public function findByIds(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn(int $i): bool => $i > 0)));
+        if ($ids === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->db->table('media')->whereIn('id', $ids)->get() as $row) {
+            $item = MediaItem::fromRow($row);
+            $out[$item->id] = $item;
+        }
+
+        return $out;
+    }
+
     public function findById(int $id): ?MediaItem
     {
         $row = $this->db->table('media')->where('id', $id)->first();

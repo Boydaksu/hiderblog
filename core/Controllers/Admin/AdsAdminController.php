@@ -233,8 +233,8 @@ JS);
 <div class="field">
 <label for="ads-delivery-mode">Cihaz Ayrımı Modu</label>
 <select id="ads-delivery-mode" name="ads_delivery_mode">
-<option value="server"{$serverSelected}>Sunucu Tarafı (UA + Sec-CH-UA-Mobile — Mobilde masaüstü kodu yüklenmez)</option>
-<option value="responsive"{$responsiveSelected}>CSS Medya Sorgusu (Statik Sıfır-PHP HTML önbelleği ile tam uyumlu)</option>
+<option value="responsive"{$responsiveSelected}>CSS Medya Sorgusu — önerilen; sayfalar önbellekte kalır</option>
+<option value="server"{$serverSelected}>Sunucu Tarafı (cihaz algılama) — cihaza özel alan varsa sayfalar önbelleğe alınmaz</option>
 </select>
 </div>
 <div class="grid-2">
@@ -420,7 +420,7 @@ HTML;
         $this->ads->saveSettings([
             'ads_enabled' => $request->input('ads_enabled') ? '1' : '0',
             'ads_label' => (string) ($request->input('ads_label') ?? 'Reklam'),
-            'ads_delivery_mode' => (string) ($request->input('ads_delivery_mode') ?? AdManager::DELIVERY_SERVER),
+            'ads_delivery_mode' => (string) ($request->input('ads_delivery_mode') ?? AdManager::DELIVERY_RESPONSIVE),
             'ads_on_pages' => $request->input('ads_on_pages') ? '1' : '0',
             'ads_min_paragraphs' => (int) ($request->input('ads_min_paragraphs') ?? 1),
         ]);

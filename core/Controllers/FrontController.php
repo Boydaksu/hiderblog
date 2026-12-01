@@ -25,6 +25,7 @@ use Core\MediaEngine;
 use Core\Request;
 use Core\Response;
 use Core\Security\SafetyFlags;
+use Core\Seo\IndexabilityPolicy;
 use Core\SeoEngine;
 use Core\ThemeManager;
 use Core\Themes\SiteMenu;
@@ -110,7 +111,11 @@ final class FrontController
         $page = max(1, (int) ($request->queryParam('page') ?? 1));
         $listing = $this->authors->publishedPosts($author['id'], $lang, $page);
         $e = static fn(string $v): string => Response::escape($v);
-        $canonical = $this->seo->siteUrl . '/' . $lang . '/author/' . $author['slug'] . ($listing['current_page'] > 1 ? '?page=' . $listing['current_page'] : '');
+        $index = $this->seo->indexability()->forArchive('/' . $lang . '/author/' . $author['slug'], $page, (int) $listing['last_page'], (int) $listing['total'], $lang);
+        if ($index['status'] === 404) {
+            return $this->seo->handleFallback($request);
+        }
+        $canonical = $index['canonical'];
         $bio = trim($author['bio']);
         $personLd = [
             '@context' => 'https://schema.org',
@@ -128,7 +133,7 @@ final class FrontController
             . ($bio !== '' ? '<meta name="description" content="' . $e(mb_substr($bio, 0, 300)) . '">' . "\n" : '')
             . '<link rel="canonical" href="' . $e($canonical) . '">' . "\n"
             // Only empty author archives are kept out of the index (thin content).
-            . ($listing['total'] === 0 ? '<meta name="robots" content="noindex, follow">' . "\n" : '')
+            . ($index['robots'] !== IndexabilityPolicy::INDEX ? '<meta name="robots" content="' . $e($index['robots']) . '">' . "\n" : '')
             . '<script type="application/ld+json">' . json_encode($personLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';
 
         $html = $this->themes->render('templates/author.php', [
@@ -415,22 +420,22 @@ final class FrontController
     private function renderHome(Request $request, string $lang): Response
     {
         $page = max(1, (int) ($request->queryParam('page') ?? 1));
-        $listing = $this->posts->list([
-            'type' => 'post',
-            'status' => PostStatus::PUBLISHED->value,
-            'lang' => $lang,
-        ], $page, 12);
+        $listing = $this->posts->publishedCards($lang, $page, 12);
+
+        $index = $this->seo->indexability()->forArchive('/' . $lang, $page, (int) $listing['last_page'], (int) $listing['total'], $lang);
+        if ($index['status'] === 404) {
+            return $this->seo->handleFallback($request);
+        }
 
         $cardPictures = $this->renderCardPictures($listing['items']);
         $siteName = $this->seo->siteName;
         $siteDesc = $this->seo->setting('site_description', $siteName . ' — Modern yayın ve bilgi platformu.');
-        $canonical = $this->seo->siteUrl . '/' . $lang;
 
         $e = static fn(string $v): string => Response::escape($v);
         $siteUrl = $this->seo->siteUrl;
-        $headTags = '<title>' . $e($siteName) . '</title>' . "\n"
+        $headTags = '<title>' . $e($siteName . $index['title_suffix']) . '</title>' . "\n"
             . '<meta name="description" content="' . $e($siteDesc) . '">' . "\n"
-            . '<link rel="canonical" href="' . $e($canonical) . '">' . "\n"
+            . '<link rel="canonical" href="' . $e($index['canonical']) . '">' . "\n"
             . '<link rel="alternate" type="application/rss+xml" title="' . $e($siteName . ' RSS') . '" href="' . $e($siteUrl . '/' . $lang . '/feed.xml') . '">' . "\n"
             . '<link rel="alternate" type="application/feed+json" title="' . $e($siteName . ' JSON Feed') . '" href="' . $e($siteUrl . '/' . $lang . '/feed.json') . '">';
 
@@ -446,6 +451,7 @@ final class FrontController
             'navItems' => $this->navItems($lang),
             'headTags' => $headTags,
             'listing' => $listing,
+            'paginationBase' => '/' . $lang . '?',
             'cardPictures' => $cardPictures,
             'sidebarAdsHtml' => $sidebarAdsHtml,
             'analyticsBeacon' => $this->analytics->renderBeaconSnippet(null),
@@ -484,9 +490,19 @@ final class FrontController
             ->orderBy('p.published_at', 'DESC')
             ->paginate($page, 12);
 
+        $archivePath = '/' . $lang . '/' . $type->value . '/' . (string) $taxonomy['slug'];
+        $index = $this->seo->indexability()->forArchive($archivePath, $page, (int) $listing['last_page'], (int) $listing['total'], $lang);
+        if ($index['status'] === 404) {
+            return $this->seo->handleFallback($request);
+        }
+
         $e = static fn(string $v): string => Response::escape($v);
         $siteName = $this->seo->siteName;
-        $headTags = '<title>' . $e((string) $taxonomy['name'] . ' | ' . $siteName) . '</title>';
+        $taxDesc = trim((string) ($taxonomy['description'] ?? ''));
+        $headTags = '<title>' . $e((string) $taxonomy['name'] . $index['title_suffix'] . ' | ' . $siteName) . '</title>' . "\n"
+            . ($taxDesc !== '' ? '<meta name="description" content="' . $e(mb_substr($taxDesc, 0, 320)) . '">' . "\n" : '')
+            . '<link rel="canonical" href="' . $e($index['canonical']) . '">'
+            . ($index['robots'] !== IndexabilityPolicy::INDEX ? "\n" . '<meta name="robots" content="' . $e($index['robots']) . '">' : '');
 
         $visitorDevice = $this->ads->detectDevice($request);
         $sidebarAdsHtml = $this->ads->renderSidebar($visitorDevice);
@@ -523,20 +539,14 @@ final class FrontController
      */
     private function renderCardPictures(array $items): array
     {
+        $media = $this->media->findByIds(array_map(static fn(array $i): int => (int) ($i['featured_image_id'] ?? 0), $items));
         $map = [];
         foreach ($items as $idx => $item) {
-            $fid = (int) ($item['featured_image_id'] ?? 0);
-            if ($fid <= 0) {
+            $m = $media[(int) ($item['featured_image_id'] ?? 0)] ?? null;
+            if ($m === null || !$m->isImage()) {
                 continue;
             }
-            $pic = $this->media->renderPictureById(
-                $fid,
-                isLcp: $idx === 0,
-                sizes: '(max-width: 640px) 100vw, 360px',
-            );
-            if ($pic !== '') {
-                $map[(int) $item['id']] = $pic;
-            }
+            $map[(int) $item['id']] = $m->renderPicture($idx === 0, '(max-width: 640px) 100vw, 360px');
         }
 
         return $map;

@@ -612,6 +612,23 @@ final class PostRepository
         return ['items' => $items, 'total' => $total, 'current_page' => min($page, $lastPage), 'last_page' => $lastPage];
     }
 
+    /**
+     * Published posts for public listings (home), with exactly the fields a post card needs.
+     *
+     * @return array{items: list<array<string, mixed>>, total: int, current_page: int, last_page: int}
+     */
+    public function publishedCards(string $lang, int $page = 1, int $perPage = 12): array
+    {
+        return $this->db->table('posts', 'p')
+            ->select('p.id', 'p.lang', 'p.slug', 'p.title', 'p.excerpt', 'p.tldr_summary', 'p.featured_image_id', 'p.published_at')
+            ->where('p.type', 'post')
+            ->where('p.status', PostStatus::PUBLISHED->value)
+            ->where('p.lang', $lang)
+            ->orderBy('p.published_at', 'DESC')
+            ->orderBy('p.id', 'DESC')
+            ->paginate(max(1, $page), $perPage);
+    }
+
     /** Editor fields an autosave may hold. */
     public const array AUTOSAVE_FIELDS = ['title', 'excerpt', 'content', 'content_format', 'seo_title', 'seo_description'];
 
@@ -727,7 +744,9 @@ final class PostRepository
         $status = PostStatus::fromString((string) ($data['status'] ?? ($existing['status'] ?? 'draft')));
         $lang = $this->normalizeLang((string) ($data['lang'] ?? ($existing['lang'] ?? 'tr')));
 
-        $rawSlug = trim((string) ($data['slug'] ?? ''));
+        // A partial update without a "slug" key keeps the current slug (published URLs must not move);
+        // an explicitly empty slug is regenerated from the title.
+        $rawSlug = trim((string) (array_key_exists('slug', $data) ? $data['slug'] : ($existing['slug'] ?? '')));
         $slugSource = $rawSlug !== '' ? $rawSlug : $title;
         $slug = Slugger::unique(
             $slugSource,
@@ -802,7 +821,26 @@ final class PostRepository
             'is_locked' => $isLocked,
             'lock_type' => $lockType->value,
             'published_at' => $publishedAt,
-        ];
+        ] + ($this->hasColumn('robots_noindex') ? [
+            'robots_noindex' => (string) ($data['robots_noindex'] ?? ($existing['robots_noindex'] ?? '0')) === '1' ? 1 : 0,
+        ] : []);
+    }
+
+    /** Cached check for columns added by later migrations (so code runs before `php migrate.php`). */
+    private function hasColumn(string $column): bool
+    {
+        static $cache = [];
+        $key = spl_object_id($this->db) . ':' . $column;
+        if (!isset($cache[$key])) {
+            try {
+                $this->db->fetchAll('SELECT ' . preg_replace('/[^a-z_]/', '', $column) . ' FROM posts WHERE 1 = 0');
+                $cache[$key] = true;
+            } catch (\Throwable) {
+                $cache[$key] = false;
+            }
+        }
+
+        return $cache[$key];
     }
 
     private function slugExists(string $lang, string $slug, ?int $excludeId = null): bool

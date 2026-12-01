@@ -1,5 +1,23 @@
 # Değişiklik Günlüğü
 
+## Aşama 5: SEO ve performans (2026-12-01)
+- **Tek indekslenebilirlik politikası (`core/Seo/IndexabilityPolicy.php`):**
+  - Sayfa head'indeki canonical/robots ile sitemap artık aynı kurallardan üretiliyor.
+  - Taslaklar ve noindex işaretli yazılar sitemap'e girmiyor.
+  - Başka bir adrese canonical veren yazılar taranabilir kalıyor ama sitemap'e girmiyor.
+- **Yazı bazında noindex:** editörde "Arama motorlarından gizle" seçeneği eklendi (`posts.robots_noindex`, migration 0006). İşaretli yazı noindex alıyor ve sitemap'e girmiyor.
+- **Sayfalı arşivler** (ana sayfa, kategori/etiket, yazar):
+  - 2. ve sonraki sayfalar artık kendi `?page=N` adreslerini canonical gösteriyor. Eskiden hepsi 1. sayfayı gösteriyordu ve derindeki yazılar keşfedilemiyordu.
+  - Başlıklara "– Sayfa N" ekleniyor; son sayfadan sonrası 404 dönüyor.
+- **Kategori/etiket arşivleri:** açıklama meta etiketi ve canonical eklendi; boş arşivler noindex alıyor. Taksonomi sitemap'i yalnızca yazısı olan arşivleri `lastmod` ile listeliyor.
+- **Ana sayfa kartları:** artık özet ve kapak görseliyle görünüyor. Eskiden admin listesi sorgusu kullanılıyordu ve bu alanlar hiç seçilmiyordu.
+- **Sorgu sayısı:** kart görselleri tek sorguda yükleniyor (`MediaEngine::findByIds`).
+  - Ana sayfa 9, kategori arşivi 10 sorguyla çalışıyor; bu sayı yazı sayısına bağlı değil.
+  - Testte 3 ve 12 yazıyla ölçüldü.
+- **Reklamlar:** varsayılan teslim modu "responsive" (CSS) oldu. Cihaza özel reklam alanları artık sayfaların önbelleğe alınmasını engellemiyor; "server" modu hâlâ seçilebiliyor ve admin ekranında bedeli açıklanıyor.
+- **Hata düzeltmesi:** `slug` gönderilmeyen kısmi güncellemeler, yayındaki yazının adresini başlıktan yeniden üretip değiştiriyordu. Artık mevcut slug korunuyor.
+- **Testler:** `tests/seo/indexability_test.php` (19 kontrol).
+
 ## Aşama 4: Yayıncılık çekirdeği (2026-12-01)
 - **Revizyonlar:**
   - Artık tam anlık görüntü tutuluyor: başlık, özet, içerik, format, SEO başlık/açıklama ve kapak görseli.

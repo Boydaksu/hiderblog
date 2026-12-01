@@ -32,7 +32,9 @@ final class AdManager
     private const array DEFAULT_SETTINGS = [
         'ads_enabled' => '1',
         'ads_label' => 'Reklam',
-        'ads_delivery_mode' => self::DELIVERY_SERVER,
+        // Responsive (CSS) delivery keeps pages cacheable; server mode makes every page with a
+        // device-specific slot uncacheable (Vary: User-Agent).
+        'ads_delivery_mode' => self::DELIVERY_RESPONSIVE,
         'ads_on_pages' => '0',
         'ads_min_paragraphs' => '1',
     ];
@@ -55,11 +57,11 @@ final class AdManager
 
     public string $deliveryMode {
         get {
-            $mode = strtolower(trim($this->setting('ads_delivery_mode', self::DELIVERY_SERVER)));
+            $mode = strtolower(trim($this->setting('ads_delivery_mode', self::DELIVERY_RESPONSIVE)));
 
             return in_array($mode, [self::DELIVERY_SERVER, self::DELIVERY_RESPONSIVE], true)
                 ? $mode
-                : self::DELIVERY_SERVER;
+                : self::DELIVERY_RESPONSIVE;
         }
     }
 

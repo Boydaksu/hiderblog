@@ -105,7 +105,7 @@ Tarih: 2026-12-01. Bu belge projenin tek aktif planıdır. Önceki planlama dok�
 - Tek içerik formatı kararı, otomatik kayıt, çakışma koruması, tam revizyon geçmişi + geri alma.
 - Menü yönetimi, site içi arama, yazar sayfası, zamanlanmış yayının doğrulanması.
 
-### Aşama 5: SEO, performans, reklam
+### Aşama 5: SEO, performans, reklam ✅ (2026-12-01)
 - Canonical ve sitemap tek kaynaktan; sayfalama canonical'ı, robots/noindex, 301 yönlendirme yönetimi.
 - Liste sorgularında N+1 temizliği, sayfa önbelleği uyumu.
 - Reklam ve affiliate önbellek uyumu (3b-8); affiliate yönlendirmeleri `nofollow sponsored`.

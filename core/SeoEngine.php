@@ -13,6 +13,7 @@ use Core\Enums\PostStatus;
 use Core\Enums\TaxonomyType;
 use Core\Security\SafeHttpClient;
 use Core\Security\SafetyFlags;
+use Core\Seo\IndexabilityPolicy;
 use InvalidArgumentException;
 use Throwable;
 
@@ -67,6 +68,8 @@ final class SeoEngine
     }
 
     private readonly SafeHttpClient $safeHttp;
+
+    private ?bool $noindexColumn = null;
 
     public function __construct(
         private readonly Database $db,
@@ -282,12 +285,16 @@ final class SeoEngine
         $description = !empty($post['seo_description'])
             ? (string) $post['seo_description']
             : (!empty($post['tldr_summary']) ? (string) $post['tldr_summary'] : (string) ($post['excerpt'] ?? ''));
-        $canonical = !empty($post['canonical_url']) ? (string) $post['canonical_url'] : $this->postUrl($lang, $slug);
+        $decision = $this->indexability()->forPost($post);
+        $canonical = $decision['canonical'];
 
         $tags = [
             '<title>' . $e($title) . '</title>',
             '<link rel="canonical" href="' . $e($canonical) . '">',
         ];
+        if ($decision['robots'] !== IndexabilityPolicy::INDEX) {
+            $tags[] = '<meta name="robots" content="' . $e($decision['robots']) . '">';
+        }
 
         if ($description !== '') {
             $tags[] = '<meta name="description" content="' . $e(mb_substr($description, 0, 320)) . '">';
@@ -535,9 +542,9 @@ final class SeoEngine
         $siteUrl = $this->siteUrl;
         $now = gmdate('c');
 
-        $postCount = $this->db->table('posts')->where('type', 'post')->where('status', PostStatus::PUBLISHED->value)->count();
-        $pageCount = $this->db->table('posts')->where('type', 'page')->where('status', PostStatus::PUBLISHED->value)->count();
-        $taxCount = $this->db->table('taxonomies')->count();
+        $postCount = $this->sitemapPostQuery('post')->count();
+        $pageCount = $this->sitemapPostQuery('page')->count();
+        $taxCount = count($this->sitemapTaxonomies());
 
         $postChunks = max(1, (int) ceil($postCount / self::SITEMAP_CHUNK_SIZE));
         $pageChunks = $pageCount > 0 ? (int) ceil($pageCount / self::SITEMAP_CHUNK_SIZE) : 0;
@@ -576,13 +583,15 @@ final class SeoEngine
         $safeType = $type === 'page' ? 'page' : 'post';
         $safePage = max(1, $page);
 
-        $rows = $this->db->table('posts')
-            ->select('id', 'lang', 'slug', 'translation_group_id', 'updated_at', 'published_at')
-            ->where('type', $safeType)
-            ->where('status', PostStatus::PUBLISHED->value)
-            ->orderBy('id', 'ASC')
-            ->forPage($safePage, self::SITEMAP_CHUNK_SIZE)
-            ->get();
+        $policy = $this->indexability();
+        $rows = array_values(array_filter(
+            $this->sitemapPostQuery($safeType)
+                ->select('id', 'lang', 'slug', 'status', 'canonical_url', 'translation_group_id', 'updated_at', 'published_at')
+                ->orderBy('id', 'ASC')
+                ->forPage($safePage, self::SITEMAP_CHUNK_SIZE)
+                ->get(),
+            static fn(array $r): bool => $policy->forPost($r)['in_sitemap'],
+        ));
 
         // Batch-load multilingual translation pairs for hreflang links
         $groupIds = array_values(array_unique(array_filter(
@@ -638,24 +647,75 @@ final class SeoEngine
 
     public function generateTaxonomiesSitemap(): string
     {
-        $rows = $this->db->table('taxonomies')
-            ->select('type', 'lang', 'slug')
-            ->orderBy('type', 'ASC')
-            ->orderBy('lang', 'ASC')
-            ->orderBy('slug', 'ASC')
-            ->get();
-
         $urlNodes = [];
-        foreach ($rows as $row) {
+        foreach ($this->sitemapTaxonomies() as $row) {
             $segment = $row['type'] === TaxonomyType::TAG->value ? 'tag' : 'category';
             $loc = sprintf('%s/%s/%s/%s', $this->siteUrl, (string) $row['lang'], $segment, (string) $row['slug']);
-            $urlNodes[] = sprintf("  <url>\n    <loc>%s</loc>\n  </url>", $this->xmlEscape($loc));
+            $urlNodes[] = sprintf(
+                "  <url>\n    <loc>%s</loc>\n    <lastmod>%s</lastmod>\n  </url>",
+                $this->xmlEscape($loc),
+                $this->xmlEscape($this->toIso8601($row['last_published'] ?? null)),
+            );
         }
 
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
             . "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
             . implode("\n", $urlNodes) . ($urlNodes !== [] ? "\n" : '')
             . "</urlset>\n";
+    }
+
+    public function indexability(): IndexabilityPolicy
+    {
+        return new IndexabilityPolicy($this->siteUrl);
+    }
+
+    /**
+     * Published posts/pages that may appear in the sitemap (noindex excluded in SQL; foreign
+     * canonicals are filtered per row by IndexabilityPolicy).
+     */
+    private function sitemapPostQuery(string $type): Database\QueryBuilder
+    {
+        $q = $this->db->table('posts')->where('type', $type)->where('status', PostStatus::PUBLISHED->value);
+        if ($this->hasNoindexColumn()) {
+            $q->where('robots_noindex', 0);
+        }
+
+        return $q;
+    }
+
+    /**
+     * Categories/tags that have at least one published, indexable post in their language
+     * (empty archives are noindex, so they are not listed).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function sitemapTaxonomies(): array
+    {
+        $noindex = $this->hasNoindexColumn() ? ' AND p.robots_noindex = 0' : '';
+
+        return $this->db->fetchAll(
+            'SELECT t.type, t.lang, t.slug, MAX(p.published_at) AS last_published
+             FROM taxonomies t
+             JOIN post_taxonomies pt ON pt.taxonomy_id = t.id
+             JOIN posts p ON p.id = pt.post_id AND p.status = ? AND p.lang = t.lang' . $noindex . '
+             GROUP BY t.id, t.type, t.lang, t.slug
+             ORDER BY t.type, t.lang, t.slug',
+            [PostStatus::PUBLISHED->value],
+        );
+    }
+
+    private function hasNoindexColumn(): bool
+    {
+        if ($this->noindexColumn === null) {
+            try {
+                $this->db->fetchAll('SELECT robots_noindex FROM posts WHERE 1 = 0');
+                $this->noindexColumn = true;
+            } catch (\Throwable) {
+                $this->noindexColumn = false;
+            }
+        }
+
+        return $this->noindexColumn;
     }
 
     /**

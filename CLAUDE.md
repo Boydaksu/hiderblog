@@ -38,6 +38,7 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Yeni yazıların formatı Markdown; özel bloklar `:::tür Başlık` … `:::` (tip, warning, info, important, summary, faq, steps, pros, cons) — `ContentRenderer::renderDirective`.
 - Yazı kaydı `PostRepository::update(..., $expectedVersion)` ile; sürüm uyuşmazsa `PostVersionConflict` (409). Sessiz üzerine yazma yok.
 - Yazar URL'leri `users.author_slug` kullanır; giriş kullanıcı adı ön yüzde asla gösterilmez.
+- Canonical / robots / sitemap kararları yalnızca `Seo\IndexabilityPolicy` üzerinden verilir (yazılar için `forPost`, sayfalı arşivler için `forArchive`).
 
 ## Arka plan işleri
 - Uzun süren iş `JobQueue::enqueue(type, payload)` ile kuyruğa alınır; işleyici `App::boot()` içinde `registerHandler()` ile kaydedilir (modül açıksa).

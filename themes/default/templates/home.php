@@ -34,12 +34,6 @@ $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 </section>
 <?php endif; ?>
 
-<?php if (($listing['last_page'] ?? 1) > 1): ?>
-<nav class="pagination" aria-label="Sayfalama">
-<?php for ($p = 1; $p <= (int) $listing['last_page']; $p++): ?>
-<a href="/<?= $e($lang ?? 'tr') ?>?page=<?= $p ?>" class="<?= $p === (int) $listing['current_page'] ? 'active' : '' ?>"><?= $p ?></a>
-<?php endfor; ?>
-</nav>
-<?php endif; ?>
+<?= $partial('partials/pagination.php', ['listing' => $listing, 'paginationBase' => $paginationBase ?? ('/' . ($lang ?? 'tr') . '?')]) ?>
 <?php if ($hasSidebar): ?></div><div class="sidebar-col"><?= $sidebarAdsHtml ?></div></div><?php endif; ?>
 </div>
