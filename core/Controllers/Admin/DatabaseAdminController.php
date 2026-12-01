@@ -8,6 +8,7 @@ use Core\Admin\AdminView;
 use Core\Auth;
 use Core\Config;
 use Core\Database;
+use Core\Database\SchemaUpdater;
 use Core\Database\SqliteManager;
 use Core\Enums\HttpStatus;
 use Core\Request;
@@ -29,7 +30,81 @@ final class DatabaseAdminController
         private readonly AdminView $view,
         private readonly Database $db,
         private readonly SqliteManager $sqlite,
+        private readonly ?SchemaUpdater $schema = null,
     ) {}
+
+    /**
+     * Applies pending schema migrations (maintenance + backup first). Admin only, step-up required.
+     */
+    public function migrate(Request $request): Response
+    {
+        $back = $this->config->adminPath . '/database';
+        if (($blocked = $this->auth->enforceStepUp($request, $back, 'Veritabanı şema güncellemesi')) !== null) {
+            return $blocked;
+        }
+        if ($this->schema === null) {
+            return Response::redirect($back, HttpStatus::SEE_OTHER);
+        }
+
+        $result = $this->schema->update();
+        $user = $this->auth->user();
+        $this->auth->recordAudit($user?->id, 'database.migrate', 'database', null, $result, $request->ip);
+
+        if ($request->wantsJson) {
+            return Response::json($result, $result['ok'] ? HttpStatus::OK : HttpStatus::UNPROCESSABLE_ENTITY);
+        }
+
+        if ($result['ok']) {
+            $this->session->flash('success', $result['applied'] === []
+                ? 'Veritabanı şeması zaten güncel.'
+                : sprintf('Şema güncellendi: %s. Güncelleme öncesi yedek: %s', implode(', ', $result['applied']), $result['backup'] ?? '-'));
+        } else {
+            $this->session->flash('error', 'Şema güncellemesi başarısız: ' . (string) $result['error']
+                . ($result['backup'] !== null ? ' (Güncelleme öncesi yedek: ' . $result['backup'] . ')' : ''));
+        }
+
+        return Response::redirect($back, HttpStatus::SEE_OTHER);
+    }
+
+    private function schemaCard(string $baseUrl, string $csrf): string
+    {
+        if ($this->schema === null) {
+            return '';
+        }
+
+        $e = static fn(string $v): string => Response::escape($v);
+        $st = $this->schema->status();
+        $pendingCount = count($st['pending']);
+        $badge = $st['problems'] !== []
+            ? '<span class="badge badge-err">Sorun var</span>'
+            : ($pendingCount > 0 ? '<span class="badge badge-warn">' . $pendingCount . ' bekleyen</span>' : '<span class="badge badge-ok">Güncel</span>');
+        $applied = $e(implode(', ', $st['applied']) ?: ($st['adopt_legacy'] ? 'eski kurulum (kayıt yok)' : '-'));
+        $pending = $e(implode(', ', $st['pending']) ?: '-');
+        $problems = '';
+        foreach ($st['problems'] as $p) {
+            $problems .= '<div class="alert alert-err" role="alert">' . $e($p) . '</div>';
+        }
+        $button = $pendingCount > 0 && $st['problems'] === []
+            ? '<form method="post" action="' . $e($baseUrl . '/migrate') . '"><input type="hidden" name="_csrf" value="' . $e($csrf) . '">'
+                . '<button type="submit" class="btn btn-primary">Yedek al ve güncelle</button></form>'
+            : '';
+
+        return <<<HTML
+<section class="card stack-md" id="schema-migrations">
+<div class="card-header">
+<h2 class="card-title">Şema Güncellemesi</h2>
+{$badge}
+</div>
+{$problems}
+<dl class="stack-sm" style="margin:0;font-size:.9rem">
+<div><dt style="color:var(--fg-muted)">Uygulanmış</dt><dd style="margin:0"><code>{$applied}</code></dd></div>
+<div><dt style="color:var(--fg-muted)">Bekleyen</dt><dd style="margin:0"><code>{$pending}</code></dd></div>
+</dl>
+<p style="margin:0;color:var(--fg-muted);font-size:.85rem">Yeni sürüm yükledikten sonra çalıştırın. Site güncelleme süresince bakım moduna alınır ve önce veritabanı yedeği oluşturulur. CLI karşılığı: <code>php migrate.php</code></p>
+{$button}
+</section>
+HTML;
+    }
 
     public function index(Request $request): Response
     {
@@ -52,7 +127,9 @@ final class DatabaseAdminController
             $driver = $e(strtoupper($this->db->driver->value));
             $version = $e((string) ($health['server_version'] ?? ''));
 
+            $schemaCard = $this->schemaCard($baseUrl, $csrf);
             $content = <<<HTML
+{$schemaCard}
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Veritabanı Altyapısı</h2>
@@ -166,6 +243,8 @@ HTML;
 </article>
 </section>
 HTML;
+
+        $content = $this->schemaCard($baseUrl, $csrf) . $content;
 
         return $this->view->render('Veritabanı (SQLite WAL)', $content, $user, [
             'activeNav' => 'database',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Core;
 
+use Core\Database\Migrator;
 use Core\Enums\DatabaseDriver;
 use Core\Enums\HttpMethod;
 use Core\Enums\HttpStatus;
@@ -509,8 +510,12 @@ final class Installer
 
         try {
             $db = new Database($dbConfig);
-            $schemaSql = $this->loadSchemaSql();
-            $tablesExecuted = $db->runSqlScript($schemaSql);
+            $migrator = new Migrator($db, lockFile: $this->basePath . '/storage/cache/migrate.lock');
+            $migration = $migrator->migrate();
+            if (!$migration['ok']) {
+                throw new RuntimeException('Veritabanı şeması kurulamadı: ' . (string) $migration['error']);
+            }
+            $tablesExecuted = count($migration['applied']);
 
             $db->transaction(function (Database $tx) use (
                 $username,
@@ -925,24 +930,6 @@ final class Installer
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
         ];
-    }
-
-    private function loadSchemaSql(): string
-    {
-        $candidates = [
-            $this->basePath . '/core/Database/schema.sql',
-        ];
-
-        foreach ($candidates as $path) {
-            if (FilesystemProbe::isReadableFile($path)) {
-                $sql = file_get_contents($path);
-                if (is_string($sql) && trim($sql) !== '') {
-                    return $sql;
-                }
-            }
-        }
-
-        throw new RuntimeException('Veritabanı şema dosyası (core/Database/schema.sql) bulunamadı.');
     }
 
     /**

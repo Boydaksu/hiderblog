@@ -153,9 +153,7 @@ try {
     foreach (['core', 'modules', 'plugins', 'themes', 'storage', 'storage/cache', 'storage/logs', 'public', 'public/uploads'] as $sub) {
         @mkdir($instRoot . '/' . $sub, 0775, true);
     }
-    copy($repoRoot . '/core/Database/schema.sql', $instRoot . '/core/schema.sql'); // keep base
     @mkdir($instRoot . '/core/Database', 0775, true);
-    copy($repoRoot . '/core/Database/schema.sql', $instRoot . '/core/Database/schema.sql');
     copy($repoRoot . '/install.php', $instRoot . '/install.php');
     copy($repoRoot . '/public/install.php', $instRoot . '/public/install.php');
 
@@ -410,7 +408,6 @@ try {
         @mkdir($secSite . '/' . $sub, 0775, true);
     }
     $copyTree($repoRoot . '/themes', $secSite . '/themes');
-    copy($repoRoot . '/core/Database/schema.sql', $secSite . '/core/Database/schema.sql');
     $secInst = new Installer($secSite, $secSite . '/public');
     $secInstallRes = $secInst->install([
         'site_name' => 'SEC10 Site',
@@ -503,7 +500,6 @@ try {
     $uninstDir = $tmpRoot . '/uninst_direct_entry';
     @mkdir($uninstDir . '/core/Database', 0775, true);
     @mkdir($uninstDir . '/storage', 0775, true);
-    copy($repoRoot . '/core/Database/schema.sql', $uninstDir . '/core/Database/schema.sql');
     file_put_contents($uninstDir . '/config.php', "<?php return ['app'=>['env'=>'production'],'security'=>['app_key'=>'" . str_repeat('a', 64) . "','allowed_hosts'=>['allowed.example'],'force_https_admin'=>true]];");
     // Uninstalled clone with pre-seed defaults via Config fallback using temporary non-installed sibling:
     $uninstDirect = $tmpRoot . '/uninst_guard';

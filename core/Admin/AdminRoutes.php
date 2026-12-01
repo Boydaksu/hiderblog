@@ -194,6 +194,7 @@ final class AdminRoutes
 
             // SQLite Zero-Configuration (WAL) Health & Maintenance (Admin)
             $r->get('/database', [DatabaseAdminController::class, 'index'], 'database.index', $adminOnlyMiddleware);
+            $r->post('/database/migrate', [DatabaseAdminController::class, 'migrate'], 'database.migrate', $adminOnlyMiddleware);
             $r->post('/database/checkpoint', [DatabaseAdminController::class, 'checkpoint'], 'database.checkpoint', $adminOnlyMiddleware);
             $r->post('/database/vacuum', [DatabaseAdminController::class, 'vacuum'], 'database.vacuum', $adminOnlyMiddleware);
             $r->post('/database/optimize', [DatabaseAdminController::class, 'optimize'], 'database.optimize', $adminOnlyMiddleware);

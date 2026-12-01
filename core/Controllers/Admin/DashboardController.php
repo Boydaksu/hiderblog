@@ -14,6 +14,7 @@ use Core\Database\SqliteManager;
 use Core\Enums\DatabaseDriver;
 use Core\Enums\HttpStatus;
 use Core\MaintenanceMode;
+use Core\Database\SchemaUpdater;
 use Core\Modules\ModuleRegistry;
 use Core\Performance\SpeculationRules;
 use Core\Request;
@@ -39,6 +40,7 @@ final class DashboardController
         private readonly SpeculationRules $speculation,
         private readonly MaintenanceMode $maintenance,
         private readonly ?ModuleRegistry $modules = null,
+        private readonly ?SchemaUpdater $schema = null,
     ) {}
 
     public function purgeCache(Request $request): Response
@@ -191,6 +193,18 @@ final class DashboardController
             );
         }
 
+        $schemaBanner = '';
+        if ($this->schema !== null && $user->role->canManageSettings()) {
+            $schemaStatus = $this->schema->status();
+            if ($schemaStatus['pending'] !== [] || $schemaStatus['problems'] !== []) {
+                $schemaBanner = sprintf(
+                    '<div class="alert alert-warn" role="status"><span><strong>Veritabanı güncellemesi bekliyor:</strong> %d migration uygulanmadı. <a href="%s">Veritabanı sayfasından</a> yedek alıp güncelleyin.</span></div>',
+                    count($schemaStatus['pending']),
+                    $adminPath . '/database#schema-migrations', // $adminPath zaten escape edilmiş
+                );
+            }
+        }
+
         $decayBanner = '';
         $decayOn = $this->modules?->enabled('decay') ?? true;
         $decaySummary = $decayOn ? $this->decay->scan(['limit' => 5])['summary'] : ['critical_count' => 0, 'high_count' => 0];
@@ -207,6 +221,7 @@ final class DashboardController
 
         $content = <<<HTML
 {$integrityBanner}
+{$schemaBanner}
 {$decayBanner}
 <section class="stats-grid" aria-label="Özet İstatistikler">
 <div class="stat-card">

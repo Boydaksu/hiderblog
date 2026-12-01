@@ -87,7 +87,6 @@ try {
         @mkdir($siteDir . '/' . $sub, 0775, true);
     }
     $copyTree($repoRoot . '/themes', $siteDir . '/themes');
-    copy($repoRoot . '/core/Database/schema.sql', $siteDir . '/core/Database/schema.sql');
     @mkdir($siteDir . '/plugins', 0775, true);
 
     $installer = new Installer($siteDir, $siteDir . '/public');

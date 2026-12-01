@@ -23,6 +23,8 @@ use Core\Controllers\AffiliateController;
 use Core\Controllers\EngagementController;
 use Core\Controllers\NewsletterController;
 use Core\Controllers\PaywallController;
+use Core\Database\Migrator;
+use Core\Database\SchemaUpdater;
 use Core\Database\SqliteManager;
 use Core\Enums\HttpMethod;
 use Core\Enums\HttpStatus;
@@ -422,6 +424,16 @@ final class App
             return new BackupManager($db, $app->config);
         });
         $this->singleton('backups', static fn(self $app): BackupManager => $app->make(BackupManager::class));
+
+        $this->singleton(Migrator::class, static fn(self $app): Migrator => new Migrator(
+            $app->make(Database::class),
+            lockFile: $app->storagePath('cache/migrate.lock'),
+        ));
+        $this->singleton(SchemaUpdater::class, static fn(self $app): SchemaUpdater => new SchemaUpdater(
+            $app->make(Migrator::class),
+            $app->make(BackupManager::class),
+            $app->make(MaintenanceMode::class),
+        ));
 
         $this->singleton(AdManager::class, static function (self $app): AdManager {
             /** @var Database $db */

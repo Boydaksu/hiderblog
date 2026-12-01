@@ -1,6 +1,7 @@
 -- ============================================================================
 -- PHP 8.4+ MODÜLER BLOG SİSTEMİ - VERİTABANI ŞEMASI (v1 - v3 TAM ŞEMA)
--- MySQL 8.0+ / MariaDB 10.6+ Uyumlu (SQLite 3 için otomatik uyarlanır)
+-- MySQL 8.0+ / MariaDB 10.6+. SQLite karşılığı: 0001_baseline.sqlite.sql (ikisi birlikte güncellenir).
+-- Bu noktadan sonraki şema değişiklikleri yeni numaralı migration dosyalarına yazılır.
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS users (

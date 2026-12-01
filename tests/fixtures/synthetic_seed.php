@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Synthetic Zero-PII Database Fixture Seeder (ST95 R00.01).
  *
- * Populates an isolated SQLite test database from core/Database/schema.sql and
+ * Populates an isolated SQLite test database from core/Database/migrations and
  * tests/fixtures/synthetic_dataset.json. Refuses to write to production storage/database.sqlite.
  *
  * Usage:
@@ -80,7 +80,6 @@ if (!function_exists('hb_seed_synthetic_sqlite')) {
             @unlink($normTarget);
         }
 
-        $schemaSql = (string) file_get_contents($normRoot . '/core/Database/schema.sql');
         $dataset = json_decode((string) file_get_contents($normRoot . '/tests/fixtures/synthetic_dataset.json'), true);
         if (!is_array($dataset)) {
             throw new RuntimeException('Invalid synthetic_dataset.json');
@@ -96,10 +95,9 @@ if (!function_exists('hb_seed_synthetic_sqlite')) {
         ]);
         $pdo = $db->connect();
 
-        foreach (Database::splitSqlStatements($schemaSql) as $stmt) {
-            foreach (Database::translateMysqlDdlToSqlite($stmt) as $sqliteStmt) {
-                $pdo->exec($sqliteStmt);
-            }
+        $migration = (new \Core\Database\Migrator($db, $normRoot . '/core/Database/migrations'))->migrate();
+        if (!$migration['ok']) {
+            throw new RuntimeException('Synthetic schema migration failed: ' . (string) $migration['error']);
         }
 
         $testPasswordHash = password_hash('Synthetic-Test-Pass-Not-For-Prod!', PASSWORD_BCRYPT);
