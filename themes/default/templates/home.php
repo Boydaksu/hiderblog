@@ -15,23 +15,23 @@ declare(strict_types=1);
 $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 ?>
 <div class="wrap">
-<section class="hero">
-<h1><?= $e($siteName ?? 'HiderBlog') ?></h1>
+<section class="hero home-intro">
+<h1 class="visually-hidden"><?= $e($siteName ?? 'HiderBlog') ?></h1>
 <p><?= $e($siteDescription ?? '') ?></p>
 </section>
 
 <?php if ($hasSidebar): ?><div class="with-sidebar"><div class="archive-main"><?php endif; ?>
 <?php if (($listing['items'] ?? []) === []): ?>
-<p style="color:var(--muted)"><?= ($lang ?? 'tr') === 'en' ? 'No published posts yet.' : 'Henüz yayınlanmış yazı bulunmuyor.' ?></p>
+<p class="empty-note"><?= ($lang ?? 'tr') === 'en' ? 'No published posts yet.' : 'Henüz yayınlanmış yazı bulunmuyor.' ?></p>
 <?php else: ?>
-<section class="post-grid" aria-label="Yazılar">
+<ol class="post-list">
 <?php foreach ($listing['items'] as $item): ?>
 <?= $partial('partials/post-card.php', [
     'post' => $item,
     'pictureHtml' => $cardPictures[(int) $item['id']] ?? '',
 ]) ?>
 <?php endforeach; ?>
-</section>
+</ol>
 <?php endif; ?>
 
 <?= $partial('partials/pagination.php', ['listing' => $listing, 'paginationBase' => $paginationBase ?? ('/' . ($lang ?? 'tr') . '?')]) ?>

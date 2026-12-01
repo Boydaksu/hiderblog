@@ -24,8 +24,9 @@ declare(strict_types=1);
 <link rel="stylesheet" href="<?= $e($asset('style.css')) ?>">
 </head>
 <body>
+<a class="skip-link" href="#main"><?= ($lang ?? 'tr') === 'en' ? 'Skip to content' : 'İçeriğe geç' ?></a>
 <?= $partial('partials/header.php') ?>
-<main class="site-main">
+<main class="site-main" id="main">
 <?= $content ?? '' ?>
 </main>
 <?= $partial('partials/footer.php') ?>

@@ -1193,6 +1193,75 @@ input[type="datetime-local"] {
     }
 }
 
+/* Phones: keep the top bar on one line (title truncates; secondary actions move out). */
+@media (max-width: 640px) {
+    .admin-topbar {
+        gap: 0.5rem;
+    }
+
+    .topbar-left {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .topbar-title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .topbar-right {
+        gap: 0.4rem;
+    }
+
+    .topbar-optional {
+        display: none !important;
+    }
+
+    .admin-content .table-wrap {
+        overflow-x: auto;
+    }
+
+    .admin-content .row-actions {
+        flex-wrap: wrap;
+    }
+
+    .grid-2,
+    .stats-grid {
+        grid-template-columns: 1fr;
+    }
+
+    /* Long tokens (paths, keys, URLs) and native controls must not widen the page. */
+    .admin-content .card,
+    .admin-content .grid-2 > *,
+    .admin-content .card-header > *,
+    .admin-content .checkbox-item span {
+        min-width: 0;
+    }
+
+    .admin-content code,
+    .admin-content .card-title,
+    .admin-content .checkbox-item span {
+        overflow-wrap: anywhere;
+    }
+
+    .admin-content pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .admin-content input,
+    .admin-content select,
+    .admin-content textarea {
+        max-width: 100%;
+    }
+
+    .admin-content .card-header {
+        flex-wrap: wrap;
+    }
+}
+
 /* ============================================================================
  * Ctrl + K Command Palette (Spotlight / VS Code Style)
  * ============================================================================ */

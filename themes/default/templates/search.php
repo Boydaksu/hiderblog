@@ -29,13 +29,13 @@ $en = ($lang ?? 'tr') === 'en';
 </section>
 
 <?php if ($query !== '' && ($listing['items'] ?? []) === []): ?>
-<p style="color:var(--muted)"><?= $en ? 'Nothing found. Try a shorter or different word.' : 'Sonuç bulunamadı. Daha kısa ya da farklı bir kelime deneyin.' ?></p>
+<p class="empty-note"><?= $en ? 'Nothing found. Try a shorter or different word.' : 'Sonuç bulunamadı. Daha kısa ya da farklı bir kelime deneyin.' ?></p>
 <?php elseif (($listing['items'] ?? []) !== []): ?>
-<section class="post-grid">
+<ol class="post-list">
 <?php foreach ($listing['items'] as $item): ?>
 <?= $partial('partials/post-card.php', ['post' => $item, 'pictureHtml' => $cardPictures[(int) $item['id']] ?? '']) ?>
 <?php endforeach; ?>
-</section>
+</ol>
 <?= $partial('partials/pagination.php', ['listing' => $listing, 'paginationBase' => $paginationBase]) ?>
 <?php endif; ?>
 </div>

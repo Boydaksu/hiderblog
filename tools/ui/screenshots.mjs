@@ -26,6 +26,7 @@ const many = (name) => args.flatMap((a, i) => (a === `--${name}` ? [args[i + 1]]
 const base = opt('base', 'http://127.0.0.1:8090').replace(/\/$/, '');
 const out = opt('out', 'storage/test-output/ui');
 const schemes = (opt('schemes', 'light,dark') || 'light').split(',');
+const fullPages = (opt('full', '') || '').split(',').filter(Boolean);
 const cookies = many('cookie').map((c) => {
     const [name, ...rest] = c.split('=');
     return { name, value: rest.join('=') };
@@ -137,7 +138,13 @@ for (const vp of viewports) {
                 })()`,
             });
             const file = `${page.name}-${vp.name}-${scheme}.png`;
-            const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+            let shotParams = { format: 'png', captureBeyondViewport: false };
+            if (fullPages.includes(page.name)) {
+                const m = await send('Page.getLayoutMetrics');
+                const h = Math.min(Math.ceil(m.cssContentSize.height), 12000);
+                shotParams = { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: vp.width, height: h, scale: 1 } };
+            }
+            const shot = await send('Page.captureScreenshot', shotParams);
             writeFileSync(join(out, file), Buffer.from(shot.data, 'base64'));
             report.push({ page: page.name, path: page.path, viewport: vp.name, scheme, file: join(out, file), ...result.value });
         }

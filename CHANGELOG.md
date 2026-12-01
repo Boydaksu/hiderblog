@@ -1,5 +1,26 @@
 # Değişiklik Günlüğü
 
+## Aşama 6 (1. bölüm): Editoryal tema ve mobil (2026-12-01)
+- **Ön yüz teması "sade editoryal" olarak yeniden yazıldı:**
+  - Sıcak kâğıt tonlu zemin, tek vurgu rengi (terracotta) ve yaklaşık 68 karakterlik okuma sütunu.
+  - Başlık ve yazı gövdesinde sistem serif fontları; harici font yok.
+  - Ana sayfa, kategori, arama ve yazar sayfaları kart ızgarası yerine liste görünümünde.
+  - `:::` blokları, kod blokları, SSS, yorumlar ve sayfalama yeniden stillendi.
+  - Yazı sonunda yazar kutusu var; breadcrumb'da yazı başlığı yerine kategori gösteriliyor.
+- **Mobil:**
+  - Üst menü JavaScript gerektirmeyen "Menü" düğmesiyle açılıp kapanıyor.
+  - Dokunma hedefleri en az 44 px.
+  - "İçeriğe geç" bağlantısı ve görünür odak çizgisi eklendi.
+- **Admin mobil:**
+  - Üst çubuk 360 px'te tek satıra sığıyor.
+  - Uzun kod/yol metinleri ve form denetimleri artık sayfayı genişletmiyor.
+  - Daha önce 360 px'te 8 admin sayfasının hepsi taşıyordu, artık hiçbiri taşmıyor.
+- **Hata düzeltmesi (Aşama 4 regresyonu):** otomatik kayıt durum satırı editör grid'ine eklendiği için ana editör sütunu boş kalıyordu.
+- **Araçlar:**
+  - `tools/ui/capture.php` + `tools/ui/screenshots.mjs`: Chrome DevTools protokolüyle gerçek 360 px mobil emülasyonu yapıyor; açık/koyu ekran görüntüsü alıyor, taşma ve küçük dokunma hedeflerini raporluyor.
+  - Eski baseline'daki "375 px" görüntüleri aslında 500 px genişlikte çekiliyordu.
+- **Testler:** `tests/ui/theme_test.php` (24 kontrol). İki temada tüm metin/zemin çiftleri WCAG AA kontrastında (en düşük 5,28:1); atlama bağlantısı, mobil menü, tek H1 ve yazar kutusu kontrol ediliyor.
+
 ## Aşama 5: SEO ve performans (2026-12-01)
 - **Tek indekslenebilirlik politikası (`core/Seo/IndexabilityPolicy.php`):**
   - Sayfa head'indeki canonical/robots ile sitemap artık aynı kurallardan üretiliyor.

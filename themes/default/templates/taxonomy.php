@@ -23,16 +23,16 @@ $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 
 <?php if ($hasSidebar): ?><div class="with-sidebar"><div class="archive-main"><?php endif; ?>
 <?php if (($listing['items'] ?? []) === []): ?>
-<p style="color:var(--muted)"><?= ($lang ?? 'tr') === 'en' ? 'No posts found in this archive.' : 'Bu arşivde henüz yazı bulunmuyor.' ?></p>
+<p class="empty-note"><?= ($lang ?? 'tr') === 'en' ? 'No posts found in this archive.' : 'Bu arşivde henüz yazı bulunmuyor.' ?></p>
 <?php else: ?>
-<section class="post-grid">
+<ol class="post-list">
 <?php foreach ($listing['items'] as $item): ?>
 <?= $partial('partials/post-card.php', [
     'post' => $item,
     'pictureHtml' => $cardPictures[(int) $item['id']] ?? '',
 ]) ?>
 <?php endforeach; ?>
-</section>
+</ol>
 <?= $partial('partials/pagination.php', ['listing' => $listing, 'paginationBase' => $paginationBase ?? '?']) ?>
 <?php endif; ?>
 <?php if ($hasSidebar): ?></div><div class="sidebar-col"><?= $sidebarAdsHtml ?></div></div><?php endif; ?>

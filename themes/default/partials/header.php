@@ -18,8 +18,9 @@ $navLinks = $navItems ?? array_map(
 <header class="site-header">
 <div class="wrap header-inner">
 <a href="/<?= $e($lang ?? 'tr') ?>" class="site-brand"><?= $e($siteName ?? 'HiderBlog') ?></a>
-<nav class="site-nav" aria-label="Ana Menü">
-<a href="/<?= $e($lang ?? 'tr') ?>"><?= ($lang ?? 'tr') === 'en' ? 'Home' : 'Ana Sayfa' ?></a>
+<input type="checkbox" id="nav-toggle" class="nav-toggle visually-hidden" aria-controls="site-nav">
+<label for="nav-toggle" class="nav-toggle-label"><?= ($lang ?? 'tr') === 'en' ? 'Menu' : 'Menü' ?></label>
+<nav class="site-nav" id="site-nav" aria-label="<?= ($lang ?? 'tr') === 'en' ? 'Main menu' : 'Ana menü' ?>">
 <?php foreach ($navLinks as $link): ?>
 <a href="<?= $e((string) $link['href']) ?>"><?= $e((string) $link['label']) ?></a>
 <?php endforeach; ?>
@@ -27,9 +28,13 @@ $navLinks = $navItems ?? array_map(
 <label for="site-search" class="visually-hidden"><?= ($lang ?? 'tr') === 'en' ? 'Search' : 'Ara' ?></label>
 <input id="site-search" type="search" name="q" minlength="2" maxlength="100" placeholder="<?= ($lang ?? 'tr') === 'en' ? 'Search…' : 'Ara…' ?>">
 </form>
+<?php if (count($locales ?? []) > 1): ?>
+<span class="lang-switch">
 <?php foreach (($locales ?? ['tr', 'en']) as $loc): ?>
-<a href="/<?= $e($loc) ?>" class="lang-pill<?= ($lang ?? 'tr') === $loc ? ' active' : '' ?>"><?= $e(strtoupper($loc)) ?></a>
+<a href="/<?= $e($loc) ?>" class="lang-pill<?= ($lang ?? 'tr') === $loc ? ' active' : '' ?>" hreflang="<?= $e($loc) ?>"<?= ($lang ?? 'tr') === $loc ? ' aria-current="true"' : '' ?>><?= $e(strtoupper($loc)) ?></a>
 <?php endforeach; ?>
+</span>
+<?php endif; ?>
 </nav>
 </div>
 </header>

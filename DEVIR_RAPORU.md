@@ -110,7 +110,7 @@ Tarih: 2026-12-01. Bu belge projenin tek aktif planıdır. Önceki planlama dok�
 - Liste sorgularında N+1 temizliği, sayfa önbelleği uyumu.
 - Reklam ve affiliate önbellek uyumu (3b-8); affiliate yönlendirmeleri `nofollow sponsored`.
 
-### Aşama 6: Arayüz ve tema
+### Aşama 6: Arayüz ve tema 🔶 (ön yüz teması + mobil ✅ 2026-12-01; admin yenilemesi ve şablonlara ayırma bekliyor)
 - Tasarım tokenları, açık/koyu tema, admin bileşenleri.
 - 360 px mobil uyum, klavye ve kontrast erişilebilirliği.
 - Ön yüz temasının yenilenmesi ve sınırlı özelleştirici.

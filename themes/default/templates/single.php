@@ -24,8 +24,12 @@ $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 <article class="<?= $hasSidebar ? 'article-main' : 'wrap-narrow' ?>">
 <nav class="breadcrumb" aria-label="Gezinme">
 <a href="/<?= $e($lang ?? 'tr') ?>"><?= ($lang ?? 'tr') === 'en' ? 'Home' : 'Ana Sayfa' ?></a>
-<span>/</span>
-<span><?= $e((string) $post['title']) ?></span>
+<?php foreach ($taxonomies as $crumb): ?>
+<?php if (($crumb['type'] ?? '') === 'category'): ?>
+<span aria-hidden="true">/</span>
+<a href="/<?= $e((string) $crumb['lang']) ?>/category/<?= $e((string) $crumb['slug']) ?>"><?= $e((string) $crumb['name']) ?></a>
+<?php break; endif; ?>
+<?php endforeach; ?>
 </nav>
 
 <header class="article-header">
@@ -37,13 +41,13 @@ $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 <span><?= $e((string) ($post['author_name'] ?? 'Editör')) ?></span>
 <?php endif; ?>
 <?php if (!empty($post['published_at'])): ?>
-<span>&bull;</span>
+<span class="meta-sep">·</span>
 <time datetime="<?= $e((string) $post['published_at']) ?>"><?= $e(substr((string) $post['published_at'], 0, 10)) ?></time>
 <?php endif; ?>
-<span>&bull;</span>
+<span class="meta-sep">·</span>
 <span>~<?= (int) $rendered->readingTimeMinutes ?> <?= ($lang ?? 'tr') === 'en' ? 'min read' : 'dk okuma' ?></span>
 <?php if (count($translations) > 1): ?>
-<span>&bull;</span>
+<span class="meta-sep">·</span>
 <?php foreach ($translations as $tLang => $tRow): ?>
 <?php if ((string) $tLang !== (string) $post['lang'] && ($tRow['status'] ?? '') === 'published'): ?>
 <a href="/<?= $e((string) $tLang) ?>/<?= $e((string) $tRow['slug']) ?>" class="lang-pill"><?= $e(strtoupper((string) $tLang)) ?></a>
@@ -82,6 +86,22 @@ $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 <a href="/<?= $e((string) $tax['lang']) ?>/<?= $seg ?>/<?= $e((string) $tax['slug']) ?>" class="tag-chip">#<?= $e((string) $tax['name']) ?></a>
 <?php endforeach; ?>
 </div>
+<?php endif; ?>
+
+<?php $authorBio = trim((string) ($post['author_bio'] ?? '')); ?>
+<?php if (($post['type'] ?? 'post') === 'post' && ($authorBio !== '' || ($authorUrl ?? '') !== '')): ?>
+<aside class="author-box" aria-label="<?= ($lang ?? 'tr') === 'en' ? 'About the author' : 'Yazar hakkında' ?>">
+<?php $avatar = (string) ($post['author_avatar'] ?? ''); ?>
+<?php if (preg_match('#^(https?://|/)#i', $avatar) === 1): ?><img src="<?= $e($avatar) ?>" alt="" width="56" height="56" loading="lazy"><?php endif; ?>
+<div>
+<?php if (($authorUrl ?? '') !== ''): ?>
+<a class="author-name" href="<?= $e((string) $authorUrl) ?>" rel="author"><?= $e((string) ($post['author_name'] ?? '')) ?></a>
+<?php else: ?>
+<span class="author-name"><?= $e((string) ($post['author_name'] ?? '')) ?></span>
+<?php endif; ?>
+<?php if ($authorBio !== ''): ?><p><?= $e($authorBio) ?></p><?php endif; ?>
+</div>
+</aside>
 <?php endif; ?>
 
 <?php if (is_array($seriesNav ?? null) && !empty($seriesNav['bottom_html'])): ?>

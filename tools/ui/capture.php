@@ -215,7 +215,7 @@ foreach (file($jar) ?: [] as $line) {
 }
 
 $run = static function (array $pages, string $cookie) use ($root, $base, $outDir): array {
-    $cmd = ['node', $root . '/tools/ui/screenshots.mjs', '--base', $base, '--out', $outDir];
+    $cmd = ['node', $root . '/tools/ui/screenshots.mjs', '--base', $base, '--out', $outDir, '--full', 'front-single'];
     if ($cookie !== '') {
         array_push($cmd, '--cookie', 'hb_session=' . $cookie);
     }

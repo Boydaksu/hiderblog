@@ -167,9 +167,9 @@ final class AdminView
 <span>Hızlı Ara / Komutlar</span>
 <kbd class="cmdk-kbd" id="cmdk-shortcut-hint">Ctrl+K</kbd>
 </button>
-<a href="/" target="_blank" rel="noopener" class="btn btn-ghost">Siteyi Gör</a>
-<button type="button" class="btn btn-ghost" data-theme-toggle aria-pressed="false">Karanlık</button>
-<div class="user-pill">
+<a href="/" target="_blank" rel="noopener" class="btn btn-ghost topbar-optional">Siteyi Gör</a>
+<button type="button" class="btn btn-ghost topbar-optional" data-theme-toggle aria-pressed="false">Karanlık</button>
+<div class="user-pill topbar-optional">
 <span class="user-avatar" aria-hidden="true">{$e($user->initials())}</span>
 <span class="user-meta">
 <strong>{$e($user->displayName)}</strong>

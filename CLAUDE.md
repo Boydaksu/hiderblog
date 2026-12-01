@@ -9,6 +9,7 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Veritabanı güncellemesi: `php migrate.php` (önce yedek alır), `--status` yalnızca durumu gösterir
 - Yedek: `php backup.php create|list|verify <dosya>|restore <dosya> --yes`
 - MariaDB testi (isteğe bağlı): `HB_TEST_MYSQL_DSN="mysql:host=127.0.0.1;port=3306" HB_TEST_MYSQL_USER=… HB_TEST_MYSQL_PASS=… php tests/database/migrator_test.php`
+- Arayüz kontrolü: `php tools/ui/capture.php [--only=front|admin]` → `storage/test-output/ui/*.png` + `report.json` (360 px gerçek mobil, açık/koyu, taşma raporu). Arayüz değişikliğinden sonra çalıştır ve görüntülere bak.
 - Release: `php tools/build_clean_release.php` → `php tools/verify_release_zip.php`
 - Secret tarama: `php tools/secret_scan.php --target=. --mode=source`
 - Yerel sunucu: `php -S 127.0.0.1:8080 -t public public/index.php` (config: `config.php`, gitignore'lu)
@@ -39,6 +40,10 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Yazı kaydı `PostRepository::update(..., $expectedVersion)` ile; sürüm uyuşmazsa `PostVersionConflict` (409). Sessiz üzerine yazma yok.
 - Yazar URL'leri `users.author_slug` kullanır; giriş kullanıcı adı ön yüzde asla gösterilmez.
 - Canonical / robots / sitemap kararları yalnızca `Seo\IndexabilityPolicy` üzerinden verilir (yazılar için `forPost`, sayfalı arşivler için `forArchive`).
+
+## Tema
+- Varsayılan tema "sade editoryal": renkler `themes/default/assets/style.css` başındaki token'larda; kontrastı `tests/ui/theme_test.php` denetler (AA ≥ 4.5:1).
+- Ön yüzde JavaScript yok (mobil menü checkbox ile); satır içi `<script>` yalnızca JSON-LD ve analitik beacon.
 
 ## Arka plan işleri
 - Uzun süren iş `JobQueue::enqueue(type, payload)` ile kuyruğa alınır; işleyici `App::boot()` içinde `registerHandler()` ile kaydedilir (modül açıksa).
