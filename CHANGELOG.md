@@ -5,6 +5,10 @@
 - **Ana sayfa:** ilk sayfada büyük görselli manşet, altında iki yazılık ızgara, "Son yazılar" listesi ve yazı sayılarıyla "Konular". Kartlarda kategori etiketi ve okunur tarih ("30 Kasım 2026").
 - **Görselsiz yazılar:** boş yer yerine yazıya özgü renkte, baş harfli tipografik kapak.
 - **Yazı sonu:** önceki/sonraki yazı bağlantıları (`rel="prev/next"`) ve aynı kategori/etiketlerden 3 ilgili yazı (yetmezse en yenilerle tamamlanır).
+- **Açık/koyu düğmesi:** başlıkta; seçim tarayıcıda hatırlanıyor (`theme-mode.js`, temanın tek scripti). JavaScript kapalıysa düğme görünmüyor, admin varsayılanı geçerli.
+- **Yazı sayfası:** geniş ekranda metin sütunu + sağda yapışkan yan sütun (İçindekiler, paylaş bağlantıları, varsa kenar reklamı); başlık ve kapak görseli iki sütunu kapsıyor. Telefonda tek sütun, paylaş bağlantıları yazı sonunda. Not: kenar reklamı artık dar ekranda gösterilmiyor.
+- **Eski sayfa önbelleği düzeltildi:** önbellekteki sayfalar tema dosyalarının parmak iziyle saklanıyor; tema değişince eskiler kendiliğinden yenileniyor (yazı detayının koyu, TR'nin farklı görünmesinin nedeni buydu). HTML artık tarayıcıda 30 dk saklanmıyor, her seferinde doğrulanıyor (`max-age=0, s-maxage=…`).
+- EN ana sayfada site açıklaması Türkçe varsayılan yerine İngilizce.
 - `tools/ui/capture.php` siteyi otomatik moda alıyor, böylece koyu ekran görüntüleri gerçekten koyu paleti gösteriyor. `tests/ui/theme_test.php` yeni düzeni ve iki koyu paletin eşitliğini denetliyor (37 kontrol).
 
 ## 1.0.1 (2026-12-01)

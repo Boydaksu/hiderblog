@@ -25,6 +25,7 @@ $mode = in_array($colorMode ?? 'light', ['light', 'dark', 'auto'], true) ? $colo
 <meta name="color-scheme" content="<?= $mode === 'auto' ? 'light dark' : $e($mode) ?>">
 <?= $headTags ?? ('<title>' . $e($siteName ?? 'HiderBlog') . '</title>') ?>
 <link rel="stylesheet" href="<?= $e($asset('style.css')) ?>">
+<script src="<?= $e($asset('theme-mode.js')) ?>"></script>
 </head>
 <body>
 <a class="skip-link" href="#main"><?= ($lang ?? 'tr') === 'en' ? 'Skip to content' : 'İçeriğe geç' ?></a>

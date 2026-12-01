@@ -20,8 +20,18 @@ $taxonomies = is_array($post['taxonomies'] ?? null) ? $post['taxonomies'] : [];
 $translations = is_array($post['translations'] ?? null) ? $post['translations'] : [];
 $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 ?>
-<?php if ($hasSidebar): ?><div class="wrap with-sidebar"><?php endif; ?>
-<article class="<?= $hasSidebar ? 'article-main' : 'wrap-narrow' ?>">
+<?php
+$en = ($lang ?? 'tr') === 'en';
+$shareUrl = (string) ($canonicalUrl ?? '');
+$shareText = (string) $post['title'];
+$shareLinks = $shareUrl === '' ? [] : [
+    'X' => 'https://x.com/intent/post?url=' . rawurlencode($shareUrl) . '&text=' . rawurlencode($shareText),
+    'LinkedIn' => 'https://www.linkedin.com/sharing/share-offsite/?url=' . rawurlencode($shareUrl),
+    'WhatsApp' => 'https://wa.me/?text=' . rawurlencode($shareText . ' ' . $shareUrl),
+    ($en ? 'E-mail' : 'E-posta') => 'mailto:?subject=' . rawurlencode($shareText) . '&body=' . rawurlencode($shareUrl),
+];
+?>
+<article class="article">
 <nav class="breadcrumb" aria-label="Gezinme">
 <a href="/<?= $e($lang ?? 'tr') ?>"><?= ($lang ?? 'tr') === 'en' ? 'Home' : 'Ana Sayfa' ?></a>
 <?php foreach ($taxonomies as $crumb): ?>
@@ -61,6 +71,23 @@ $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 <div class="article-hero-media"><?= $heroPicture ?></div>
 <?php endif; ?>
 
+<div class="article-layout">
+<aside class="article-rail" aria-label="<?= $en ? 'In this article' : 'Bu yazıda' ?>">
+<?= $rendered->tocHtml ?>
+<?php if ($shareLinks !== []): ?>
+<div class="rail-share">
+<p class="section-title"><?= $en ? 'Share' : 'Paylaş' ?></p>
+<ul>
+<?php foreach ($shareLinks as $label => $href): ?>
+<li><a href="<?= $e($href) ?>" rel="noopener noreferrer nofollow" target="_blank"><?= $e($label) ?></a></li>
+<?php endforeach; ?>
+</ul>
+</div>
+<?php endif; ?>
+<?php if ($hasSidebar): ?><div class="rail-ads"><?= $sidebarAdsHtml ?></div><?php endif; ?>
+</aside>
+<div class="article-body">
+
 <?php if (!empty($paywallUnlocked)): ?>
 <div class="hb-paywall-unlocked-banner" role="status"><?= ($lang ?? 'tr') === 'en' ? 'Content unlocked! Enjoy the full article.' : 'İçerik kilidi açıldı! Yazının tamamını okuyabilirsiniz.' ?></div>
 <?php endif; ?>
@@ -73,8 +100,6 @@ $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 <?= (string) $seriesNav['top_html'] ?>
 <?php endif; ?>
 
-<?= $rendered->tocHtml ?>
-
 <div class="prose">
 <?= $rendered->html ?>
 </div>
@@ -86,6 +111,14 @@ $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 <a href="/<?= $e((string) $tax['lang']) ?>/<?= $seg ?>/<?= $e((string) $tax['slug']) ?>" class="tag-chip">#<?= $e((string) $tax['name']) ?></a>
 <?php endforeach; ?>
 </div>
+<?php endif; ?>
+
+<?php if ($shareLinks !== []): ?>
+<p class="share-inline"><span><?= $en ? 'Share:' : 'Paylaş:' ?></span>
+<?php foreach ($shareLinks as $label => $href): ?>
+<a href="<?= $e($href) ?>" rel="noopener noreferrer nofollow" target="_blank"><?= $e($label) ?></a>
+<?php endforeach; ?>
+</p>
 <?php endif; ?>
 
 <?php $authorBio = trim((string) ($post['author_bio'] ?? '')); ?>
@@ -122,6 +155,9 @@ $nextPost = is_array($adjacent['next'] ?? null) ? $adjacent['next'] : null;
 <?php endif; ?>
 </nav>
 <?php endif; ?>
+
+</div>
+</div>
 
 <?php if (($relatedPosts ?? []) !== []): ?>
 <section class="related" aria-labelledby="related-title">
@@ -168,7 +204,3 @@ $nextPost = is_array($adjacent['next'] ?? null) ? $adjacent['next'] : null;
 </section>
 <?php endif; ?>
 </article>
-<?php if ($hasSidebar): ?>
-<div class="sidebar-col"><?= $sidebarAdsHtml ?></div>
-</div>
-<?php endif; ?>

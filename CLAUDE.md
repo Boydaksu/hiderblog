@@ -48,7 +48,8 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 ## Tema
 - Varsayılan tema "sade editoryal": renkler `themes/default/assets/style.css` başındaki token'larda; kontrastı `tests/ui/theme_test.php` denetler (AA ≥ 4.5:1).
 - Renk modu admin ayarı (`theme_color_mode`: light/dark/auto, varsayılan light) → `<html data-theme>`. Koyu palet CSS'te iki kopya (`[data-theme="dark"]` ve auto + `prefers-color-scheme`); ikisi aynı kalmalı, test denetler.
-- Ön yüzde JavaScript yok (mobil menü checkbox ile); satır içi `<script>` yalnızca JSON-LD ve analitik beacon.
+- Ön yüzde tek script `themes/default/assets/theme-mode.js` (açık/koyu düğmesi, `localStorage`); başka JS yok (mobil menü checkbox ile). Satır içi `<script>` yalnızca JSON-LD ve analitik beacon.
+- Sayfa önbelleği tema dosyalarının parmak izini saklar (`Cache::themeFingerprint`); tema değişince eski sayfalar kendiliğinden düşer. Herkese açık HTML tarayıcıda her seferinde doğrulanır (`max-age=0, s-maxage=…`).
 
 ## Arka plan işleri
 - Uzun süren iş `JobQueue::enqueue(type, payload)` ile kuyruğa alınır; işleyici `App::boot()` içinde `registerHandler()` ile kaydedilir (modül açıksa).

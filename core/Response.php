@@ -307,6 +307,12 @@ HTML;
             'max-age=' . $ttl,
         ];
 
+        // Public HTML: browsers revalidate every time (cheap 304 via ETag) so a theme or content
+        // update shows at once; shared caches (LiteSpeed, CDN) keep the full TTL via s-maxage.
+        if ($public && $ttl > 0 && str_starts_with(strtolower((string) ($this->header('Content-Type') ?? '')), 'text/html')) {
+            $directives = ['public', 'max-age=0', 's-maxage=' . $ttl, 'must-revalidate'];
+        }
+
         if ($staleWhileRevalidate !== null && $staleWhileRevalidate > 0) {
             $directives[] = 'stale-while-revalidate=' . $staleWhileRevalidate;
         }

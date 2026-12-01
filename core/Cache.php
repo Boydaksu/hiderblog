@@ -53,6 +53,33 @@ final class Cache
         get => SafetyFlags::fromConfig($this->config)->publicMirrorEnabled();
     }
 
+    private ?string $themeFingerprint = null;
+
+    /**
+     * Fingerprint of every file under themes/ (path, size, mtime). Cached pages carry it, so
+     * editing or replacing theme files invalidates them without a manual purge.
+     */
+    private function themeFingerprint(): string
+    {
+        if ($this->themeFingerprint !== null) {
+            return $this->themeFingerprint;
+        }
+
+        $dir = rtrim(str_replace('\\', '/', $this->config->string('paths.themes', $this->config->basePath . '/themes')), '/');
+        $parts = [];
+        if (is_dir($dir)) {
+            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $file) {
+                if ($file instanceof \SplFileInfo && $file->isFile()) {
+                    $parts[] = substr(str_replace('\\', '/', $file->getPathname()), strlen($dir)) . ':' . $file->getSize() . ':' . $file->getMTime();
+                }
+            }
+        }
+        sort($parts);
+
+        return $this->themeFingerprint = substr(hash('sha256', implode("\n", $parts)), 0, 16);
+    }
+
     /** @var list<string> Pending X-LiteSpeed-Purge tags queued during the current request */
     private array $pendingPurgeTags = [];
 
@@ -403,6 +430,13 @@ final class Cache
             return null;
         }
 
+        // A page rendered with older theme files would reference stale CSS: treat it as a miss.
+        if (($meta['build'] ?? '') !== $this->themeFingerprint()) {
+            @unlink($htmlFile);
+            @unlink($metaFile);
+            return null;
+        }
+
         $etag = (string) ($meta['etag'] ?? '');
         $metaVary = is_string($meta['vary'] ?? null) ? trim($meta['vary']) : '';
         $ttlRemaining = $expiresAt > 0 ? max(1, $expiresAt - time()) : $this->defaultPageTtl;
@@ -490,6 +524,7 @@ final class Cache
             'host' => strtolower($request->host),
             'scheme' => strtolower($request->scheme),
             'etag' => $etag,
+            'build' => $this->themeFingerprint(),
             'vary' => (string) ($response->header('Vary') ?? ''),
             'tags' => $allTags,
             'created_at' => time(),

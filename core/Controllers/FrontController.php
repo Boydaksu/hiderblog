@@ -319,6 +319,7 @@ final class FrontController
             'rendered' => $rendered,
             'heroPicture' => $heroPicture,
             'seriesNav' => $seriesNav,
+            'canonicalUrl' => rtrim($this->seo->siteUrl, '/') . '/' . $lang . '/' . (string) $post['slug'],
             'relatedPosts' => $relatedPosts,
             'relatedPictures' => $this->renderCardPictures($relatedPosts, lazyAll: true),
             'relatedCategories' => $this->posts->primaryCategories(array_map(static fn(array $r): int => (int) $r['id'], $relatedPosts)),
@@ -448,7 +449,11 @@ final class FrontController
             )), 0, 10)
             : [];
         $siteName = $this->seo->siteName;
-        $siteDesc = $this->seo->setting('site_description', $siteName . ' — Modern yayın ve bilgi platformu.');
+        $siteDesc = $this->seo->setting('site_description', '');
+        if ($siteDesc === '' || ($lang === 'en' && $lang !== $this->config->defaultLocale)) {
+            // The description setting is written in the site's main language; other languages get a neutral line.
+            $siteDesc = $lang === 'en' ? $siteName . ' — notes and articles.' : $siteName . ' — Modern yayın ve bilgi platformu.';
+        }
 
         $e = static fn(string $v): string => Response::escape($v);
         $siteUrl = $this->seo->siteUrl;
