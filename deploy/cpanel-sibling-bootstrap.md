@@ -12,7 +12,7 @@ Paylaşımlı cPanel sunucularında ana alan adının web kökü çoğu zaman `/
 │   ├── plugins/
 │   ├── storage/                  # SQLite DB, log, session, cache, .installed.lock
 │   ├── themes/
-│   ├── cron.php, migrate.php, backup.php, doctor.php
+│   ├── cron.php, migrate.php, backup.php, doctor.php, user.php
 │   └── config.php                # Kurulum sihirbazı tarafından 0600 izniyle oluşturulur
 └── public_html/                  # Yalnızca public/ içeriği buraya kopyalanır
     ├── .htaccess
@@ -25,7 +25,7 @@ Paylaşımlı cPanel sunucularında ana alan adının web kökü çoğu zaman `/
 
 ## Kurulum Adımları
 
-1. Arşivdeki `core/`, `modules/`, `plugins/`, `storage/`, `themes/`, `config.example.php`, `cron.php`, `migrate.php`, `backup.php`, `doctor.php` dosya ve klasörlerini `/home/<kullanici>/private/` içine taşıyın.
+1. Arşivdeki `core/`, `modules/`, `plugins/`, `storage/`, `themes/`, `config.example.php`, `cron.php`, `migrate.php`, `backup.php`, `doctor.php`, `user.php` dosya ve klasörlerini `/home/<kullanici>/private/` içine taşıyın.
 2. Arşivdeki `public/` dizininin **içindekileri** (kendisini değil) `/home/<kullanici>/public_html/` içine yerleştirin.
 3. Opsiyonel ancak önerilen: İlk kurulum öncesi tek kullanımlık kurulum tokenı oluşturmak için `/home/<kullanici>/private/storage/.install_token` dosyası veya `HIDERBLOG_INSTALL_TOKEN` ortam değişkeni belirleyebilirsiniz.
 4. Tarayıcıdan `https://alanadiniz.com/install.php` adresine gidip kurulumu tamamlayın. Kurulum sonrasında `config.php` ve `storage/.installed.lock` `/home/<kullanici>/private/` içinde oluşturulur ve `install.php` otomatik olarak silinir/kilitlenir.

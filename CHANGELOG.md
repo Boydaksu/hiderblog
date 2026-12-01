@@ -1,5 +1,8 @@
 # Değişiklik Günlüğü
 
+## 1.0.1 (2026-12-01)
+- `php user.php list` ve `php user.php reset-password <kullanıcı>` eklendi: yönetim paneline giremeyenler için parola sıfırlama. Parola gizli girişle iki kez sorulur, en az 10 karakter olmalıdır; kullanıcının bütün oturumları kapatılır ve işlem denetim günlüğüne yazılır. Araç pakete dahil.
+
 ## 1.0.0 — Aşama 7: Canlıya çıkış hazırlığı (2026-12-01)
 - **Önbellek sürümleme:**
   - Tema ve admin CSS/JS adresleri artık içerik özetli (`?v=…`). Eskiden bu dosyalar bir yıllık "immutable" önbellekle ama sabit adresle sunuluyordu; güncellemeden sonra eski ziyaretçiler eski görünümü görmeye devam ederdi.

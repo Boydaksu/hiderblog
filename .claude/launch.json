@@ -4,8 +4,9 @@
     {
       "name": "hiderblog",
       "runtimeExecutable": "php",
-      "runtimeArgs": ["-S", "127.0.0.1:8080", "-t", "public", "public/index.php"],
-      "port": 8080
+      "runtimeArgs": ["-S", "127.0.0.1:8080", "-t", "/Users/dbasgan/Desktop/hiderblog2/public", "/Users/dbasgan/Desktop/hiderblog2/public/index.php"],
+      "port": 8080,
+      "url": "http://127.0.0.1:8080"
     }
   ]
 }

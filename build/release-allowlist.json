@@ -8,6 +8,7 @@
     "migrate.php",
     "backup.php",
     "doctor.php",
+    "user.php",
     "core/.htaccess",
     "public/.htaccess",
     "public/bootstrap_profile.php",

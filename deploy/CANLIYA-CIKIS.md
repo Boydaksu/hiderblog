@@ -123,6 +123,14 @@ php backup.php restore hiderblog-backup-….zip --yes
 
 Geri yükleme her zaman önce o anki durumun yedeğini alır; yani geri yükleme de geri alınabilir.
 
+**Yönetici parolasını unuttuysanız:**
+
+```bash
+php user.php reset-password KULLANICI_ADI
+```
+
+Yeni parola ekranda görünmeden iki kez sorulur, kullanıcının bütün oturumları kapatılır ve işlem denetim günlüğüne yazılır.
+
 ## Bilinen sınırlar (1.0)
 
 - **MySQL/MariaDB:** kodda destekleniyor, ancak gerçek bir MariaDB sunucusunda tam test henüz yapılmadı. Canlıda SQLite önerilir.

@@ -11,6 +11,7 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - MariaDB testi (isteğe bağlı): `HB_TEST_MYSQL_DSN="mysql:host=127.0.0.1;port=3306" HB_TEST_MYSQL_USER=… HB_TEST_MYSQL_PASS=… php tests/database/migrator_test.php`
 - Arayüz kontrolü: `php tools/ui/capture.php [--only=front|admin]` → `storage/test-output/ui/*.png` + `report.json` (360 px gerçek mobil, açık/koyu, taşma raporu). Arayüz değişikliğinden sonra çalıştır ve görüntülere bak.
 - Sağlık raporu: `php doctor.php` (canlıya çıkış / güncelleme sonrası)
+- Parola sıfırlama: `php user.php reset-password <kullanıcı>` (gizli giriş; parolayı asla komut argümanı yapma)
 - Release: `php tools/build_clean_release.php` → `php tools/verify_release_zip.php`; uçtan uca prova `tests/release/rehearsal_test.php`
 - Canlıya çıkış ve güncelleme prosedürü: `deploy/CANLIYA-CIKIS.md`. Pakete giren her kök dosya `build/release-allowlist.json` içinde olmalı.
 - CSS/JS adresleri her zaman sürümlü: admin `$view->asset('/assets/x.css')`, tema `$asset('style.css')`.
