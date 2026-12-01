@@ -182,6 +182,30 @@ try {
         !str_contains(strtolower((string) $withAds->header('Vary')), 'user-agent') && str_contains($withAds->body, 'MOBIL') && str_contains($withAds->body, 'MASAUSTU'),
         'Vary=' . (string) $withAds->header('Vary'),
     );
+
+    // ---------------------------------------------------------------- archive head tags (OG + JSON-LD)
+    $app->make(Core\Cache::class)->purgeAll();
+    $ld = static function (string $html): array {
+        preg_match('#<script type="application/ld\+json">(.*?)</script>#s', $html, $m);
+        $j = json_decode($m[1] ?? '', true);
+
+        return array_map(static fn(array $n): string => (string) $n['@type'], is_array($j['@graph'] ?? null) ? $j['@graph'] : []);
+    };
+    $homeHtml = $get('/tr')->body;
+    $assert('home_og_tags', str_contains($homeHtml, '<meta property="og:type" content="website">') && str_contains($homeHtml, '<meta property="og:locale" content="tr_TR">') && str_contains($homeHtml, 'property="og:image"'));
+    $assert('home_jsonld_website_search', in_array('WebSite', $ld($homeHtml), true) && str_contains($homeHtml, '"SearchAction"') && str_contains($homeHtml, '"ItemList"'));
+    $catHtml = $get('/tr/category/rehberler')->body;
+    $assert('category_jsonld_collection', array_intersect(['CollectionPage', 'BreadcrumbList'], $ld($catHtml)) === ['CollectionPage', 'BreadcrumbList'] || (in_array('CollectionPage', $ld($catHtml), true) && in_array('BreadcrumbList', $ld($catHtml), true)), implode(',', $ld($catHtml)));
+    $assert('category_has_description', preg_match('#<meta name="description" content="[^"]{20,}">#', $catHtml) === 1, 'generated when the category has none');
+    $authorSlug = (string) $db->fetchColumn('SELECT author_slug FROM users WHERE id = ?', [$adminId]);
+    $authorHtml = $get('/tr/author/' . $authorSlug)->body;
+    $assert('author_profile_page', str_contains($authorHtml, 'content="profile"') && in_array('ProfilePage', $ld($authorHtml), true));
+    $searchHtml = $get('/tr/ara', ['q' => 'seo'])->body;
+    $assert('search_noindex_without_jsonld', str_contains($searchHtml, 'noindex, follow') && !str_contains($searchHtml, 'application/ld+json') && !str_contains($searchHtml, 'rel="canonical"'));
+    $bare = $posts->create(['type' => 'post', 'status' => 'published', 'lang' => 'tr', 'slug' => 'ozetsiz-yazi', 'title' => 'Özetsiz yazı', 'excerpt' => '', 'content' => "Bu yazının özeti yok ama ilk paragrafı arama sonucunda açıklama olarak kullanılmalı ve yaklaşık yüz elli beş karakterde kelime sınırında kesilmeli ki Google'da yarım kelime görünmesin, okur da ne okuyacağını anlasın.\n\n## Başlık", 'content_format' => 'markdown'], $adminId);
+    $bareHtml = $get('/tr/ozetsiz-yazi')->body;
+    $assert('post_description_from_content', preg_match('#<meta name="description" content="Bu yazının özeti yok[^"]{60,}…">#u', $bareHtml) === 1);
+    $assert('post_article_meta', str_contains($bareHtml, 'property="article:published_time"') && str_contains($bareHtml, 'property="og:locale"'));
 } finally {
     Core\Event::clear();
     $rmDir($tmpRoot);

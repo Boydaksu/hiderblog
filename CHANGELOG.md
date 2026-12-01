@@ -11,6 +11,12 @@
 - EN ana sayfada site açıklaması Türkçe varsayılan yerine İngilizce.
 - `tools/ui/capture.php` siteyi otomatik moda alıyor, böylece koyu ekran görüntüleri gerçekten koyu paleti gösteriyor. `tests/ui/theme_test.php` yeni düzeni ve iki koyu paletin eşitliğini denetliyor (37 kontrol).
 
+## Yayınlanmamış — SEO
+- **Arşiv sayfaları:** ana sayfa, kategori, etiket, yazar, seri ve arama artık tek yerden (`SeoEngine::renderArchiveHeadTags`) başlık alıyor: Open Graph/Twitter etiketleri (ilk yazının görseliyle), `og:locale`, hreflang (dil ana sayfaları arası) ve JSON-LD (WebSite + arama kutusu, CollectionPage/ProfilePage + yazı listesi, BreadcrumbList). Arama sayfası noindex, yapısal verisiz.
+- **Eksik açıklamalar:** açıklaması olmayan kategori/etiket/seri/yazar için otomatik meta açıklama; özeti olmayan yazılarda ilk paragraftan ~155 karakter (kelime sınırında).
+- **Yazılar:** `og:locale`, `article:published_time`, `article:modified_time`, `article:section`, `article:tag`.
+- **Editörde SEO paneli:** Google sonuç önizlemesi, SEO başlığı/açıklaması için karakter sayacı ve canlı kontrol listesi (başlık ve açıklama uzunluğu, kelime sayısı, ara başlıklar, alt metni eksik görseller, iç bağlantı, öne çıkan görsel, kalıcı bağlantı, noindex uyarısı). `public/assets/seo-panel.js`.
+
 ## 1.0.1 (2026-12-01)
 - `php user.php list` ve `php user.php reset-password <kullanıcı>` eklendi: yönetim paneline giremeyenler için parola sıfırlama. Parola gizli girişle iki kez sorulur, en az 10 karakter olmalıdır; kullanıcının bütün oturumları kapatılır ve işlem denetim günlüğüne yazılır. Araç pakete dahil.
 

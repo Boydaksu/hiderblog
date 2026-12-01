@@ -25,7 +25,6 @@ use Core\MediaEngine;
 use Core\Request;
 use Core\Response;
 use Core\Security\SafetyFlags;
-use Core\Seo\IndexabilityPolicy;
 use Core\SeoEngine;
 use Core\ThemeManager;
 use Core\Themes\SiteMenu;
@@ -73,10 +72,14 @@ final class FrontController
         $query = trim((string) ($request->queryParam('q') ?? ''));
         $page = max(1, (int) ($request->queryParam('page') ?? 1));
         $listing = $this->posts->searchPublished($query, $lang, $page);
-        $e = static fn(string $v): string => Response::escape($v);
         $title = $lang === 'en' ? 'Search' : 'Arama';
-        $headTags = '<title>' . $e(($query !== '' ? $query . ' – ' : '') . $title . ' | ' . $this->seo->siteName) . '</title>' . "\n"
-            . '<meta name="robots" content="noindex, follow">';
+        $headTags = $this->seo->renderArchiveHeadTags([
+            'title' => ($query !== '' ? $query . ' – ' : '') . $title . ' | ' . $this->seo->siteName,
+            'canonical' => $this->seo->siteUrl . '/' . $lang . '/ara',
+            'robots' => 'noindex, follow',
+            'lang' => $lang,
+            'kind' => 'search',
+        ]);
 
         $html = $this->themes->render('templates/search.php', [
             'lang' => $lang,
@@ -110,31 +113,35 @@ final class FrontController
 
         $page = max(1, (int) ($request->queryParam('page') ?? 1));
         $listing = $this->authors->publishedPosts($author['id'], $lang, $page);
-        $e = static fn(string $v): string => Response::escape($v);
         $index = $this->seo->indexability()->forArchive('/' . $lang . '/author/' . $author['slug'], $page, (int) $listing['last_page'], (int) $listing['total'], $lang);
         if ($index['status'] === 404) {
             return $this->seo->handleFallback($request);
         }
         $canonical = $index['canonical'];
         $bio = trim($author['bio']);
-        $personLd = [
-            '@context' => 'https://schema.org',
-            '@type' => 'ProfilePage',
-            'mainEntity' => array_filter([
-                '@type' => 'Person',
+        $headTags = $this->seo->renderArchiveHeadTags([
+            'title' => $author['display_name'] . $index['title_suffix'] . ' | ' . $this->seo->siteName,
+            'description' => $bio !== '' ? $bio : ($lang === 'en'
+                ? 'Articles by ' . $author['display_name'] . ' on ' . $this->seo->siteName . '.'
+                : $author['display_name'] . ' tarafından ' . $this->seo->siteName . ' için yazılan yazılar.'),
+            'canonical' => $canonical,
+            // Only empty author archives are kept out of the index (thin content).
+            'robots' => $index['robots'],
+            'lang' => $lang,
+            'kind' => 'profile',
+            'image_url' => $author['avatar_url'] !== '' ? $author['avatar_url'] : null,
+            'breadcrumbs' => [
+                ['name' => $this->homeLabel($lang), 'url' => $this->seo->siteUrl . '/' . $lang],
+                ['name' => $author['display_name'], 'url' => $canonical],
+            ],
+            'person' => array_filter([
                 'name' => $author['display_name'],
                 'description' => $bio !== '' ? mb_substr($bio, 0, 300) : null,
                 'image' => $author['avatar_url'] !== '' ? $author['avatar_url'] : null,
                 'sameAs' => $author['social_links'] !== [] ? array_values($author['social_links']) : null,
                 'url' => $canonical,
             ]),
-        ];
-        $headTags = '<title>' . $e($author['display_name'] . ' | ' . $this->seo->siteName) . '</title>' . "\n"
-            . ($bio !== '' ? '<meta name="description" content="' . $e(mb_substr($bio, 0, 300)) . '">' . "\n" : '')
-            . '<link rel="canonical" href="' . $e($canonical) . '">' . "\n"
-            // Only empty author archives are kept out of the index (thin content).
-            . ($index['robots'] !== IndexabilityPolicy::INDEX ? '<meta name="robots" content="' . $e($index['robots']) . '">' . "\n" : '')
-            . '<script type="application/ld+json">' . json_encode($personLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';
+        ]);
 
         $html = $this->themes->render('templates/author.php', [
             'lang' => $lang,
@@ -285,6 +292,7 @@ final class FrontController
             'category' => $primaryCat,
             'image_url' => $headImageUrl,
             'word_count' => $rendered->wordCount,
+            'description_fallback' => $this->plainSnippet($rendered->html),
         ];
         if ($useDynamicOg) {
             $headOptions['og_image_width'] = OgImageGenerator::WIDTH;
@@ -383,15 +391,25 @@ final class FrontController
             $chapters = $this->series->postsInSeries($seriesId, publishedOnly: true, lang: null);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $siteName = $this->seo->siteName;
         $seriesTitle = (string) $series['title'];
         $seriesDesc = trim((string) ($series['description'] ?? ''));
         $canonical = $this->seo->siteUrl . '/' . $lang . '/series/' . (string) $series['slug'];
 
-        $headTags = '<title>' . $e($seriesTitle . ' | ' . $siteName) . '</title>' . "\n"
-            . ($seriesDesc !== '' ? '<meta name="description" content="' . $e(mb_substr($seriesDesc, 0, 320)) . '">' . "\n" : '')
-            . '<link rel="canonical" href="' . $e($canonical) . '">';
+        $headTags = $this->seo->renderArchiveHeadTags([
+            'title' => $seriesTitle . ' | ' . $siteName,
+            'description' => $seriesDesc !== '' ? $seriesDesc : ($lang === 'en'
+                ? sprintf('A %d-part series on %s: %s.', count($chapters), $siteName, $this->titleList($chapters))
+                : sprintf('%s sitesinde %d bölümlük seri: %s.', $siteName, count($chapters), $this->titleList($chapters))),
+            'canonical' => $canonical,
+            'lang' => $lang,
+            'kind' => 'collection',
+            'breadcrumbs' => [
+                ['name' => $this->homeLabel($lang), 'url' => $this->seo->siteUrl . '/' . $lang],
+                ['name' => $seriesTitle, 'url' => $canonical],
+            ],
+            'items' => array_values(array_filter($chapters, static fn(mixed $c): bool => is_array($c) && isset($c['slug'], $c['lang']))),
+        ]);
 
         $visitorDevice = $this->ads->detectDevice($request);
         $sidebarAdsHtml = $this->ads->renderSidebar($visitorDevice);
@@ -455,13 +473,17 @@ final class FrontController
             $siteDesc = $lang === 'en' ? $siteName . ' — notes and articles.' : $siteName . ' — Modern yayın ve bilgi platformu.';
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
-        $siteUrl = $this->seo->siteUrl;
-        $headTags = '<title>' . $e($siteName . $index['title_suffix']) . '</title>' . "\n"
-            . '<meta name="description" content="' . $e($siteDesc) . '">' . "\n"
-            . '<link rel="canonical" href="' . $e($index['canonical']) . '">' . "\n"
-            . '<link rel="alternate" type="application/rss+xml" title="' . $e($siteName . ' RSS') . '" href="' . $e($siteUrl . '/' . $lang . '/feed.xml') . '">' . "\n"
-            . '<link rel="alternate" type="application/feed+json" title="' . $e($siteName . ' JSON Feed') . '" href="' . $e($siteUrl . '/' . $lang . '/feed.json') . '">';
+        $headTags = $this->seo->renderArchiveHeadTags([
+            'title' => $siteName . $index['title_suffix'],
+            'description' => $siteDesc,
+            'canonical' => $index['canonical'],
+            'robots' => $index['robots'],
+            'lang' => $lang,
+            'kind' => 'home',
+            'image_url' => $this->firstImageUrl($listing['items']),
+            'alternates' => $isFirstPage ? $this->homeAlternates() : [],
+            'items' => $listing['items'],
+        ]);
 
         $visitorDevice = $this->ads->detectDevice($request);
         $sidebarAdsHtml = $this->ads->renderSidebar($visitorDevice);
@@ -523,13 +545,29 @@ final class FrontController
             return $this->seo->handleFallback($request);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $siteName = $this->seo->siteName;
+        $taxName = (string) $taxonomy['name'];
         $taxDesc = trim((string) ($taxonomy['description'] ?? ''));
-        $headTags = '<title>' . $e((string) $taxonomy['name'] . $index['title_suffix'] . ' | ' . $siteName) . '</title>' . "\n"
-            . ($taxDesc !== '' ? '<meta name="description" content="' . $e(mb_substr($taxDesc, 0, 320)) . '">' . "\n" : '')
-            . '<link rel="canonical" href="' . $e($index['canonical']) . '">'
-            . ($index['robots'] !== IndexabilityPolicy::INDEX ? "\n" . '<meta name="robots" content="' . $e($index['robots']) . '">' : '');
+        if ($taxDesc === '') {
+            $isTag = $type === TaxonomyType::TAG;
+            $taxDesc = $lang === 'en'
+                ? sprintf('%d %s about %s on %s.', (int) $listing['total'], (int) $listing['total'] === 1 ? 'article' : 'articles', $taxName, $siteName)
+                : sprintf('%s %s %d yazı: %s.', $siteName, $isTag ? 'sitesinde "' . $taxName . '" etiketli' : 'sitesinde ' . $taxName . ' kategorisindeki', (int) $listing['total'], $this->titleList($listing['items']));
+        }
+        $headTags = $this->seo->renderArchiveHeadTags([
+            'title' => $taxName . $index['title_suffix'] . ' | ' . $siteName,
+            'description' => $taxDesc,
+            'canonical' => $index['canonical'],
+            'robots' => $index['robots'],
+            'lang' => $lang,
+            'kind' => 'collection',
+            'image_url' => $this->firstImageUrl($listing['items']),
+            'breadcrumbs' => [
+                ['name' => $this->homeLabel($lang), 'url' => $this->seo->siteUrl . '/' . $lang],
+                ['name' => $taxName, 'url' => $this->seo->siteUrl . $archivePath],
+            ],
+            'items' => $listing['items'],
+        ]);
 
         $visitorDevice = $this->ads->detectDevice($request);
         $sidebarAdsHtml = $this->ads->renderSidebar($visitorDevice);
@@ -579,6 +617,72 @@ final class FrontController
         }
 
         return $map;
+    }
+
+    private function homeLabel(string $lang): string
+    {
+        return $lang === 'en' ? 'Home' : 'Ana Sayfa';
+    }
+
+    /**
+     * Featured image of the first post that has one (archive og:image).
+     *
+     * @param list<array<string, mixed>> $items
+     */
+    private function firstImageUrl(array $items): ?string
+    {
+        $media = $this->media->findByIds(array_map(static fn(array $i): int => (int) ($i['featured_image_id'] ?? 0), $items));
+        foreach ($items as $item) {
+            $m = $media[(int) ($item['featured_image_id'] ?? 0)] ?? null;
+            if ($m !== null && $m->isImage()) {
+                return $m->path;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * hreflang alternates between the language home pages that have posts.
+     *
+     * @return array<string, string>
+     */
+    private function homeAlternates(): array
+    {
+        $out = [];
+        foreach ($this->configuredLocales() as $loc) {
+            if ((int) $this->posts->publishedCards($loc, 1, 1)['total'] > 0) {
+                $out[$loc] = $this->seo->siteUrl . '/' . $loc;
+            }
+        }
+
+        return count($out) > 1 ? $out : [];
+    }
+
+    /**
+     * First titles of a list, for generated descriptions ("A, B ve C").
+     *
+     * @param list<array<string, mixed>> $items
+     */
+    private function titleList(array $items, int $max = 3): string
+    {
+        $titles = array_slice(array_values(array_filter(array_map(static fn(mixed $i): string => is_array($i) ? trim((string) ($i['title'] ?? '')) : '', $items))), 0, $max);
+
+        return implode(', ', $titles);
+    }
+
+    /** About 155 characters of plain text from rendered HTML, cut at a word boundary. */
+    private function plainSnippet(string $html, int $max = 155): string
+    {
+        $html = preg_replace('#<(nav|aside|details|script|style|figure|pre)\b[^>]*>.*?</\1>#is', ' ', $html) ?? $html;
+        $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
+        if (mb_strlen($text) <= $max) {
+            return $text;
+        }
+        $cut = mb_substr($text, 0, $max);
+        $space = mb_strrpos($cut, ' ');
+
+        return rtrim($space !== false && $space > 80 ? mb_substr($cut, 0, $space) : $cut, " ,.;:–-") . '…';
     }
 
     /**

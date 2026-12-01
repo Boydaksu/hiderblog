@@ -182,6 +182,9 @@ final class SeoEngine
         $description = !empty($post['seo_description'])
             ? (string) $post['seo_description']
             : (!empty($post['tldr_summary']) ? (string) $post['tldr_summary'] : (string) ($post['excerpt'] ?? ''));
+        if (trim($description) === '' && !empty($options['description_fallback'])) {
+            $description = (string) $options['description_fallback'];
+        }
 
         $publishedIso = $this->toIso8601($post['published_at'] ?? ($post['created_at'] ?? null));
         $modifiedIso = $this->toIso8601($post['updated_at'] ?? ($post['published_at'] ?? null));
@@ -285,6 +288,9 @@ final class SeoEngine
         $description = !empty($post['seo_description'])
             ? (string) $post['seo_description']
             : (!empty($post['tldr_summary']) ? (string) $post['tldr_summary'] : (string) ($post['excerpt'] ?? ''));
+        if (trim($description) === '' && !empty($options['description_fallback'])) {
+            $description = (string) $options['description_fallback'];
+        }
         $decision = $this->indexability()->forPost($post);
         $canonical = $decision['canonical'];
 
@@ -321,6 +327,17 @@ final class SeoEngine
         // OpenGraph & Twitter cards
         $tags[] = '<meta property="og:type" content="article">';
         $tags[] = '<meta property="og:site_name" content="' . $e($this->siteName) . '">';
+        $tags[] = '<meta property="og:locale" content="' . $e(self::ogLocale($lang)) . '">';
+        if (!empty($post['published_at'])) {
+            $tags[] = '<meta property="article:published_time" content="' . $e($this->toIso8601($post['published_at'])) . '">';
+        }
+        if (!empty($post['updated_at'])) {
+            $tags[] = '<meta property="article:modified_time" content="' . $e($this->toIso8601($post['updated_at'])) . '">';
+        }
+        foreach ((is_array($post['taxonomies'] ?? null) ? $post['taxonomies'] : []) as $tax) {
+            $prop = ($tax['type'] ?? '') === 'tag' ? 'article:tag' : 'article:section';
+            $tags[] = '<meta property="' . $prop . '" content="' . $e((string) ($tax['name'] ?? '')) . '">';
+        }
         $tags[] = '<meta property="og:title" content="' . $e($title) . '">';
         $tags[] = '<meta property="og:url" content="' . $e($canonical) . '">';
         if ($description !== '') {
@@ -352,6 +369,163 @@ final class SeoEngine
         $tags[] = $this->renderJsonLdScript($post, $options);
 
         return implode("\n", $tags);
+    }
+
+    /**
+     * Head tags for list pages (home, category, tag, author, series, search): title, description,
+     * canonical, robots, hreflang, Open Graph/Twitter and a JSON-LD @graph. The one place archive
+     * SEO is decided, like renderHeadTags() for posts.
+     *
+     * @param array{
+     *   title: string, description?: string, canonical: string, robots?: string, lang: string,
+     *   kind: 'home'|'collection'|'profile'|'search', name?: string, image_url?: ?string,
+     *   breadcrumbs?: list<array{name: string, url: string}>, alternates?: array<string, string>,
+     *   items?: list<array<string, mixed>>, person?: array<string, mixed>
+     * } $page
+     */
+    public function renderArchiveHeadTags(array $page): string
+    {
+        $e = static fn(string $v): string => Response::escape($v);
+        $lang = $page['lang'];
+        $title = $page['title'];
+        $canonical = $page['canonical'];
+        $description = trim((string) ($page['description'] ?? ''));
+        $robots = (string) ($page['robots'] ?? IndexabilityPolicy::INDEX);
+        $kind = $page['kind'];
+
+        $tags = ['<title>' . $e($title) . '</title>'];
+        if ($description !== '') {
+            $tags[] = '<meta name="description" content="' . $e(mb_substr($description, 0, 320)) . '">';
+        }
+        if ($kind !== 'search') {
+            $tags[] = '<link rel="canonical" href="' . $e($canonical) . '">';
+        }
+        if ($robots !== IndexabilityPolicy::INDEX) {
+            $tags[] = '<meta name="robots" content="' . $e($robots) . '">';
+        }
+        foreach (($page['alternates'] ?? []) as $altLang => $href) {
+            $tags[] = sprintf('<link rel="alternate" hreflang="%s" href="%s">', $e((string) $altLang), $e($href));
+        }
+        if (($page['alternates'] ?? []) !== [] && isset($page['alternates'][$this->config->defaultLocale])) {
+            $tags[] = sprintf('<link rel="alternate" hreflang="x-default" href="%s">', $e($page['alternates'][$this->config->defaultLocale]));
+        }
+
+        $tags[] = '<meta property="og:type" content="' . ($kind === 'profile' ? 'profile' : 'website') . '">';
+        $tags[] = '<meta property="og:site_name" content="' . $e($this->siteName) . '">';
+        $tags[] = '<meta property="og:locale" content="' . $e(self::ogLocale($lang)) . '">';
+        $tags[] = '<meta property="og:title" content="' . $e($title) . '">';
+        $tags[] = '<meta property="og:url" content="' . $e($canonical) . '">';
+        if ($description !== '') {
+            $tags[] = '<meta property="og:description" content="' . $e(mb_substr($description, 0, 300)) . '">';
+        }
+        $image = !empty($page['image_url']) ? $this->absoluteUrl((string) $page['image_url']) : '';
+        if ($image !== '') {
+            $tags[] = '<meta property="og:image" content="' . $e($image) . '">';
+            $tags[] = '<meta name="twitter:card" content="summary_large_image">';
+            $tags[] = '<meta name="twitter:image" content="' . $e($image) . '">';
+        } else {
+            $tags[] = '<meta name="twitter:card" content="summary">';
+        }
+
+        if ($kind === 'home') {
+            $tags[] = '<link rel="alternate" type="application/rss+xml" title="' . $e($this->siteName . ' RSS') . '" href="' . $e($this->siteUrl . '/' . $lang . '/feed.xml') . '">';
+            $tags[] = '<link rel="alternate" type="application/feed+json" title="' . $e($this->siteName . ' JSON Feed') . '" href="' . $e($this->siteUrl . '/' . $lang . '/feed.json') . '">';
+        }
+
+        if ($kind === 'search') {
+            return implode("\n", $tags);
+        }
+
+        // JSON-LD: the same Organization/WebSite ids as post pages, plus the page itself.
+        $orgId = $this->siteUrl . '/#organization';
+        $webSiteId = $this->siteUrl . '/#website';
+        $webSite = [
+            '@type' => 'WebSite',
+            '@id' => $webSiteId,
+            'url' => $this->siteUrl . '/',
+            'name' => $this->siteName,
+            'inLanguage' => $lang,
+            'publisher' => ['@id' => $orgId],
+        ];
+        if ($kind === 'home') {
+            $webSite['potentialAction'] = [
+                '@type' => 'SearchAction',
+                'target' => ['@type' => 'EntryPoint', 'urlTemplate' => $this->siteUrl . '/' . $lang . '/ara?q={search_term_string}'],
+                'query-input' => 'required name=search_term_string',
+            ];
+        }
+        $graph = [
+            ['@type' => 'Organization', '@id' => $orgId, 'name' => $this->siteName, 'url' => $this->siteUrl . '/'],
+            $webSite,
+        ];
+
+        $pageNode = array_filter([
+            '@type' => match ($kind) {
+                'profile' => 'ProfilePage',
+                'collection' => 'CollectionPage',
+                default => 'WebPage',
+            },
+            '@id' => $canonical . '#webpage',
+            'url' => $canonical,
+            'name' => $title,
+            'description' => $description !== '' ? $description : null,
+            'inLanguage' => $lang,
+            'isPartOf' => ['@id' => $webSiteId],
+            'primaryImageOfPage' => $image !== '' ? ['@type' => 'ImageObject', 'url' => $image] : null,
+        ], static fn(mixed $v): bool => $v !== null);
+
+        $items = array_values($page['items'] ?? []);
+        if ($items !== []) {
+            $pageNode['mainEntity'] = [
+                '@type' => 'ItemList',
+                'itemListElement' => array_map(fn(array $item, int $i): array => [
+                    '@type' => 'ListItem',
+                    'position' => $i + 1,
+                    'url' => $this->postUrl((string) $item['lang'], (string) $item['slug']),
+                    'name' => (string) ($item['title'] ?? ''),
+                ], $items, array_keys($items)),
+            ];
+        }
+        if (is_array($page['person'] ?? null)) {
+            $pageNode['mainEntity'] = ['@type' => 'Person'] + $page['person'];
+        }
+
+        $crumbs = $page['breadcrumbs'] ?? [];
+        if ($crumbs !== []) {
+            $pageNode['breadcrumb'] = ['@id' => $canonical . '#breadcrumb'];
+            $graph[] = [
+                '@type' => 'BreadcrumbList',
+                '@id' => $canonical . '#breadcrumb',
+                'itemListElement' => array_map(static fn(array $c, int $i): array => [
+                    '@type' => 'ListItem',
+                    'position' => $i + 1,
+                    'name' => $c['name'],
+                    'item' => $c['url'],
+                ], $crumbs, array_keys($crumbs)),
+            ];
+        }
+        $graph[] = $pageNode;
+
+        $json = json_encode(
+            ['@context' => 'https://schema.org', '@graph' => $graph],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP,
+        );
+        $tags[] = '<script type="application/ld+json">' . ($json ?: '{}') . '</script>';
+
+        return implode("\n", $tags);
+    }
+
+    /** Open Graph locale for a site language code. */
+    public static function ogLocale(string $lang): string
+    {
+        return match ($lang) {
+            'tr' => 'tr_TR',
+            'en' => 'en_US',
+            'de' => 'de_DE',
+            'fr' => 'fr_FR',
+            'es' => 'es_ES',
+            default => $lang,
+        };
     }
 
     // ========================================================================

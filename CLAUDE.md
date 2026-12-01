@@ -44,6 +44,8 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Yazı kaydı `PostRepository::update(..., $expectedVersion)` ile; sürüm uyuşmazsa `PostVersionConflict` (409). Sessiz üzerine yazma yok.
 - Yazar URL'leri `users.author_slug` kullanır; giriş kullanıcı adı ön yüzde asla gösterilmez.
 - Canonical / robots / sitemap kararları yalnızca `Seo\IndexabilityPolicy` üzerinden verilir (yazılar için `forPost`, sayfalı arşivler için `forArchive`).
+- `<head>` etiketleri: yazılar `SeoEngine::renderHeadTags`, liste sayfaları `SeoEngine::renderArchiveHeadTags`; controller'da elle `<meta>` yazma.
+- Yeni `public/assets/*` dosyası `build/release-allowlist.json`'a eklenmezse pakete girmez.
 
 ## Tema
 - Varsayılan tema "sade editoryal": renkler `themes/default/assets/style.css` başındaki token'larda; kontrastı `tests/ui/theme_test.php` denetler (AA ≥ 4.5:1).

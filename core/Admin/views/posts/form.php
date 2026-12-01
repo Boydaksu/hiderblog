@@ -38,6 +38,8 @@ declare(strict_types=1);
  * @var mixed $taxonomyCards
  * @var mixed $titleVal
  * @var mixed $tldrVal
+ * @var string $seoSiteUrl
+ * @var string $seoSiteName
  * @var mixed $type
  * @var mixed $versionField
  */
@@ -147,11 +149,21 @@ declare(strict_types=1);
 </section>
 
 <section class="card stack-md">
-<h3 class="card-title">SEO &amp; Yapısal Veri (JSON-LD)</h3>
+<h3 class="card-title">SEO</h3>
+<div class="seo-panel" data-seo-panel data-site-url="<?= $e((string) $seoSiteUrl) ?>" data-site-name="<?= $e((string) $seoSiteName) ?>" hidden>
+<p class="field-count">Google'da böyle görünür:</p>
+<div class="serp-preview" aria-live="polite">
+<div class="serp-url" data-serp-url></div>
+<div class="serp-title" data-serp-title></div>
+<div class="serp-desc" data-serp-desc></div>
+</div>
+<ul class="seo-checks" data-seo-checks aria-live="polite"></ul>
+</div>
 <div class="grid-2">
 <div class="field">
-<label for="seo-title">SEO Başlığı</label>
+<label for="seo-title">SEO Başlığı <span class="label-hint">(boşsa yazı başlığı kullanılır)</span></label>
 <input id="seo-title" name="seo_title" type="text" value="<?= $e($seoTitleVal) ?>" maxlength="255">
+<span class="field-count" data-count-for="seo-title" data-count-range="30-60"></span>
 </div>
 <div class="field">
 <label for="schema-type">Schema.org Tipi</label>
@@ -159,8 +171,9 @@ declare(strict_types=1);
 </div>
 </div>
 <div class="field">
-<label for="seo-desc">Meta Açıklama</label>
+<label for="seo-desc">Meta Açıklama <span class="label-hint">(boşsa TL;DR, özet ya da ilk paragraf)</span></label>
 <textarea id="seo-desc" name="seo_description" rows="2" maxlength="320"><?= $e($seoDescVal) ?></textarea>
+<span class="field-count" data-count-for="seo-desc" data-count-range="70-160"></span>
 </div>
 <div class="field">
 <label for="canonical-url">Canonical URL (Opsiyonel)</label>

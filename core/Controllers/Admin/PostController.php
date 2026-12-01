@@ -28,6 +28,7 @@ use Core\Response;
 use Core\Security\AuthorizationException;
 use Core\Security\AuthorizationPolicy;
 use Core\Security\SafetyFlags;
+use Core\SeoEngine;
 use Core\Session;
 use InvalidArgumentException;
 
@@ -51,6 +52,7 @@ final class PostController
         ?AuthorizationPolicy $policy = null,
         private readonly ?PublicationService $publicationService = null,
         private readonly ?ModuleRegistry $modules = null,
+        private readonly ?SeoEngine $seo = null,
     ) {
         $this->policy = $policy ?? new AuthorizationPolicy();
     }
@@ -874,11 +876,13 @@ final class PostController
             . '</div>';
 
         $previewUrl = $this->config->adminPath . '/editor/preview';
-        $content = $this->view->template('posts/form', compact('aiCardHtml', 'autosaveAttrs', 'autosaveBanner', 'baseUrl', 'canonicalVal', 'contentVal', 'csrf', 'excerptVal', 'featuredCardHtml', 'formAction', 'formatOptions', 'heading', 'i18nCardHtml', 'internalLinkCardHtml', 'isEdit', 'langOptions', 'lockCardHtml', 'noindexChecked', 'paywallToolbarBtn', 'previewUrl', 'publishedAtVal', 'revisionsHtml', 'schemaDataVal', 'schemaOptions', 'seoDescVal', 'seoTitleVal', 'slugVal', 'statusOptions', 'taxonomyCards', 'titleVal', 'tldrVal', 'type', 'versionField'));
+        $seoSiteUrl = $this->seo?->siteUrl ?? rtrim($this->config->baseUrl, '/');
+        $seoSiteName = $this->seo?->siteName ?? $this->config->appName;
+        $content = $this->view->template('posts/form', compact('seoSiteUrl', 'seoSiteName', 'aiCardHtml', 'autosaveAttrs', 'autosaveBanner', 'baseUrl', 'canonicalVal', 'contentVal', 'csrf', 'excerptVal', 'featuredCardHtml', 'formAction', 'formatOptions', 'heading', 'i18nCardHtml', 'internalLinkCardHtml', 'isEdit', 'langOptions', 'lockCardHtml', 'noindexChecked', 'paywallToolbarBtn', 'previewUrl', 'publishedAtVal', 'revisionsHtml', 'schemaDataVal', 'schemaOptions', 'seoDescVal', 'seoTitleVal', 'slugVal', 'statusOptions', 'taxonomyCards', 'titleVal', 'tldrVal', 'type', 'versionField'));
 
         return $this->view->render($heading, $content, $user, [
             'activeNav' => $segment,
-            'headExtra' => '<script src="' . Response::escape($this->view->asset('/assets/editor.js')) . '" defer></script><script src="' . Response::escape($this->view->asset('/assets/autosave.js')) . '" defer></script>',
+            'headExtra' => '<script src="' . Response::escape($this->view->asset('/assets/editor.js')) . '" defer></script><script src="' . Response::escape($this->view->asset('/assets/autosave.js')) . '" defer></script><script src="' . Response::escape($this->view->asset('/assets/seo-panel.js')) . '" defer></script>',
         ])->withStatus($status);
     }
 
