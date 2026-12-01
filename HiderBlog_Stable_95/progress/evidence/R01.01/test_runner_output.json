@@ -1,0 +1,64 @@
+﻿{
+    "ok": true,
+    "executed_at_utc": "2026-11-29T09:36:20+00:00",
+    "only": "all",
+    "results": {
+        "php_lint": {
+            "ok": true,
+            "files_checked": 156,
+            "errors": [],
+            "duration_ms": 45339.3
+        },
+        "js_syntax": {
+            "ok": true,
+            "files_checked": 2,
+            "errors": []
+        },
+        "sbom_and_assets": {
+            "ok": true,
+            "duration_ms": 483.09,
+            "detail": {
+                "ok": true,
+                "errors": [],
+                "asset_count": 4
+            }
+        },
+        "r00_01_acceptance": {
+            "ok": true,
+            "exit_code": 0,
+            "duration_ms": 2962.73,
+            "passed": 38,
+            "failed": 0,
+            "total": 38
+        },
+        "r00_02_baseline": {
+            "ok": true,
+            "exit_code": 0,
+            "duration_ms": 7637.25,
+            "summary": {
+                "smoke_routes_tested": 14,
+                "smoke_failures": 0,
+                "home_cold_ttfb_ms": 51.81,
+                "home_warm_p95_ttfb_ms": 49.833,
+                "peak_memory_mb": 8,
+                "screenshots_captured": 4
+            }
+        },
+        "r00_03_safety_gates": {
+            "ok": true,
+            "exit_code": 0,
+            "duration_ms": 4532.45,
+            "passed": 63,
+            "failed": 0,
+            "total": 63
+        },
+        "r01_01_content_sanitization": {
+            "ok": true,
+            "exit_code": 0,
+            "duration_ms": 2383.39,
+            "passed": 69,
+            "failed": 0,
+            "total": 69
+        }
+    }
+}

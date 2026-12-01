@@ -1,0 +1,123 @@
+﻿{
+    "ok": true,
+    "suite": "R01.07",
+    "requirements": [
+        "SEC-15",
+        "DATA-09"
+    ],
+    "passed": 22,
+    "failed": 0,
+    "total": 22,
+    "checks": [
+        {
+            "name": "r01_07_site_installed",
+            "ok": true,
+            "detail": ""
+        },
+        {
+            "name": "sec15_fail_closed_default_preserved",
+            "ok": true,
+            "detail": "safety.allow_unverified_plugins defaults to false until R07 signed plugin contract"
+        },
+        {
+            "name": "sec15_manifest_exposes_trusted_php_model_and_capabilities",
+            "ok": true,
+            "detail": "{\"slug\":\"fixture-healthy\",\"name\":\"Fixture fixture-healthy\",\"version\":\"1.0.0\",\"description\":\"Test fixture\",\"author\":\"Test\",\"min_php\":\"8.4\",\"php_compatible\":true,\"hooks\":[\"content.render\"],\"capabilities\":[\"content.render\"],\"sha256\":null,\"trust_model\":\"trusted_php_in_process\",\"has_migrations\":false}"
+        },
+        {
+            "name": "sec15_emergency_safe_mode_blocks_activation_even_if_flag_true",
+            "ok": true,
+            "detail": "{\"ok\":false,\"blocked\":true,\"http_status\":403,\"error\":\"Eklenti etkinle\\u015ftirme duraklat\\u0131ld\\u0131. [G\\u00fcvenlik K\\u0131s\\u0131t\\u0131 \\/ R01.07] Eklenti izin s\\u0131n\\u0131r\\u0131 ve g\\u00fcvenli ya\\u015fam d\\u00f6ng\\u00fcs\\u00fc uygulanana kadar \\u00fc\\u00e7\\u00fcnc\\u00fc parti eklenti \\u00e7al\\u0131\\u015ft\\u0131rma (Safe Mode) kapat\\u0131ld\\u0131. Yeniden a\\u00e7ma ko\\u015fulu: Eklenti yetki bildirimi, dosya b\\u00fct\\u00fcnl\\u00fc\\u011f\\u00fc ve g\\u00fcvenli mod ya\\u015fam d\\u00f6ng\\u00fcs\\u00fc tamamland\\u0131\\u011f\\u0131nda a\\u00e7\\u0131l\\u0131r (SEC-15).\"}"
+        },
+        {
+            "name": "sec15_healthy_plugin_activated_with_sha256_baseline",
+            "ok": true,
+            "detail": "{\"ok\":true}"
+        },
+        {
+            "name": "sec15_preboot_safe_mode_prevents_active_plugin_execution",
+            "ok": true,
+            "detail": "Emergency .safe_mode prevented plugin execution prior to bootPlugins"
+        },
+        {
+            "name": "sec15_activation_rollback_on_migration_and_entry_exception",
+            "ok": true,
+            "detail": "Both bad migration and entry crash cleanly rolled back active_plugins and quarantined culprit"
+        },
+        {
+            "name": "sec15_integrity_drift_quarantines_tampered_plugin_without_executing",
+            "ok": true,
+            "detail": "Tampered plugin quarantined prior to execution"
+        },
+        {
+            "name": "sec15_disk_hash_registry_catches_tampering_even_if_db_hash_deleted",
+            "ok": true,
+            "detail": "Dual disk hash baseline quarantined tampered plugin despite deleted DB hash row"
+        },
+        {
+            "name": "sec15_slow_plugin_quarantined_by_boot_budget",
+            "ok": true,
+            "detail": "Slow plugin quarantined automatically after exceeding boot timeout budget"
+        },
+        {
+            "name": "sec15_fatal_plugin_recovery_quarantines_and_prevents_wsod",
+            "ok": true,
+            "detail": "Subprocess fatal error quarantined fixture-fatal and next request rendered 200 without WSOD"
+        },
+        {
+            "name": "data09_explicit_append_only_non_worm_policy",
+            "ok": true,
+            "detail": "Policy explicitly documents non-WORM DB limitation and covers required event catalog"
+        },
+        {
+            "name": "data09_secret_redaction_correlation_sink_and_exports",
+            "ok": true,
+            "detail": "Secrets scrubbed identically in DB, JSONL sink, query JSON, CSV export, and JSON export"
+        },
+        {
+            "name": "data09_sink_path_hardening_utf8_substitution_and_extended_inline_redaction",
+            "ok": true,
+            "detail": "Traversal/public sink paths blocked, malformed UTF-8 preserved via substitution, extended inline patterns scrubbed"
+        },
+        {
+            "name": "data09_http_response_reflects_correlation_id_header",
+            "ok": true,
+            "detail": "X-Correlation-ID=corr-admin-login-007"
+        },
+        {
+            "name": "sec15_admin_authenticated_session",
+            "ok": true,
+            "detail": ""
+        },
+        {
+            "name": "sec15_plugins_ui_disclaims_sandbox_explicitly",
+            "ok": true,
+            "detail": "Plugin Admin UI accurately explains trusted-PHP model and explicitly disclaims sandbox"
+        },
+        {
+            "name": "data09_audit_ui_displays_non_worm_notice_and_correlation_id",
+            "ok": true,
+            "detail": "Audit UI explicitly shows non-WORM append-only disclaimer and correlation ID badge"
+        },
+        {
+            "name": "data09_api_token_create_revoke_delete_all_audited",
+            "ok": true,
+            "detail": "actions=api_token.delete,api_token.revoke,api_token.create"
+        },
+        {
+            "name": "sec15_safe_mode_http_toggle_audited",
+            "ok": true,
+            "detail": "safe_mode HTTP toggle recorded plugin.safe_mode_toggled"
+        },
+        {
+            "name": "data09_author_blocked_from_audit_logs_and_export_403",
+            "ok": true,
+            "detail": "get=403 export=403"
+        },
+        {
+            "name": "data09_retention_purge_deletes_only_expired_rows",
+            "ok": true,
+            "detail": "purged=1"
+        }
+    ]
+}

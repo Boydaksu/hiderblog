@@ -1,0 +1,12 @@
+{
+  "name": "HiderBlog Default Child",
+  "version": "1.0.0",
+  "author": "HiderBlog",
+  "description": "Varsayılan temadan miras alan ve güncellemelerde özelleştirmeleri koruyan resmi Alt Tema (Child-Theme).",
+  "parent": "default",
+  "supports": [
+    "child-theme",
+    "dark-mode",
+    "zero-js-toc"
+  ]
+}

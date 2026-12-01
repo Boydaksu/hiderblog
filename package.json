@@ -1,0 +1,11 @@
+{
+  "name": "hiderblog-toolchain",
+  "version": "1.0.0-dev",
+  "private": true,
+  "description": "Dev/build/lint/browser verification scripts for HiderBlog (zero runtime framework policy per ADR-0002)",
+  "scripts": {
+    "lint:js": "node --check public/assets/admin.js && node --check public/assets/editor.js",
+    "assets:manifest": "php tools/generate_sbom_and_assets.php --json",
+    "test": "php tools/test_runner.php"
+  }
+}

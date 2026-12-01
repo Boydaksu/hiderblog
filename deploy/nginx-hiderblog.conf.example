@@ -1,0 +1,99 @@
+# ==============================================================================
+# HiderBlog Nginx Production Configuration Example (ST95 R01.06 / SEC-06, SEC-10)
+# Point root exclusively to /path/to/hiderblog/public (or cPanel sibling layout).
+# ==============================================================================
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name example.com www.example.com;
+
+    # Redirect all plaintext HTTP traffic (especially Admin & Login) to HTTPS
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name example.com www.example.com;
+
+    root /var/www/hiderblog/public;
+    index index.php;
+
+    # TLS configuration placeholder (supply real certificate paths before reload)
+    ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_session_cache   shared:SSL:10m;
+
+    # Optional cPanel / custom private sibling override for PHP-FPM:
+    # fastcgi_param HIDERBLOG_PRIVATE_ROOT /var/www/hiderblog-private;
+
+    # Baseline edge headers (PHP SecurityHeadersPolicy remains single authoritative owner on dynamic/cached responses)
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # 1. Block hidden dotfiles (allow /.well-known/ for ACME / RFC 8615)
+    location ~ /\.(?!well-known/) {
+        deny all;
+        return 403;
+    }
+
+    # 2. Explicitly deny non-public paths, stale cache mirrors, configs, backups, and SQLite databases
+    location ~* ^/(core|storage|modules|plugins|themes|cache|build|tools|tests|deploy)(?:/|$) {
+        deny all;
+        return 403;
+    }
+
+    location ~* ^/(config(\.example)?\.php|cron\.php)$ {
+        deny all;
+        return 403;
+    }
+
+    location ~* \.(sqlite|sqlite3|sqlite-wal|sqlite-shm|db|sql|log|bak|env|key|pem|hbenc|lock|swp)$ {
+        deny all;
+        return 403;
+    }
+
+    # 3. Uploads directory: NEVER execute PHP, CGI, phtml, phar, or dotfiles/configs
+    location ^~ /uploads/ {
+        location ~ /\. {
+            deny all;
+            return 403;
+        }
+        location ~* \.(php[0-9]?|pht|phtml|phps|phar|cgi|pl|py|rb|sh|asp|aspx|jsp|shtml|htaccess|user\.ini|sqlite|sqlite3|db|sql|log|bak|env|key|pem|hbenc|lock|swp)$ {
+            deny all;
+            return 403;
+        }
+        try_files $uri =404;
+        expires 30d;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    # 4. Static assets fast-path
+    location ^~ /assets/ {
+        try_files $uri =404;
+        expires 7d;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    # 5. Route all dynamic traffic exclusively through front controller
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # 6. Allow PHP execution ONLY for public/index.php and (while uninstalled) public/install.php
+    location ~ ^/(index|install)\.php$ {
+        try_files $uri =404;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param HTTPS on;
+        fastcgi_pass unix:/run/php/php8.4-fpm.sock;
+    }
+
+    # Deny arbitrary direct PHP script execution anywhere else
+    location ~ \.php$ {
+        deny all;
+        return 403;
+    }
+}

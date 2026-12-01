@@ -1,0 +1,194 @@
+{
+  "type": "implementation_plan_only",
+  "files": [
+    {
+      "path": "ST95_ARCHITECTURE_CONTRACTS.md",
+      "sha256": "c3f7781d4e06cc1ca0ed889d2b511f725f29247955bf5c2a7cc5992b3904f1b5",
+      "bytes": 5714
+    },
+    {
+      "path": "ST95_CHANGELOG.md",
+      "sha256": "4d55f53f3a55c00c2fec760b4a286347e6849d599dd375d39a98417e4327107d",
+      "bytes": 320
+    },
+    {
+      "path": "ST95_MASTER_RULES.md",
+      "sha256": "038a6265721b9e11c74e27f7a48017586d99b71d040f33483ffd0be8935eaf96",
+      "bytes": 4532
+    },
+    {
+      "path": "ST95_NEXT_TASK.md",
+      "sha256": "0b3a34a4f865b5c4f19cd3c38cfff7009ac7a7c3f925facb220e1f38ded93349",
+      "bytes": 832
+    },
+    {
+      "path": "ST95_QUALITY_RUBRIC.md",
+      "sha256": "7ab8c2486bbdc1a38eb3b0fdbff75c36be5e61d4e13d27c4e24b7703ed6fad76",
+      "bytes": 2865
+    },
+    {
+      "path": "ST95_R00_PLAN.md",
+      "sha256": "5e24b57f5299167d0de8c5120de7b650ee30d23ee4096d3473b352cef80cb707",
+      "bytes": 6324
+    },
+    {
+      "path": "ST95_R01_PLAN.md",
+      "sha256": "6aaf952051c3ae0ce6e498bd5be22537fd7d90fe3154f97a5a7bd9184fbc6708",
+      "bytes": 20198
+    },
+    {
+      "path": "ST95_R02_PLAN.md",
+      "sha256": "aa3e70ab6dd8948f1e6d11c02fee661f636ed500aef0596233e44eca0fb57c7e",
+      "bytes": 11143
+    },
+    {
+      "path": "ST95_R03_PLAN.md",
+      "sha256": "efdef38ccf87663cf8a302495e681d027cc933c4f86975b921c1c6e1abe49fc1",
+      "bytes": 13466
+    },
+    {
+      "path": "ST95_R04_PLAN.md",
+      "sha256": "779e30c3dcff806e36d7200fb9b0d6e4cea240235755ae19af5cc92f07f88335",
+      "bytes": 9247
+    },
+    {
+      "path": "ST95_R05_PLAN.md",
+      "sha256": "c7ede14afad99cdd359728cfb1203663d9685b444194d354bf599e3c4d14226e",
+      "bytes": 12210
+    },
+    {
+      "path": "ST95_R06_PLAN.md",
+      "sha256": "7506252f21226dc7584cba669b1b9022d0aefb0adafc3cca60c095a552266587",
+      "bytes": 13977
+    },
+    {
+      "path": "ST95_R07_PLAN.md",
+      "sha256": "9bf91de6ceff4fa32708ec7e8ab77095c6d7c346b71a277c8187080ee8cd0826",
+      "bytes": 14584
+    },
+    {
+      "path": "ST95_R08_PLAN.md",
+      "sha256": "cbf925d78cd50c45caddcf8618c6a5506b7b64cf4a9b8e74fbb1e6d196469131",
+      "bytes": 5599
+    },
+    {
+      "path": "ST95_R09_PLAN.md",
+      "sha256": "544043733ea01cb7c4108f4b930d361d43310c6e9a619e66d3f59ef488dc50ce",
+      "bytes": 4186
+    },
+    {
+      "path": "ST95_REAUDIT_PROMPT.md",
+      "sha256": "254d7cd3a48314b2770d1af67d2a6b5dc2c48ddc28ca88efc327fe821068caba",
+      "bytes": 1109
+    },
+    {
+      "path": "ST95_RECORDKEEPING.md",
+      "sha256": "dbca7b726e849541d225875efb8dd68fad2fda260f323d81094eafad7f752a74",
+      "bytes": 2765
+    },
+    {
+      "path": "ST95_REQUIREMENT_MATRIX.md",
+      "sha256": "9ccd5f28e4a6022d93bc889eeb0291384f1d0d3fba871c142e790894ec6e1a6e",
+      "bytes": 7269
+    },
+    {
+      "path": "ST95_ROADMAP.md",
+      "sha256": "20baef7ff9d5381e61dac0f1f6cc47b41091c1aa20ae83d2d20d47dbd92d012f",
+      "bytes": 1856
+    },
+    {
+      "path": "ST95_SOURCE_AUDIT_REFERENCE.md",
+      "sha256": "2e951de2a03cf1ff80a2d3651c7c60f4c0623a4a9483b804c78f4ed4fc49555e",
+      "bytes": 54455
+    },
+    {
+      "path": "ST95_SOURCE_UI_REFERENCE.md",
+      "sha256": "b9428203f10219c0903adb79b917ca83c46b2b8164908dc35e5f9bf1b49c3dbd",
+      "bytes": 3370
+    },
+    {
+      "path": "ST95_START_HERE.md",
+      "sha256": "517afb9d858a5f6f08b6af5e00efd8df4789a8bd9e459c5e748bba4f7714b9e6",
+      "bytes": 1968
+    },
+    {
+      "path": "ST95_STATE.md",
+      "sha256": "86f9cdb459575090c0883ec01dc34a2f2d4a6ce50ffaa98685623cd12f4135f1",
+      "bytes": 655
+    },
+    {
+      "path": "ST95_TEST_AND_RELEASE_GATES.md",
+      "sha256": "2ae2669cfe6b21a71b04076307376cd9759cd5dc87285b7f12f53111fb41a16b",
+      "bytes": 4709
+    },
+    {
+      "path": "ST95_TRACKER.json",
+      "sha256": "988ed0e126e3e5bce2205c4c380a1ac32085d81511bda62ff366ac058a1ee283",
+      "bytes": 37255
+    },
+    {
+      "path": "ST95_UI_DESIGN_SPEC.md",
+      "sha256": "3b241aa188cec2c1388aa3117a1ef523467aa787b0e50e7aeb69487e6f9abf6f",
+      "bytes": 6421
+    },
+    {
+      "path": "ST95_validate_tracker.py",
+      "sha256": "95d63ae0e4fabe16898d227d8f50d0f8b993f39258b2f13bfadaf39b78ba5055",
+      "bytes": 1659
+    },
+    {
+      "path": "progress/decisions/ST95_README.md",
+      "sha256": "f382531ab9a057cb3445433455b81e22fce0ea679d2de7d4f4e73acdeac891ed",
+      "bytes": 167
+    },
+    {
+      "path": "progress/evidence/ST95_README.md",
+      "sha256": "0713cb7dbc3ced036efb2b74165b84f7e03dfe811cfc13cfced50477adbc764a",
+      "bytes": 166
+    },
+    {
+      "path": "progress/final/ST95_README.md",
+      "sha256": "a5179ff36ca73b0e04555f34ffc1c345780c78d15ecc77636c5607d80d93979e",
+      "bytes": 163
+    },
+    {
+      "path": "progress/phases/ST95_README.md",
+      "sha256": "03ea868da3b3b5b22b6e6f27e3ac022c45d207b7e4a9b33e52f4bce9aa031655",
+      "bytes": 164
+    },
+    {
+      "path": "progress/tasks/ST95_README.md",
+      "sha256": "d063434a0ad23722211daa4b03bccd43bef7fbe6ea5331dabace75800d059cb6",
+      "bytes": 163
+    },
+    {
+      "path": "templates/ST95_ADR_TEMPLATE.md",
+      "sha256": "c0cef98cab6de69c42c5ca62d43ad962d7af8fd56c43dbaf7b0dd7b623ee1630",
+      "bytes": 336
+    },
+    {
+      "path": "templates/ST95_FINAL_REPORT_TEMPLATE.md",
+      "sha256": "2f624d9aed2c9f0defac3d63d49de825ef472319eaa3dd383f08198587f15bab",
+      "bytes": 624
+    },
+    {
+      "path": "templates/ST95_PHASE_REPORT_TEMPLATE.md",
+      "sha256": "a1ec7880b048780f0c5dfa0f5fa2a5fa48dbe4b5d12caa82e31d9fd8c9ae0abb",
+      "bytes": 841
+    },
+    {
+      "path": "templates/ST95_TASK_REPORT_TEMPLATE.md",
+      "sha256": "6e5b53701ec48e0be1fe06e38204fa1f09c35c22f84189b140b0530539467fe9",
+      "bytes": 1101
+    },
+    {
+      "path": "templates/ST95_TEST_EVIDENCE_TEMPLATE.md",
+      "sha256": "fd079404b3286377b6cec35cb030a894e8107dca5489669f8ccb081cb9134178",
+      "bytes": 381
+    }
+  ],
+  "task_count": 54,
+  "requirements": 85,
+  "technical": 66,
+  "ui": 19
+}

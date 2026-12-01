@@ -1,0 +1,708 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\WpImporter;
+
+use Core\Cache;
+use Core\Config;
+use Core\Content\ContentRenderer;
+use Core\Content\PostRepository;
+use Core\Content\TaxonomyRepository;
+use Core\Database;
+use Core\Enums\PostStatus;
+use Core\Enums\TaxonomyType;
+use Core\Media\MediaItem;
+use Core\MediaEngine;
+use Core\Response;
+use Core\Security\SafeHttpClient;
+use Core\Security\SafeHttpException;
+use Core\Security\SafetyFlags;
+use Core\SeoEngine;
+use Core\Support\FilesystemProbe;
+use Core\Support\Slugger;
+use DOMDocument;
+use DOMElement;
+use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
+use XMLReader;
+
+/**
+ * Streaming WordPress WXR (.xml) Migration Engine built on PHP's XMLReader.
+ *
+ * Capabilities:
+ *  - Low-memory node-by-node XMLReader streaming (safe on 128 MB shared hosting, XXE-hardened)
+ *  - Strips Gutenberg block comments (<!-- wp:* -->) & converts [caption]/[gallery] shortcodes to HTML5 <figure>
+ *  - Migrates Yoast SEO & RankMath meta titles/descriptions
+ *  - Downloads remote images via SSRF-safe cURL & converts them instantaneously to WebP + srcset via MediaEngine
+ *  - Preserves exact <wp:post_name> slugs & generates automatic 301 redirects for differing legacy permalinks
+ *  - Imports categories, tags, featured images (_thumbnail_id), and comments
+ */
+final class WpWxrImporter
+{
+    private const string WP_NS = 'http://wordpress.org/export/1.2/';
+
+    private const string CONTENT_NS = 'http://purl.org/rss/1.0/modules/content/';
+
+    private const string EXCERPT_NS = 'http://wordpress.org/export/1.2/excerpt/';
+
+    private readonly SafeHttpClient $safeHttp;
+
+    public function __construct(
+        private readonly Database $db,
+        private readonly PostRepository $posts,
+        private readonly TaxonomyRepository $taxonomies,
+        private readonly MediaEngine $media,
+        private readonly SeoEngine $seo,
+        private readonly ContentRenderer $renderer,
+        private readonly Cache $cache,
+        private readonly Config $config,
+        ?SafeHttpClient $safeHttp = null,
+    ) {
+        $this->safeHttp = $safeHttp ?? new SafeHttpClient($this->config);
+    }
+
+    /**
+     * Streams and imports a WordPress WXR (.xml) file.
+     *
+     * @param array{
+     *     lang?: string,
+     *     download_images?: bool,
+     *     create_redirects?: bool,
+     *     import_comments?: bool
+     * } $options
+     * @param (callable(string): ?string)|null $downloader Optional test/custom downloader returning local temp file path.
+     */
+    public function importFile(
+        string $xmlFilePath,
+        int $authorId,
+        array $options = [],
+        ?callable $downloader = null,
+    ): ImportReport {
+        if (!FilesystemProbe::isReadableFile($xmlFilePath)) {
+            throw new InvalidArgumentException('WXR XML dosyası okunamadı.');
+        }
+
+        if (!class_exists(XMLReader::class)) {
+            throw new RuntimeException('Sunucuda PHP XMLReader eklentisi yüklü değil.');
+        }
+
+        $targetLang = strtolower(trim((string) ($options['lang'] ?? $this->config->defaultLocale))) ?: 'tr';
+        $downloadImages = (bool) ($options['download_images'] ?? true);
+        $createRedirects = (bool) ($options['create_redirects'] ?? true);
+        $importComments = (bool) ($options['import_comments'] ?? true);
+
+        $postsImported = 0;
+        $pagesImported = 0;
+        $taxonomiesImported = 0;
+        $mediaMigrated = 0;
+        $redirectsCreated = 0;
+        $commentsImported = 0;
+        $skipped = 0;
+        $warnings = [];
+        $errors = [];
+
+        /** @var array<string, int> Map "category:slug" / "tag:slug" => local taxonomy ID */
+        $taxonomyMap = [];
+        /** @var array<int, string> Map WP attachment_id => remote attachment URL */
+        $attachmentUrlMap = [];
+        /** @var array<string, MediaItem> Deduplication cache remote URL => migrated MediaItem */
+        $migratedMediaByUrl = [];
+
+        $siteBaseHost = '';
+
+        // Pass 1: Lightweight stream pass to collect base_site_url, categories, tags, and attachment URLs
+        $reader1 = new XMLReader();
+        if (!$reader1->open($xmlFilePath, 'UTF-8', LIBXML_NONET | LIBXML_COMPACT | LIBXML_NOCDATA)) {
+            throw new InvalidArgumentException('Geçersiz WXR XML dosyası.');
+        }
+
+        try {
+            while ($reader1->read()) {
+                if ($reader1->nodeType !== XMLReader::ELEMENT) {
+                    continue;
+                }
+
+                $localName = $reader1->localName;
+
+                if ($localName === 'base_site_url' || ($localName === 'link' && $siteBaseHost === '' && $reader1->depth <= 2)) {
+                    $urlText = trim($reader1->readString());
+                    $host = parse_url($urlText, PHP_URL_HOST);
+                    if (is_string($host) && $host !== '') {
+                        $siteBaseHost = strtolower($host);
+                    }
+                    continue;
+                }
+
+                if ($localName === 'category' && $reader1->namespaceURI !== '') {
+                    $node = $this->expandElement($reader1);
+                    if ($node !== null) {
+                        $slug = $this->childText($node, 'category_nicename');
+                        $name = $this->childText($node, 'cat_name');
+                        $desc = $this->childText($node, 'category_description');
+                        if ($name !== '') {
+                            $tid = $this->ensureTaxonomy(TaxonomyType::CATEGORY, $targetLang, $name, $slug, $desc, $taxonomiesImported);
+                            $taxonomyMap['category:' . ($slug !== '' ? $slug : Slugger::slugify($name))] = $tid;
+                        }
+                    }
+                    continue;
+                }
+
+                if ($localName === 'tag' && $reader1->namespaceURI !== '') {
+                    $node = $this->expandElement($reader1);
+                    if ($node !== null) {
+                        $slug = $this->childText($node, 'tag_slug');
+                        $name = $this->childText($node, 'tag_name');
+                        $desc = $this->childText($node, 'tag_description');
+                        if ($name !== '') {
+                            $tid = $this->ensureTaxonomy(TaxonomyType::TAG, $targetLang, $name, $slug, $desc, $taxonomiesImported);
+                            $taxonomyMap['tag:' . ($slug !== '' ? $slug : Slugger::slugify($name))] = $tid;
+                        }
+                    }
+                    continue;
+                }
+
+                if ($localName === 'item') {
+                    $node = $this->expandElement($reader1);
+                    if ($node !== null && $this->childText($node, 'post_type') === 'attachment') {
+                        $wpId = (int) $this->childText($node, 'post_id');
+                        $attUrl = trim($this->childText($node, 'attachment_url'));
+                        if ($wpId > 0 && $attUrl !== '') {
+                            $attachmentUrlMap[$wpId] = $attUrl;
+                        }
+                    }
+                }
+            }
+        } finally {
+            $reader1->close();
+        }
+
+        // Pass 2: Stream <item> nodes for posts and pages
+        $reader2 = new XMLReader();
+        if (!$reader2->open($xmlFilePath, 'UTF-8', LIBXML_NONET | LIBXML_COMPACT | LIBXML_NOCDATA)) {
+            throw new InvalidArgumentException('WXR XML dosyası ikinci geçişte açılamadı.');
+        }
+
+        try {
+            while ($reader2->read()) {
+                if ($reader2->nodeType !== XMLReader::ELEMENT || $reader2->localName !== 'item') {
+                    continue;
+                }
+
+                $itemNode = $this->expandElement($reader2);
+                if ($itemNode === null) {
+                    continue;
+                }
+
+                $wpType = strtolower(trim($this->childText($itemNode, 'post_type')));
+                if (!in_array($wpType, ['post', 'page'], true)) {
+                    continue;
+                }
+
+                $wpStatus = strtolower(trim($this->childText($itemNode, 'status')));
+                $mappedStatus = match ($wpStatus) {
+                    'publish' => PostStatus::PUBLISHED->value,
+                    'future' => PostStatus::SCHEDULED->value,
+                    'trash' => PostStatus::TRASH->value,
+                    'draft', 'pending', 'private' => PostStatus::DRAFT->value,
+                    default => null,
+                };
+
+                if ($mappedStatus === null) {
+                    $skipped++;
+                    continue;
+                }
+
+                $title = trim($this->directChildText($itemNode, 'title'));
+                if ($title === '') {
+                    $skipped++;
+                    continue;
+                }
+
+                $rawSlug = trim($this->childText($itemNode, 'post_name'));
+                $slug = $rawSlug !== '' ? Slugger::slugify($rawSlug, 'yazi', 180) : Slugger::slugify($title, 'yazi', 180);
+                $rawContent = $this->childTextByNs($itemNode, self::CONTENT_NS, 'encoded');
+                $rawExcerpt = trim($this->childTextByNs($itemNode, self::EXCERPT_NS, 'encoded'));
+                $oldLink = trim($this->directChildText($itemNode, 'link'));
+                $postDate = trim($this->childText($itemNode, 'post_date_gmt'));
+                if ($postDate === '' || str_starts_with($postDate, '0000-')) {
+                    $postDate = trim($this->childText($itemNode, 'post_date'));
+                }
+
+                // Extract WP postmeta (featured image _thumbnail_id, Yoast/RankMath SEO title & description)
+                $meta = $this->extractPostMeta($itemNode);
+                $seoTitle = $meta['_yoast_wpseo_title'] ?? ($meta['rank_math_title'] ?? null);
+                $seoDesc = $meta['_yoast_wpseo_metadesc'] ?? ($meta['rank_math_description'] ?? null);
+
+                // Clean Gutenberg block comments + [caption] + [gallery] shortcodes
+                $cleanedHtml = $this->cleanContent($rawContent, $attachmentUrlMap);
+
+                // Migrate images inside post content to local WebP via MediaEngine
+                if ($downloadImages) {
+                    $cleanedHtml = $this->migrateContentImages(
+                        $cleanedHtml,
+                        $siteBaseHost,
+                        $migratedMediaByUrl,
+                        $mediaMigrated,
+                        $warnings,
+                        $downloader,
+                    );
+                }
+
+                $cleanedHtml = $this->renderer->sanitizeHtml($cleanedHtml);
+
+                // Migrate featured image (_thumbnail_id)
+                $featuredMediaId = null;
+                $thumbWpId = (int) ($meta['_thumbnail_id'] ?? 0);
+                if ($downloadImages && $thumbWpId > 0 && isset($attachmentUrlMap[$thumbWpId])) {
+                    $migratedThumb = $this->migrateSingleImage(
+                        $attachmentUrlMap[$thumbWpId],
+                        $title,
+                        $migratedMediaByUrl,
+                        $mediaMigrated,
+                        $warnings,
+                        $downloader,
+                    );
+                    if ($migratedThumb !== null) {
+                        $featuredMediaId = $migratedThumb->id;
+                    }
+                }
+
+                // Collect item categories & tags
+                $itemTaxonomyIds = [];
+                foreach ($itemNode->childNodes as $child) {
+                    if (!$child instanceof DOMElement || $child->localName !== 'category') {
+                        continue;
+                    }
+                    $domain = strtolower($child->getAttribute('domain'));
+                    $nicename = trim($child->getAttribute('nicename'));
+                    $label = trim($child->textContent);
+
+                    if ($label === '' || !in_array($domain, ['category', 'post_tag'], true)) {
+                        continue;
+                    }
+
+                    $taxType = $domain === 'post_tag' ? TaxonomyType::TAG : TaxonomyType::CATEGORY;
+                    $mapKey = $taxType->value . ':' . ($nicename !== '' ? $nicename : Slugger::slugify($label));
+
+                    if (!isset($taxonomyMap[$mapKey])) {
+                        $taxonomyMap[$mapKey] = $this->ensureTaxonomy($taxType, $targetLang, $label, $nicename, '', $taxonomiesImported);
+                    }
+                    $itemTaxonomyIds[] = $taxonomyMap[$mapKey];
+                }
+
+                try {
+                    $newPostId = $this->posts->create([
+                        'type' => $wpType,
+                        'status' => $mappedStatus,
+                        'lang' => $targetLang,
+                        'slug' => $slug,
+                        'title' => $title,
+                        'excerpt' => $rawExcerpt !== '' ? strip_tags($rawExcerpt) : null,
+                        'content' => $cleanedHtml,
+                        'content_format' => 'html',
+                        'featured_image_id' => $featuredMediaId,
+                        'seo_title' => is_string($seoTitle) && trim($seoTitle) !== '' ? trim($seoTitle) : null,
+                        'seo_description' => is_string($seoDesc) && trim($seoDesc) !== '' ? trim($seoDesc) : null,
+                        'published_at' => $postDate !== '' && !str_starts_with($postDate, '0000-') ? $postDate : null,
+                        'taxonomy_ids' => array_values(array_unique($itemTaxonomyIds)),
+                    ], $authorId);
+
+                    if ($wpType === 'page') {
+                        $pagesImported++;
+                    } else {
+                        $postsImported++;
+                    }
+
+                    $createdPost = $this->posts->findById($newPostId);
+                    $finalSlug = (string) ($createdPost['slug'] ?? $slug);
+                    $newPath = '/' . $targetLang . '/' . $finalSlug;
+
+                    // Create automatic 301 redirect if legacy WordPress permalink differs
+                    if ($createRedirects && $oldLink !== '') {
+                        $oldPath = parse_url($oldLink, PHP_URL_PATH);
+                        if (is_string($oldPath)) {
+                            $normOld = '/' . trim($oldPath, '/');
+                            if ($normOld !== '/' && $normOld !== $newPath) {
+                                try {
+                                    $this->seo->createRedirect($normOld, $newPath, 301);
+                                    $redirectsCreated++;
+                                } catch (Throwable $re) {
+                                    $warnings[] = '301 yönlendirme atlandı (' . $normOld . '): ' . $re->getMessage();
+                                }
+                            }
+                        }
+                    }
+
+                    // Import WordPress comments for this post
+                    if ($importComments) {
+                        $commentsImported += $this->importItemComments($itemNode, $newPostId);
+                    }
+                } catch (Throwable $e) {
+                    $errors[] = sprintf('"%s" aktarılamadı: %s', $title, $e->getMessage());
+                }
+            }
+        } finally {
+            $reader2->close();
+        }
+
+        $this->cache->purgeAll();
+
+        return new ImportReport(
+            postsImported: $postsImported,
+            pagesImported: $pagesImported,
+            taxonomiesImported: $taxonomiesImported,
+            mediaMigrated: $mediaMigrated,
+            redirectsCreated: $redirectsCreated,
+            commentsImported: $commentsImported,
+            skipped: $skipped,
+            warnings: $warnings,
+            errors: $errors,
+        );
+    }
+
+    /**
+     * Strips Gutenberg comments and converts WordPress [caption] & [gallery] shortcodes into semantic HTML5.
+     *
+     * @param array<int, string> $attachmentUrlMap
+     */
+    public function cleanContent(string $rawHtml, array $attachmentUrlMap = []): string
+    {
+        // 1. Remove Gutenberg block comments (<!-- wp:paragraph ... --> and <!-- /wp:paragraph -->)
+        $clean = preg_replace('/<!--\s*\/?wp:[a-zA-Z0-9_\/\-]+(?:\s+\{.*?\})?\s*\/?-->/s', '', $rawHtml) ?? $rawHtml;
+
+        // 2. Convert [caption ...]<img .../> Caption text[/caption] -> <figure><img ...><figcaption>...</figcaption></figure>
+        $clean = preg_replace_callback(
+            '/\[caption[^\]]*\](.*?)\[\/caption\]/is',
+            static function (array $m): string {
+                $inner = trim($m[1]);
+                if (preg_match('/((?:<a\b[^>]*>\s*)?<img\b[^>]*>(?:\s*<\/a>)?)(.*)/is', $inner, $parts) === 1) {
+                    $mediaHtml = trim($parts[1]);
+                    $captionText = trim(strip_tags($parts[2]));
+                    $capHtml = $captionText !== '' ? '<figcaption>' . Response::escape($captionText) . '</figcaption>' : '';
+                    return '<figure>' . $mediaHtml . $capHtml . '</figure>';
+                }
+                return '<figure>' . $inner . '</figure>';
+            },
+            $clean,
+        ) ?? $clean;
+
+        // 3. Convert [gallery ids="10,11,12"] -> <div class="wp-migrated-gallery"><figure><img ...></figure></div>
+        $clean = preg_replace_callback(
+            '/\[gallery([^\]]*)\]/i',
+            static function (array $m) use ($attachmentUrlMap): string {
+                $attrs = $m[1];
+                if (preg_match('/ids\s*=\s*["\']?([0-9,\s]+)["\']?/i', $attrs, $idMatch) !== 1) {
+                    return '';
+                }
+                $ids = array_filter(array_map('intval', explode(',', $idMatch[1])), static fn(int $id): bool => $id > 0);
+                $figures = [];
+                foreach ($ids as $attId) {
+                    if (!isset($attachmentUrlMap[$attId])) {
+                        continue;
+                    }
+                    $url = Response::escape($attachmentUrlMap[$attId]);
+                    $figures[] = '<figure><img src="' . $url . '" alt="" loading="lazy" decoding="async"></figure>';
+                }
+                return $figures !== [] ? '<div class="gallery">' . implode('', $figures) . '</div>' : '';
+            },
+            $clean,
+        ) ?? $clean;
+
+        // 4. Convert [embed]https://...[/embed] into clean link
+        $clean = preg_replace_callback(
+            '/\[embed[^\]]*\](https?:\/\/[^\s\[]+)\[\/embed\]/i',
+            static fn(array $m): string => '<p><a href="' . Response::escape(trim($m[1])) . '" rel="noopener noreferrer">' . Response::escape(trim($m[1])) . '</a></p>',
+            $clean,
+        ) ?? $clean;
+
+        // 5. Strip remaining unknown WordPress shortcodes while preserving inner text
+        $clean = preg_replace('/\[\/?[a-zA-Z0-9_\-]+(?:\s+[^\]]*)?\]/', '', $clean) ?? $clean;
+
+        // 6. Collapse excessive blank lines
+        $clean = preg_replace("/\n{3,}/", "\n\n", str_replace(["\r\n", "\r"], "\n", $clean)) ?? $clean;
+
+        return trim($clean);
+    }
+
+    /**
+     * Scans <img> tags, downloads remote images, converts them to WebP via MediaEngine, and rewrites src URLs.
+     *
+     * @param array<string, MediaItem> $migratedMediaByUrl
+     * @param list<string> $warnings
+     * @param (callable(string): ?string)|null $downloader
+     */
+    private function migrateContentImages(
+        string $html,
+        string $siteBaseHost,
+        array &$migratedMediaByUrl,
+        int &$mediaMigrated,
+        array &$warnings,
+        ?callable $downloader,
+    ): string {
+        return preg_replace_callback(
+            '/<img\b([^>]*)>/i',
+            function (array $m) use ($siteBaseHost, &$migratedMediaByUrl, &$mediaMigrated, &$warnings, $downloader): string {
+                $attrs = $m[1];
+                if (preg_match('/\bsrc\s*=\s*(["\'])(https?:\/\/[^"\']+)\1/i', $attrs, $srcMatch) !== 1) {
+                    return $m[0];
+                }
+
+                $remoteUrl = html_entity_decode($srcMatch[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                $host = strtolower((string) (parse_url($remoteUrl, PHP_URL_HOST) ?? ''));
+
+                // If siteBaseHost is known, migrate images from that domain (or all when host empty)
+                if ($siteBaseHost !== '' && $host !== '' && $host !== $siteBaseHost && !str_ends_with($host, '.' . $siteBaseHost)) {
+                    return $m[0];
+                }
+
+                $alt = '';
+                if (preg_match('/\balt\s*=\s*(["\'])(.*?)\1/i', $attrs, $altMatch) === 1) {
+                    $alt = html_entity_decode($altMatch[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                }
+
+                $item = $this->migrateSingleImage($remoteUrl, $alt, $migratedMediaByUrl, $mediaMigrated, $warnings, $downloader);
+                if ($item === null) {
+                    return $m[0];
+                }
+
+                return $item->renderPicture(isLcp: false, sizes: '(max-width: 768px) 100vw, 760px', altOverride: $alt);
+            },
+            $html,
+        ) ?? $html;
+    }
+
+    /**
+     * @param array<string, MediaItem> $migratedMediaByUrl
+     * @param list<string> $warnings
+     * @param (callable(string): ?string)|null $downloader
+     */
+    private function migrateSingleImage(
+        string $remoteUrl,
+        string $altText,
+        array &$migratedMediaByUrl,
+        int &$mediaMigrated,
+        array &$warnings,
+        ?callable $downloader,
+    ): ?MediaItem {
+        if (isset($migratedMediaByUrl[$remoteUrl])) {
+            return $migratedMediaByUrl[$remoteUrl];
+        }
+
+        $tmpFile = null;
+        $shouldUnlink = false;
+
+        try {
+            if ($downloader !== null) {
+                $tmpFile = $downloader($remoteUrl);
+            } elseif (!SafetyFlags::fromConfig($this->config)->outboundHttpAllowed()) {
+                $blockedMsg = SafetyFlags::fromConfig($this->config)
+                    ->exceptionFor(SafetyFlags::ALLOW_OUTBOUND_HTTP, 'Uzak görsel indirme atlandı:')
+                    ->getMessage();
+                if (!in_array($blockedMsg, $warnings, true)) {
+                    $warnings[] = $blockedMsg;
+                }
+                return null;
+            } else {
+                $tmpFile = $this->downloadRemoteImage($remoteUrl);
+                $shouldUnlink = true;
+            }
+
+            if ($tmpFile === null || !is_file($tmpFile)) {
+                $warnings[] = 'Görsel indirilemedi: ' . $remoteUrl;
+                return null;
+            }
+
+            $urlPath = (string) (parse_url($remoteUrl, PHP_URL_PATH) ?? 'image.jpg');
+            $filename = basename($urlPath) ?: 'wp-image.jpg';
+
+            $item = $this->media->importFromFile($tmpFile, $filename, $altText);
+            $migratedMediaByUrl[$remoteUrl] = $item;
+            $mediaMigrated++;
+
+            return $item;
+        } catch (Throwable $e) {
+            $warnings[] = sprintf('Görsel optimize edilemedi (%s): %s', $remoteUrl, $e->getMessage());
+            return null;
+        } finally {
+            if ($shouldUnlink && is_string($tmpFile) && is_file($tmpFile)) {
+                @unlink($tmpFile);
+            }
+        }
+    }
+
+    /**
+     * Downloads a remote image via SafeHttpClient (DNS pinning, IPv4/IPv6 public IP check, hop-by-hop redirects & 12MB cap).
+     */
+    private function downloadRemoteImage(string $url): ?string
+    {
+        if (!SafetyFlags::fromConfig($this->config)->outboundHttpAllowed()) {
+            return null;
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'hb_wpimg_');
+        if ($tmp === false) {
+            return null;
+        }
+
+        try {
+            $resp = $this->safeHttp->request([
+                'url' => $url,
+                'method' => 'GET',
+                'max_redirects' => 3,
+                'connect_timeout' => 4,
+                'timeout' => 8,
+                'max_bytes' => MediaEngine::MAX_FILE_BYTES,
+                'allowed_schemes' => ['http', 'https'],
+                'allowed_ports' => [80, 443],
+                'save_to_file' => $tmp,
+                'user_agent' => 'HiderBlog-WXR-Migrator/1.0',
+            ]);
+
+            if (!$resp->isSuccess() || !is_file($tmp) || filesize($tmp) === 0 || filesize($tmp) > MediaEngine::MAX_FILE_BYTES) {
+                @unlink($tmp);
+                return null;
+            }
+
+            return $tmp;
+        } catch (Throwable) {
+            if (is_file($tmp)) {
+                @unlink($tmp);
+            }
+            return null;
+        }
+    }
+
+    private function ensureTaxonomy(
+        TaxonomyType $type,
+        string $lang,
+        string $name,
+        string $slug,
+        string $description,
+        int &$counter,
+    ): int {
+        $cleanSlug = $slug !== '' ? Slugger::slugify($slug, $type->value) : Slugger::slugify($name, $type->value);
+        $existing = $this->taxonomies->findBySlug($type, $lang, $cleanSlug);
+        if ($existing !== null) {
+            return (int) $existing['id'];
+        }
+
+        $id = $this->taxonomies->create([
+            'type' => $type->value,
+            'lang' => $lang,
+            'name' => $name,
+            'slug' => $cleanSlug,
+            'description' => $description,
+        ]);
+        $counter++;
+
+        return $id;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function extractPostMeta(DOMElement $itemNode): array
+    {
+        $meta = [];
+        foreach ($itemNode->childNodes as $child) {
+            if (!$child instanceof DOMElement || $child->localName !== 'postmeta') {
+                continue;
+            }
+            $key = trim($this->childText($child, 'meta_key'));
+            $val = $this->childText($child, 'meta_value');
+            if ($key !== '') {
+                $meta[$key] = $val;
+            }
+        }
+
+        return $meta;
+    }
+
+    private function importItemComments(DOMElement $itemNode, int $postId): int
+    {
+        $imported = 0;
+        $salt = $this->config->string('security.app_key', 'wp-import-salt');
+
+        foreach ($itemNode->childNodes as $child) {
+            if (!$child instanceof DOMElement || $child->localName !== 'comment') {
+                continue;
+            }
+
+            $approved = strtolower(trim($this->childText($child, 'comment_approved')));
+            $status = match ($approved) {
+                '1', 'approve', 'approved' => 'approved',
+                'spam' => 'spam',
+                '0', 'hold', 'pending' => 'pending',
+                default => null,
+            };
+            if ($status === null) {
+                continue;
+            }
+
+            $author = trim($this->childText($child, 'comment_author'));
+            $email = trim($this->childText($child, 'comment_author_email'));
+            $content = trim($this->childText($child, 'comment_content'));
+            $ip = trim($this->childText($child, 'comment_author_IP')) ?: '0.0.0.0';
+
+            if ($author === '' || $content === '') {
+                continue;
+            }
+
+            $this->db->insert('comments', [
+                'post_id' => $postId,
+                'parent_id' => null,
+                'author_name' => mb_substr($author, 0, 100),
+                'author_email' => mb_substr($email !== '' ? $email : 'imported@example.invalid', 0, 190),
+                'content' => strip_tags($content),
+                'status' => $status,
+                'ip_hash' => hash_hmac('sha256', $ip, $salt),
+            ]);
+            $imported++;
+        }
+
+        return $imported;
+    }
+
+    private function expandElement(XMLReader $reader): ?DOMElement
+    {
+        $doc = new DOMDocument('1.0', 'UTF-8');
+        $expanded = $reader->expand($doc);
+
+        return $expanded instanceof DOMElement ? $expanded : null;
+    }
+
+    private function directChildText(DOMElement $parent, string $localName): string
+    {
+        foreach ($parent->childNodes as $child) {
+            if ($child instanceof DOMElement && $child->localName === $localName && $child->namespaceURI === null) {
+                return $child->textContent;
+            }
+        }
+
+        return '';
+    }
+
+    private function childText(DOMElement $parent, string $localName): string
+    {
+        foreach ($parent->childNodes as $child) {
+            if ($child instanceof DOMElement && $child->localName === $localName) {
+                return $child->textContent;
+            }
+        }
+
+        return '';
+    }
+
+    private function childTextByNs(DOMElement $parent, string $namespaceUri, string $localName): string
+    {
+        foreach ($parent->childNodes as $child) {
+            if ($child instanceof DOMElement && $child->localName === $localName && $child->namespaceURI === $namespaceUri) {
+                return $child->textContent;
+            }
+        }
+
+        return $this->childText($parent, $localName);
+    }
+}

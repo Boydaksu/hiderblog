@@ -1,0 +1,11 @@
+{
+  "name": "Örnek İçerik Eklentisi",
+  "version": "1.0.0",
+  "min_php": "8.4",
+  "author": "HiderBlog",
+  "description": "Event::filter('content.render') kancasını ve eklentiye özel migration sistemini gösteren resmi örnek eklenti.",
+  "entry": "bootstrap.php",
+  "hooks": [
+    "content.render"
+  ]
+}

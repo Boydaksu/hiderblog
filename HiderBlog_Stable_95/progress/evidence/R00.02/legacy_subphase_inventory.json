@@ -1,0 +1,829 @@
+{
+    "generated_at_utc": "2026-11-29T07:59:38+00:00",
+    "task": "R00.02",
+    "legacy_subphases_count": 36,
+    "legacy_policy": "Historical record only (ST95 acceptance starts from zero)",
+    "schema_comparison": {
+        "root_sql": "02_DATABASE_SCHEMA.sql",
+        "core_sql": "core/Database/schema.sql",
+        "diff_summary": "Identical DDL across all 17 tables; differs only by 1 comment line on line 3."
+    },
+    "subphases": [
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "1 - Çekirdek İskelet ve Altyapı",
+            "legacy_subphase_id": "1.1",
+            "legacy_subphase_name": "Autoloader, Konfigürasyon ve Yaşam Döngüsü",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Autoloader.php",
+                "core/App.php",
+                "core/Config.php",
+                "core/Request.php",
+                "core/Response.php",
+                "public/index.php",
+                "public/.htaccess"
+            ],
+            "mapped_st95_tasks": [
+                "R00.01",
+                "R00.02",
+                "R01.06",
+                "R03.02"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-05",
+                "SEC-06",
+                "SEC-10",
+                "PUB-01",
+                "PERF-04"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "1 - Çekirdek İskelet ve Altyapı",
+            "legacy_subphase_id": "1.2",
+            "legacy_subphase_name": "Veritabanı Katmanı (PDO)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Database.php",
+                "core/Database/QueryBuilder.php",
+                "core/Database/schema.sql",
+                "core/Enums/DatabaseDriver.php"
+            ],
+            "mapped_st95_tasks": [
+                "R02.01",
+                "R02.05"
+            ],
+            "mapped_st95_requirements": [
+                "DATA-02",
+                "DATA-03",
+                "DATA-04"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "1 - Çekirdek İskelet ve Altyapı",
+            "legacy_subphase_id": "1.3",
+            "legacy_subphase_name": "Router ve Olay (Event/Hook) Motoru",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Router.php",
+                "core/Http/Route.php",
+                "core/Event.php",
+                "core/Enums/HttpMethod.php",
+                "core/Enums/HttpStatus.php"
+            ],
+            "mapped_st95_tasks": [
+                "R00.03",
+                "R01.02",
+                "R03.02"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-02",
+                "PERF-04"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "1 - Çekirdek İskelet ve Altyapı",
+            "legacy_subphase_id": "1.4",
+            "legacy_subphase_name": "Tek Tık Kurulum Sihirbazı (install.php)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "install.php",
+                "core/Installer.php",
+                "core/Installer/RequirementCheck.php",
+                "config.example.php"
+            ],
+            "mapped_st95_tasks": [
+                "R01.06",
+                "R06.07"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-06",
+                "UI-16"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "2 - İçerik Yönetimi, Editör ve Medya Motoru",
+            "legacy_subphase_id": "2.1",
+            "legacy_subphase_name": "Admin Paneli Çerçevesi ve Kimlik Doğrulama",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Auth.php",
+                "core/Auth/User.php",
+                "core/Session.php",
+                "core/Http/Cookie.php",
+                "core/Admin/AdminView.php",
+                "core/Admin/AdminRoutes.php",
+                "core/Controllers/Admin/AuthController.php",
+                "core/Controllers/Admin/DashboardController.php",
+                "public/assets/admin.css",
+                "public/assets/admin.js"
+            ],
+            "mapped_st95_tasks": [
+                "R01.02",
+                "R01.05",
+                "R06.01",
+                "R06.02",
+                "R06.03"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-02",
+                "SEC-09",
+                "UI-01",
+                "UI-02",
+                "UI-03",
+                "UI-04",
+                "UI-06",
+                "UI-07"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "2 - İçerik Yönetimi, Editör ve Medya Motoru",
+            "legacy_subphase_id": "2.2",
+            "legacy_subphase_name": "Yazı, Sayfa, Kategori, Etiket, i18n ve Revizyon",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Content/PostRepository.php",
+                "core/Content/TaxonomyRepository.php",
+                "core/Controllers/Admin/PostController.php",
+                "core/Controllers/Admin/TaxonomyController.php",
+                "core/Enums/PostStatus.php",
+                "core/Enums/PostType.php",
+                "core/Enums/TaxonomyType.php",
+                "core/Support/Slugger.php"
+            ],
+            "mapped_st95_tasks": [
+                "R04.02",
+                "R04.03",
+                "R04.04",
+                "R04.05"
+            ],
+            "mapped_st95_requirements": [
+                "DATA-06",
+                "PUB-04",
+                "PUB-05",
+                "PUB-06",
+                "SEO-05"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "2 - İçerik Yönetimi, Editör ve Medya Motoru",
+            "legacy_subphase_id": "2.3",
+            "legacy_subphase_name": "Hibrit Editör (Markdown + Blok) ve Sıfır JS TOC",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Content/ContentRenderer.php",
+                "core/Content/RenderedContent.php",
+                "core/Content/TocItem.php",
+                "public/assets/editor.js"
+            ],
+            "mapped_st95_tasks": [
+                "R01.01",
+                "R04.01",
+                "R06.04"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-01",
+                "PUB-02",
+                "PUB-03",
+                "UI-08",
+                "UI-09",
+                "UI-10",
+                "UI-11"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "2 - İçerik Yönetimi, Editör ve Medya Motoru",
+            "legacy_subphase_id": "2.4",
+            "legacy_subphase_name": "Otomatik WebP/AVIF Medya Motoru ve srcset",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/MediaEngine.php",
+                "core/Media/MediaItem.php",
+                "core/Controllers/Admin/MediaController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R03.04",
+                "R03.05",
+                "R06.05"
+            ],
+            "mapped_st95_requirements": [
+                "PERF-07",
+                "PERF-08",
+                "DATA-07",
+                "UI-13"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "3 - Süper Güçler (2026 SEO/GEO, Performans, Güvenlik)",
+            "legacy_subphase_id": "3.1",
+            "legacy_subphase_name": "2026 SEO & GEO Motoru (JSON-LD, llms.txt, IndexNow, 301/404, İç Link)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/SeoEngine.php",
+                "core/Seo/SeoRoutes.php",
+                "core/Seo/FeedGenerator.php",
+                "core/Controllers/SeoController.php",
+                "core/Controllers/Admin/SeoAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R05.01",
+                "R05.02",
+                "R05.03",
+                "R05.04",
+                "R05.05"
+            ],
+            "mapped_st95_requirements": [
+                "SEO-01",
+                "SEO-02",
+                "SEO-03",
+                "SEO-04",
+                "SEO-06",
+                "SEO-07",
+                "SEO-08",
+                "SEO-09",
+                "SEO-10",
+                "SEO-12",
+                "SEO-13"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "3 - Süper Güçler (2026 SEO/GEO, Performans, Güvenlik)",
+            "legacy_subphase_id": "3.2",
+            "legacy_subphase_name": "Statik HTML Page Cache & LiteSpeed Entegrasyonu",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Cache.php",
+                "public/.htaccess"
+            ],
+            "mapped_st95_tasks": [
+                "R01.08",
+                "R03.03"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-07",
+                "PERF-01",
+                "PERF-02"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "3 - Süper Güçler (2026 SEO/GEO, Performans, Güvenlik)",
+            "legacy_subphase_id": "3.3",
+            "legacy_subphase_name": "Güvenlik Kalkanı (Özel Admin URL, 2FA, Rate Limit, Integrity Hash)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Security.php",
+                "core/Security/Totp.php",
+                "core/Security/QrSvg.php",
+                "core/Controllers/Admin/SecurityAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R01.05",
+                "R01.06"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-09",
+                "SEC-10",
+                "SEC-12"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "3 - Süper Güçler (2026 SEO/GEO, Performans, Güvenlik)",
+            "legacy_subphase_id": "3.4",
+            "legacy_subphase_name": "Çerezsiz Dahili Analitik & Yorum Koruması (Honeypot + Turnstile)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "modules/analytics/AnalyticsEngine.php",
+                "core/Content/CommentEngine.php",
+                "core/Controllers/EngagementController.php",
+                "core/Controllers/Admin/EngagementAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R04.04",
+                "R07.02"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-13",
+                "PERF-09",
+                "DATA-08",
+                "PUB-05"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "4 - Modüler Ekosistem, Yedekleme ve WordPress Göçü",
+            "legacy_subphase_id": "4.1",
+            "legacy_subphase_name": "Eklenti Motoru & Panic Shield (Safe Mode)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/PluginManager.php",
+                "core/Plugins/PluginManifest.php",
+                "core/Controllers/Admin/PluginAdminController.php",
+                "plugins/example-plugin/plugin.json",
+                "plugins/example-plugin/bootstrap.php",
+                "plugins/example-plugin/migrations.sql"
+            ],
+            "mapped_st95_tasks": [
+                "R01.07",
+                "R07.01"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-15",
+                "MOD-01"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "4 - Modüler Ekosistem, Yedekleme ve WordPress Göçü",
+            "legacy_subphase_id": "4.2",
+            "legacy_subphase_name": "Saf PHP Tema & Child-Theme Motoru + Default Tema",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/ThemeManager.php",
+                "core/Themes/ThemeManifest.php",
+                "core/Themes/FrontRoutes.php",
+                "core/Controllers/FrontController.php",
+                "core/Controllers/Admin/ThemeAdminController.php",
+                "themes/default/theme.json",
+                "themes/default/layouts/base.php",
+                "themes/default/assets/style.css",
+                "themes/default-child/theme.json"
+            ],
+            "mapped_st95_tasks": [
+                "R06.06"
+            ],
+            "mapped_st95_requirements": [
+                "MOD-02",
+                "UI-14",
+                "UI-15"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "4 - Modüler Ekosistem, Yedekleme ve WordPress Göçü",
+            "legacy_subphase_id": "4.3",
+            "legacy_subphase_name": "WordPress WXR (.xml) Göç Motoru",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "modules/wp_importer/WpWxrImporter.php",
+                "modules/wp_importer/ImportReport.php",
+                "core/Controllers/Admin/MigrationAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R08.01",
+                "R08.02",
+                "R08.03"
+            ],
+            "mapped_st95_requirements": [
+                "PUB-07",
+                "PUB-08"
+            ]
+        },
+        {
+            "legacy_version": "v1.0",
+            "legacy_phase": "4 - Modüler Ekosistem, Yedekleme ve WordPress Göçü",
+            "legacy_subphase_id": "4.4",
+            "legacy_subphase_name": "Tek Tıkla Yedekleme (.sql + uploads .zip)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/BackupManager.php",
+                "core/Backup/BackupInfo.php",
+                "core/Controllers/Admin/BackupAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R02.02"
+            ],
+            "mapped_st95_requirements": [
+                "DATA-01"
+            ]
+        },
+        {
+            "legacy_version": "v2.0",
+            "legacy_phase": "5 - Gelir & Reklam Motoru",
+            "legacy_subphase_id": "5.1",
+            "legacy_subphase_name": "Akıllı Reklam Yöneticisi (Paragraf İçi & Cihaz Bazlı)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "modules/ads/AdManager.php",
+                "modules/ads/AdSlot.php",
+                "modules/ads/AdDevice.php",
+                "modules/ads/AdPosition.php",
+                "modules/ads/HtmlParagraphInjector.php",
+                "core/Controllers/Admin/AdsAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R07.03"
+            ],
+            "mapped_st95_requirements": [
+                "MOD-03"
+            ]
+        },
+        {
+            "legacy_version": "v2.0",
+            "legacy_phase": "5 - Gelir & Reklam Motoru",
+            "legacy_subphase_id": "5.2",
+            "legacy_subphase_name": "Affiliate Link Maskeleme (/go/)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "modules/affiliate/AffiliateManager.php",
+                "modules/affiliate/AffiliateLink.php",
+                "modules/affiliate/AffiliateLinkEnhancer.php",
+                "modules/affiliate/AffiliateRedirectCode.php",
+                "core/Controllers/AffiliateController.php",
+                "core/Controllers/Admin/AffiliateAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R07.03"
+            ],
+            "mapped_st95_requirements": [
+                "MOD-04"
+            ]
+        },
+        {
+            "legacy_version": "v2.0",
+            "legacy_phase": "5 - Gelir & Reklam Motoru",
+            "legacy_subphase_id": "5.3",
+            "legacy_subphase_name": "İçerik Kilidi (Lead & Paywall)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Content/ContentLocker.php",
+                "core/Enums/LockType.php",
+                "core/Controllers/PaywallController.php",
+                "core/Controllers/Admin/PaywallAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R01.03",
+                "R07.04"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-03",
+                "SEC-14",
+                "MOD-05"
+            ]
+        },
+        {
+            "legacy_version": "v2.0",
+            "legacy_phase": "6 - Yapay Zeka Operasyonları ve İçerik Kalitesi",
+            "legacy_subphase_id": "6.1",
+            "legacy_subphase_name": "BYOK AI Asistanı (Gemini/OpenAI/Claude)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "modules/ai_assistant/AiAssistant.php",
+                "modules/ai_assistant/AiHttpClient.php",
+                "modules/ai_assistant/AiProvider.php",
+                "modules/ai_assistant/AiResponse.php",
+                "core/Controllers/Admin/AiAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R07.05"
+            ],
+            "mapped_st95_requirements": [
+                "MOD-06"
+            ]
+        },
+        {
+            "legacy_version": "v2.0",
+            "legacy_phase": "6 - Yapay Zeka Operasyonları ve İçerik Kalitesi",
+            "legacy_subphase_id": "6.2",
+            "legacy_subphase_name": "Dinamik OG (1200x630) Görsel Üreticisi",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Media/OgImageGenerator.php"
+            ],
+            "mapped_st95_tasks": [
+                "R07.05"
+            ],
+            "mapped_st95_requirements": [
+                "MOD-07"
+            ]
+        },
+        {
+            "legacy_version": "v2.0",
+            "legacy_phase": "6 - Yapay Zeka Operasyonları ve İçerik Kalitesi",
+            "legacy_subphase_id": "6.3",
+            "legacy_subphase_name": "İçerik Tazeliği (Content Decay) Radarı",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Content/ContentDecayRadar.php",
+                "core/Content/DecayCandidate.php",
+                "core/Enums/DecaySeverity.php",
+                "core/Controllers/Admin/DecayAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R07.02"
+            ],
+            "mapped_st95_requirements": [
+                "MOD-10"
+            ]
+        },
+        {
+            "legacy_version": "v2.0",
+            "legacy_phase": "7 - E-Bülten, Cron, Headless API ve Güncelleyici",
+            "legacy_subphase_id": "7.1",
+            "legacy_subphase_name": "Dahili E-Bülten & Partili SMTP Kuyruğu",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "modules/newsletter/NewsletterManager.php",
+                "modules/newsletter/MailTransport.php",
+                "modules/newsletter/MailDriver.php",
+                "modules/newsletter/SubscriberStatus.php",
+                "core/Controllers/NewsletterController.php",
+                "core/Controllers/Admin/NewsletterAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R03.01",
+                "R07.06"
+            ],
+            "mapped_st95_requirements": [
+                "DATA-05",
+                "MOD-08",
+                "PERF-10"
+            ]
+        },
+        {
+            "legacy_version": "v2.0",
+            "legacy_phase": "7 - E-Bülten, Cron, Headless API ve Güncelleyici",
+            "legacy_subphase_id": "7.2",
+            "legacy_subphase_name": "Hibrit Cron Sistemi (CLI + Pseudo-Cron)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "cron.php",
+                "core/Cron.php",
+                "core/Controllers/Admin/CronAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R01.08",
+                "R03.01"
+            ],
+            "mapped_st95_requirements": [
+                "PERF-01",
+                "DATA-05"
+            ]
+        },
+        {
+            "legacy_version": "v2.0",
+            "legacy_phase": "7 - E-Bülten, Cron, Headless API ve Güncelleyici",
+            "legacy_subphase_id": "7.3",
+            "legacy_subphase_name": "Çekirdekten Headless REST API (/api/v1/)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Api/ApiRoutes.php",
+                "core/Api/ApiScope.php",
+                "core/Api/ApiTokenManager.php",
+                "core/Controllers/Api/ApiV1Controller.php",
+                "core/Controllers/Admin/ApiAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R02.01"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-11",
+                "DATA-04"
+            ]
+        },
+        {
+            "legacy_version": "v2.0",
+            "legacy_phase": "7 - E-Bülten, Cron, Headless API ve Güncelleyici",
+            "legacy_subphase_id": "7.4",
+            "legacy_subphase_name": "Tek Tıkla Kendi Kendini Güncelleme (GitHub Releases)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Updater.php",
+                "core/Updater/ReleaseInfo.php",
+                "core/Updater/UpdateResult.php",
+                "core/Controllers/Admin/UpdaterAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R02.04"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-08"
+            ]
+        },
+        {
+            "legacy_version": "v3.0",
+            "legacy_phase": "8 - Ultra Hız & Altyapı Şovları",
+            "legacy_subphase_id": "8.1",
+            "legacy_subphase_name": "SQLite Sıfır-Konfigürasyon Modu (WAL)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Database/SqliteManager.php",
+                "core/Controllers/Admin/DatabaseAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R02.05"
+            ],
+            "mapped_st95_requirements": [
+                "DATA-03"
+            ]
+        },
+        {
+            "legacy_version": "v3.0",
+            "legacy_phase": "8 - Ultra Hız & Altyapı Şovları",
+            "legacy_subphase_id": "8.2",
+            "legacy_subphase_name": "Speculation Rules API (0ms Sayfa Geçişi)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Performance/SpeculationRules.php"
+            ],
+            "mapped_st95_tasks": [
+                "R07.07"
+            ],
+            "mapped_st95_requirements": [
+                "PERF-11"
+            ]
+        },
+        {
+            "legacy_version": "v3.0",
+            "legacy_phase": "8 - Ultra Hız & Altyapı Şovları",
+            "legacy_subphase_id": "8.3",
+            "legacy_subphase_name": "S3 / Cloudflare R2 Medya Aktarımı",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Media/S3StorageClient.php",
+                "core/Enums/StorageDriver.php"
+            ],
+            "mapped_st95_tasks": [
+                "R03.05"
+            ],
+            "mapped_st95_requirements": [
+                "DATA-07"
+            ]
+        },
+        {
+            "legacy_version": "v3.0",
+            "legacy_phase": "9 - Admin Paneli Üretkenlik & Temizlik",
+            "legacy_subphase_id": "9.1",
+            "legacy_subphase_name": "Ctrl + K Komut Paleti",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Controllers/Admin/CommandPaletteController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R06.02"
+            ],
+            "mapped_st95_requirements": [
+                "UI-05"
+            ]
+        },
+        {
+            "legacy_version": "v3.0",
+            "legacy_phase": "9 - Admin Paneli Üretkenlik & Temizlik",
+            "legacy_subphase_id": "9.2",
+            "legacy_subphase_name": "Yetim Medya (Orphan Media) Temizleyici",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Media/OrphanMediaScanner.php"
+            ],
+            "mapped_st95_tasks": [
+                "R03.05",
+                "R03.07"
+            ],
+            "mapped_st95_requirements": [
+                "DATA-07",
+                "PERF-10"
+            ]
+        },
+        {
+            "legacy_version": "v3.0",
+            "legacy_phase": "9 - Admin Paneli Üretkenlik & Temizlik",
+            "legacy_subphase_id": "9.3",
+            "legacy_subphase_name": "SEO Dostu Bakım Modu (503) + Gizli Önizleme Linki",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/MaintenanceMode.php",
+                "core/Controllers/Admin/MaintenanceAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R01.05",
+                "R01.08"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-07",
+                "SEC-12"
+            ]
+        },
+        {
+            "legacy_version": "v3.0",
+            "legacy_phase": "10 - Dağıtım Otopilotu ve Kurumsal Denetim",
+            "legacy_subphase_id": "10.1",
+            "legacy_subphase_name": "Webhook & Sosyal Medya Otopilotu",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "modules/webhooks/WebhookDispatcher.php",
+                "modules/webhooks/WebhookProvider.php",
+                "core/Controllers/Admin/WebhookAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R01.04",
+                "R03.01",
+                "R07.06"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-04",
+                "DATA-05",
+                "MOD-09"
+            ]
+        },
+        {
+            "legacy_version": "v3.0",
+            "legacy_phase": "10 - Dağıtım Otopilotu ve Kurumsal Denetim",
+            "legacy_subphase_id": "10.2",
+            "legacy_subphase_name": "Yazı Serileri (Series / Kılavuz Modu)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Content/SeriesRepository.php",
+                "core/Controllers/Admin/SeriesController.php",
+                "themes/default/templates/series.php"
+            ],
+            "mapped_st95_tasks": [
+                "R04.04"
+            ],
+            "mapped_st95_requirements": [
+                "PUB-05"
+            ]
+        },
+        {
+            "legacy_version": "v3.0",
+            "legacy_phase": "10 - Dağıtım Otopilotu ve Kurumsal Denetim",
+            "legacy_subphase_id": "10.3",
+            "legacy_subphase_name": "Kırık Dış Link Avcısı & JSON Feed",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Seo/BrokenLinkChecker.php",
+                "core/Seo/FeedGenerator.php"
+            ],
+            "mapped_st95_tasks": [
+                "R01.04",
+                "R05.05"
+            ],
+            "mapped_st95_requirements": [
+                "SEC-04",
+                "SEO-13"
+            ]
+        },
+        {
+            "legacy_version": "v3.0",
+            "legacy_phase": "10 - Dağıtım Otopilotu ve Kurumsal Denetim",
+            "legacy_subphase_id": "10.4",
+            "legacy_subphase_name": "Denetim Günlüğü (Audit Log)",
+            "legacy_tracker_status": "completed",
+            "st95_inherited_acceptance": false,
+            "verified_source_files": [
+                "core/Security/AuditLogger.php",
+                "core/Controllers/Admin/AuditAdminController.php"
+            ],
+            "mapped_st95_tasks": [
+                "R01.07"
+            ],
+            "mapped_st95_requirements": [
+                "DATA-09"
+            ]
+        }
+    ]
+}

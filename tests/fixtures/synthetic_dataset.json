@@ -1,0 +1,119 @@
+{
+  "meta": {
+    "description": "Synthetic zero-PII test fixture dataset for HiderBlog ST95 (R00.01)",
+    "synthetic_only": true,
+    "domain": "hiderblog-fixture.example.invalid"
+  },
+  "users": [
+    {
+      "username": "fixture_admin",
+      "email": "admin-fixture@example.invalid",
+      "display_name": "Fixture Admin",
+      "role": "admin",
+      "bio": "Synthetic administrator profile for automated tests."
+    },
+    {
+      "username": "fixture_editor",
+      "email": "editor-fixture@example.invalid",
+      "display_name": "Fixture Editor",
+      "role": "editor",
+      "bio": "Synthetic editorial reviewer profile."
+    },
+    {
+      "username": "fixture_author",
+      "email": "author-fixture@example.invalid",
+      "display_name": "Fixture Author",
+      "role": "author",
+      "bio": "Synthetic contributing writer profile."
+    }
+  ],
+  "taxonomies": [
+    {
+      "type": "category",
+      "lang": "tr",
+      "slug": "yazilim-mimarisi",
+      "name": "Yazılım Mimarisi",
+      "description": "Sentetik kategori açıklaması."
+    },
+    {
+      "type": "category",
+      "lang": "en",
+      "slug": "architecture",
+      "name": "Architecture",
+      "description": "Synthetic category description."
+    },
+    {
+      "type": "tag",
+      "lang": "tr",
+      "slug": "php-84",
+      "name": "PHP 8.4",
+      "description": "Sentetik etiket."
+    }
+  ],
+  "posts": [
+    {
+      "author_username": "fixture_admin",
+      "type": "post",
+      "status": "published",
+      "lang": "tr",
+      "translation_group_id": 1001,
+      "slug": "sentetik-mimari-notlari",
+      "title": "Sentetik Mimari Notları",
+      "excerpt": "Test amaçlı oluşturulmuş örnek Türkçe yazı özeti.",
+      "content": "# Sentetik Başlık\n\nBu içerik kişisel veri içermeyen sentetik test verisidir.",
+      "content_format": "markdown",
+      "seo_title": "Sentetik Mimari Notları | Test",
+      "seo_description": "Kişisel veri içermeyen sentetik SEO açıklaması.",
+      "tldr_summary": "Sentetik TL;DR özeti.",
+      "published_at": "2026-11-01 10:00:00"
+    },
+    {
+      "author_username": "fixture_editor",
+      "type": "post",
+      "status": "published",
+      "lang": "en",
+      "translation_group_id": 1001,
+      "slug": "synthetic-architecture-notes",
+      "title": "Synthetic Architecture Notes",
+      "excerpt": "Deterministic English test post excerpt.",
+      "content": "# Synthetic Heading\n\nThis content is synthetic fixture data with zero personal information.",
+      "content_format": "markdown",
+      "seo_title": "Synthetic Architecture Notes | Test",
+      "seo_description": "Deterministic synthetic SEO meta description.",
+      "tldr_summary": "Synthetic TL;DR summary.",
+      "published_at": "2026-11-01 10:00:00"
+    },
+    {
+      "author_username": "fixture_author",
+      "type": "post",
+      "status": "draft",
+      "lang": "tr",
+      "translation_group_id": null,
+      "slug": "taslak-yazi-ornegi",
+      "title": "Taslak Yazı Örneği",
+      "excerpt": "Yazar rolü taslak testi.",
+      "content": "Yazar tarafından hazırlanmış sentetik taslak.",
+      "content_format": "markdown",
+      "seo_title": null,
+      "seo_description": null,
+      "tldr_summary": null,
+      "published_at": null
+    }
+  ],
+  "comments": [
+    {
+      "post_slug": "sentetik-mimari-notlari",
+      "author_name": "Okur Örnek",
+      "author_email": "reader-fixture@example.invalid",
+      "content": "Faydalı sentetik yorum örneği.",
+      "status": "approved",
+      "ip_hash": "0000000000000000000000000000000000000000000000000000000000000001"
+    }
+  ],
+  "settings": {
+    "site_name": "HiderBlog Fixture",
+    "site_url": "https://hiderblog-fixture.example.invalid",
+    "default_locale": "tr",
+    "active_theme": "default"
+  }
+}

@@ -1,0 +1,14 @@
+﻿{
+    "ok": true,
+    "zip_path": "C:/Users/alici/OneDrive/Desktop/hiderblog2/dist/hiderblog-release-clean.zip",
+    "errors": [],
+    "perm_checks": {
+        "storage/": "0750",
+        "storage/backups/": "0750",
+        "storage/cache/": "0750",
+        "storage/logs/": "0750",
+        "storage/sessions/": "0750",
+        "core/.htaccess": "0640",
+        "storage/.htaccess": "0640"
+    }
+}

@@ -1,0 +1,464 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Core\Controllers;
+
+use Core\App;
+use Core\Config;
+use Core\Content\CommentEngine;
+use Core\Content\ContentAccessPolicy;
+use Core\Content\ContentLocker;
+use Core\Content\ContentRenderer;
+use Core\Content\ContentRepresentation;
+use Core\Content\PostRepository;
+use Core\Content\RenderedContent;
+use Core\Content\SeriesRepository;
+use Core\Content\TaxonomyRepository;
+use Core\Database;
+use Core\Enums\HttpStatus;
+use Core\Enums\PostStatus;
+use Core\Enums\TaxonomyType;
+use Core\Media\OgImageGenerator;
+use Core\MediaEngine;
+use Core\Request;
+use Core\Response;
+use Core\Security\SafetyFlags;
+use Core\SeoEngine;
+use Core\ThemeManager;
+use Modules\Ads\AdManager;
+use Modules\Ads\AdPosition;
+use Modules\Analytics\AnalyticsEngine;
+
+/**
+ * Public Frontend Controller delivering 100/100 Core Web Vitals HTML via ThemeManager,
+ * automatic LiteSpeed cache tags, and Accept: text/markdown 2026 GEO negotiation.
+ */
+final class FrontController
+{
+    public function __construct(
+        private readonly ThemeManager $themes,
+        private readonly PostRepository $posts,
+        private readonly TaxonomyRepository $taxonomies,
+        private readonly ContentRenderer $renderer,
+        private readonly MediaEngine $media,
+        private readonly SeoEngine $seo,
+        private readonly CommentEngine $comments,
+        private readonly AnalyticsEngine $analytics,
+        private readonly AdManager $ads,
+        private readonly ContentLocker $locker,
+        private readonly OgImageGenerator $og,
+        private readonly Database $db,
+        private readonly Config $config,
+        private readonly App $app,
+        private readonly SeriesRepository $series,
+        private readonly ?ContentAccessPolicy $accessPolicy = null,
+    ) {}
+
+    public function homeDefault(Request $request): Response
+    {
+        return $this->renderHome($request, $this->config->defaultLocale);
+    }
+
+    public function homeLang(Request $request): Response
+    {
+        $lang = strtolower((string) $request->routeParam('lang', $this->config->defaultLocale));
+        if (!in_array($lang, $this->configuredLocales(), true)) {
+            return $this->seo->handleFallback($request);
+        }
+
+        return $this->renderHome($request, $lang);
+    }
+
+    public function single(Request $request): Response
+    {
+        $lang = strtolower((string) $request->routeParam('lang', $this->config->defaultLocale));
+        $slug = strtolower((string) $request->routeParam('slug', ''));
+
+        $post = $this->posts->findBySlug($lang, $slug, PostStatus::PUBLISHED);
+        if ($post === null) {
+            return $this->seo->handleFallback($request);
+        }
+
+        $policy = $this->accessPolicy ?? ($this->app->has(ContentAccessPolicy::class) ? $this->app->make(ContentAccessPolicy::class) : null);
+        $representation = $request->wantsMarkdown ? ContentRepresentation::MARKDOWN : ContentRepresentation::HTML;
+        $decision = $policy?->resolve(null, $post, $representation, [
+            'request' => $request,
+            'app' => $this->app,
+        ]);
+
+        $isLockedPost = $this->locker->isPostLocked($post);
+        $hasAccess = $decision !== null ? $decision->hasAccess : (!$isLockedPost || $this->locker->canAccess($post, $request, $this->app));
+
+        // 2026 GEO: Serve clean Markdown when AI bots send Accept: text/markdown
+        if ($request->wantsMarkdown && $this->seo->isMarkdownEndpointEnabled) {
+            if ($decision !== null && $decision->level->isDeny()) {
+                return SafetyFlags::fromConfig($this->config)->blockedResponse(
+                    SafetyFlags::ALLOW_LOCKED_PRIVATE_EXPORTS,
+                    false,
+                    'Korumalı/kilitli içerik için Markdown çıktısı erişim yetkisi veya politika onayı olmadan sunulamaz.',
+                );
+            }
+            if ($decision === null && $isLockedPost && (!$hasAccess || !SafetyFlags::fromConfig($this->config)->lockedPrivateExportsAllowed())) {
+                return SafetyFlags::fromConfig($this->config)->blockedResponse(
+                    SafetyFlags::ALLOW_LOCKED_PRIVATE_EXPORTS,
+                    false,
+                    'Korumalı/kilitli içerik için Markdown çıktısı erişim yetkisi veya politika onayı olmadan sunulamaz.',
+                );
+            }
+
+            $mdRes = Response::markdown($this->seo->renderPostAsMarkdown($post, $decision))
+                ->withHeader('Vary', 'Accept');
+
+            if ($isLockedPost || ($decision !== null && $decision->cacheScope->isPrivateNoStore())) {
+                return $mdRes->withNoCache();
+            }
+
+            return $mdRes
+                ->withCacheControl(3600)
+                ->withLiteSpeedCache(3600, ['post:' . (int) $post['id'], 'markdown']);
+        }
+
+        $postId = (int) $post['id'];
+        $tocTitle = $lang === 'en' ? 'Table of Contents' : 'İçindekiler';
+        $visitorDevice = $this->ads->detectDevice($request);
+        $postType = (string) ($post['type'] ?? 'post');
+
+        $rendered = $this->renderer->render(
+            (string) ($post['content'] ?? ''),
+            (string) ($post['content_format'] ?? 'markdown'),
+            [
+                'toc_title' => $tocTitle,
+                'min_toc_headings' => 2,
+                'context' => [
+                    'surface' => 'frontend',
+                    'inject_ads' => $hasAccess,
+                    'post_id' => $postId,
+                    'post_type' => $postType,
+                    'lang' => $lang,
+                    'device' => $visitorDevice,
+                ],
+            ],
+        );
+
+        if ($isLockedPost && !$hasAccess) {
+            $gatedHtml = $this->locker->applyGateToHtml($rendered->html, $post, $request);
+            $rendered = new RenderedContent(
+                html: $gatedHtml,
+                tocHtml: '',
+                tocItems: [],
+                wordCount: $rendered->wordCount,
+                readingTimeMinutes: $rendered->readingTimeMinutes,
+            );
+        } else {
+            $cleanedHtml = $this->locker->stripMarker($rendered->html);
+            if ($cleanedHtml !== $rendered->html) {
+                $rendered = new RenderedContent(
+                    html: $cleanedHtml,
+                    tocHtml: $rendered->tocHtml,
+                    tocItems: $rendered->tocItems,
+                    wordCount: $rendered->wordCount,
+                    readingTimeMinutes: $rendered->readingTimeMinutes,
+                );
+            }
+        }
+        $sidebarAdsHtml = $this->ads->renderSidebar($visitorDevice);
+
+        $featuredId = (int) ($post['featured_image_id'] ?? 0);
+        $featuredMedia = $featuredId > 0 ? $this->media->findById($featuredId) : null;
+        $heroPicture = $featuredMedia !== null
+            ? $featuredMedia->renderPicture(isLcp: true, sizes: '(max-width: 768px) 100vw, 760px')
+            : '';
+
+        $primaryCat = null;
+        foreach (($post['taxonomies'] ?? []) as $t) {
+            if (($t['type'] ?? '') === TaxonomyType::CATEGORY->value) {
+                $primaryCat = $t;
+                break;
+            }
+        }
+
+        $useDynamicOg = $this->og->shouldUseForPost($featuredMedia !== null);
+        $headImageUrl = $useDynamicOg ? $this->og->urlForPost($post) : $featuredMedia?->path;
+
+        $headOptions = [
+            'category' => $primaryCat,
+            'image_url' => $headImageUrl,
+            'word_count' => $rendered->wordCount,
+        ];
+        if ($useDynamicOg) {
+            $headOptions['og_image_width'] = OgImageGenerator::WIDTH;
+            $headOptions['og_image_height'] = OgImageGenerator::HEIGHT;
+        }
+        $headTags = $this->seo->renderHeadTags($post, $headOptions);
+
+        $approvedComments = ($post['type'] ?? 'post') === 'post'
+            ? $this->comments->approvedForPost($postId)
+            : [];
+        $commentFormHtml = ($post['type'] ?? 'post') === 'post'
+            ? $this->comments->renderCommentForm($postId, '/comments')
+            : '';
+        $seriesNav = $this->series->buildNavigationContext($post);
+
+        $html = $this->themes->render('templates/single.php', [
+            'lang' => $lang,
+            'locales' => $this->configuredLocales(),
+            'siteName' => $this->seo->siteName,
+            'navCategories' => $this->navCategories($lang),
+            'headTags' => $headTags,
+            'post' => $post,
+            'rendered' => $rendered,
+            'heroPicture' => $heroPicture,
+            'seriesNav' => $seriesNav,
+            'comments' => $approvedComments,
+            'commentFormHtml' => $commentFormHtml,
+            'commentSubmitted' => $request->queryParam('comment') === 'submitted',
+            'paywallUnlocked' => $isLockedPost && $hasAccess && $request->queryParam('unlocked') === '1',
+            'sidebarAdsHtml' => $sidebarAdsHtml,
+            'analyticsBeacon' => $this->analytics->renderBeaconSnippet($postId),
+        ]);
+
+        $varyHeader = $this->ads->shouldVaryByDevice()
+            ? 'Accept, User-Agent, Sec-CH-UA-Mobile'
+            : 'Accept';
+
+        $response = Response::html($html, HttpStatus::OK)
+            ->withHeader('Vary', $varyHeader);
+
+        // Never cache locked/paywalled posts in public static cache (protects custom paywall hooks, cookies & fresh unlock tokens)
+        if ($isLockedPost) {
+            return $response->withNoCache();
+        }
+
+        $tags = ['post:' . $postId, 'lang:' . $lang];
+        if (!empty($post['series_id'])) {
+            $tags[] = 'series:' . (int) $post['series_id'];
+        }
+
+        return $response
+            ->withCacheControl(3600)
+            ->withLiteSpeedCache(3600, $tags);
+    }
+
+    public function categoryArchive(Request $request): Response
+    {
+        return $this->renderTaxonomyArchive($request, TaxonomyType::CATEGORY);
+    }
+
+    public function tagArchive(Request $request): Response
+    {
+        return $this->renderTaxonomyArchive($request, TaxonomyType::TAG);
+    }
+
+    public function seriesArchive(Request $request): Response
+    {
+        $lang = strtolower((string) $request->routeParam('lang', $this->config->defaultLocale));
+        if (!in_array($lang, $this->configuredLocales(), true)) {
+            return $this->seo->handleFallback($request);
+        }
+
+        $slug = strtolower((string) $request->routeParam('slug', ''));
+        $series = $this->series->findBySlug($slug);
+        if ($series === null) {
+            return $this->seo->handleFallback($request);
+        }
+
+        $seriesId = (int) $series['id'];
+        $chapters = $this->series->postsInSeries($seriesId, publishedOnly: true, lang: $lang);
+        if ($chapters === []) {
+            $chapters = $this->series->postsInSeries($seriesId, publishedOnly: true, lang: null);
+        }
+
+        $e = static fn(string $v): string => Response::escape($v);
+        $siteName = $this->seo->siteName;
+        $seriesTitle = (string) $series['title'];
+        $seriesDesc = trim((string) ($series['description'] ?? ''));
+        $canonical = $this->seo->siteUrl . '/' . $lang . '/series/' . (string) $series['slug'];
+
+        $headTags = '<title>' . $e($seriesTitle . ' | ' . $siteName) . '</title>' . "\n"
+            . ($seriesDesc !== '' ? '<meta name="description" content="' . $e(mb_substr($seriesDesc, 0, 320)) . '">' . "\n" : '')
+            . '<link rel="canonical" href="' . $e($canonical) . '">';
+
+        $visitorDevice = $this->ads->detectDevice($request);
+        $sidebarAdsHtml = $this->ads->renderSidebar($visitorDevice);
+
+        $html = $this->themes->render('templates/series.php', [
+            'lang' => $lang,
+            'locales' => $this->configuredLocales(),
+            'siteName' => $siteName,
+            'navCategories' => $this->navCategories($lang),
+            'headTags' => $headTags,
+            'series' => $series,
+            'chapters' => $chapters,
+            'cardPictures' => $this->renderCardPictures($chapters),
+            'sidebarAdsHtml' => $sidebarAdsHtml,
+            'analyticsBeacon' => $this->analytics->renderBeaconSnippet(null),
+        ]);
+
+        $response = Response::html($html, HttpStatus::OK)
+            ->withCacheControl(1800)
+            ->withLiteSpeedCache(1800, ['series', 'series:' . $seriesId, 'lang:' . $lang]);
+
+        if ($this->ads->shouldVaryByDevice(AdPosition::SIDEBAR)) {
+            $response = $response->withHeader('Vary', 'User-Agent, Sec-CH-UA-Mobile');
+        }
+
+        return $response;
+    }
+
+    public function asset(Request $request): Response
+    {
+        $path = (string) $request->routeParam('path', '');
+        $response = $this->themes->serveAsset($path);
+
+        return $response ?? Response::error(HttpStatus::NOT_FOUND, 'Tema dosyası bulunamadı.');
+    }
+
+    private function renderHome(Request $request, string $lang): Response
+    {
+        $page = max(1, (int) ($request->queryParam('page') ?? 1));
+        $listing = $this->posts->list([
+            'type' => 'post',
+            'status' => PostStatus::PUBLISHED->value,
+            'lang' => $lang,
+        ], $page, 12);
+
+        $cardPictures = $this->renderCardPictures($listing['items']);
+        $siteName = $this->seo->siteName;
+        $siteDesc = $this->seo->setting('site_description', $siteName . ' — Modern yayın ve bilgi platformu.');
+        $canonical = $this->seo->siteUrl . '/' . $lang;
+
+        $e = static fn(string $v): string => Response::escape($v);
+        $siteUrl = $this->seo->siteUrl;
+        $headTags = '<title>' . $e($siteName) . '</title>' . "\n"
+            . '<meta name="description" content="' . $e($siteDesc) . '">' . "\n"
+            . '<link rel="canonical" href="' . $e($canonical) . '">' . "\n"
+            . '<link rel="alternate" type="application/rss+xml" title="' . $e($siteName . ' RSS') . '" href="' . $e($siteUrl . '/' . $lang . '/feed.xml') . '">' . "\n"
+            . '<link rel="alternate" type="application/feed+json" title="' . $e($siteName . ' JSON Feed') . '" href="' . $e($siteUrl . '/' . $lang . '/feed.json') . '">';
+
+        $visitorDevice = $this->ads->detectDevice($request);
+        $sidebarAdsHtml = $this->ads->renderSidebar($visitorDevice);
+
+        $html = $this->themes->render('templates/home.php', [
+            'lang' => $lang,
+            'locales' => $this->configuredLocales(),
+            'siteName' => $siteName,
+            'siteDescription' => $siteDesc,
+            'navCategories' => $this->navCategories($lang),
+            'headTags' => $headTags,
+            'listing' => $listing,
+            'cardPictures' => $cardPictures,
+            'sidebarAdsHtml' => $sidebarAdsHtml,
+            'analyticsBeacon' => $this->analytics->renderBeaconSnippet(null),
+        ]);
+
+        $response = Response::html($html, HttpStatus::OK)
+            ->withCacheControl(1800)
+            ->withLiteSpeedCache(1800, ['home', 'lang:' . $lang]);
+
+        if ($this->ads->shouldVaryByDevice(AdPosition::SIDEBAR)) {
+            $response = $response->withHeader('Vary', 'User-Agent, Sec-CH-UA-Mobile');
+        }
+
+        return $response;
+    }
+
+    private function renderTaxonomyArchive(Request $request, TaxonomyType $type): Response
+    {
+        $lang = strtolower((string) $request->routeParam('lang', $this->config->defaultLocale));
+        $slug = strtolower((string) $request->routeParam('slug', ''));
+        $taxonomy = $this->taxonomies->findBySlug($type, $lang, $slug);
+
+        if ($taxonomy === null) {
+            return $this->seo->handleFallback($request);
+        }
+
+        $page = max(1, (int) ($request->queryParam('page') ?? 1));
+        $taxId = (int) $taxonomy['id'];
+
+        $listing = $this->db->table('posts', 'p')
+            ->select('p.id', 'p.lang', 'p.slug', 'p.title', 'p.excerpt', 'p.tldr_summary', 'p.featured_image_id', 'p.published_at')
+            ->join('post_taxonomies', 'p.id', '=', 'pt.post_id', 'INNER', 'pt')
+            ->where('pt.taxonomy_id', $taxId)
+            ->where('p.status', PostStatus::PUBLISHED->value)
+            ->where('p.type', 'post')
+            ->orderBy('p.published_at', 'DESC')
+            ->paginate($page, 12);
+
+        $e = static fn(string $v): string => Response::escape($v);
+        $siteName = $this->seo->siteName;
+        $headTags = '<title>' . $e((string) $taxonomy['name'] . ' | ' . $siteName) . '</title>';
+
+        $visitorDevice = $this->ads->detectDevice($request);
+        $sidebarAdsHtml = $this->ads->renderSidebar($visitorDevice);
+
+        $html = $this->themes->render('templates/taxonomy.php', [
+            'lang' => $lang,
+            'locales' => $this->configuredLocales(),
+            'siteName' => $siteName,
+            'navCategories' => $this->navCategories($lang),
+            'headTags' => $headTags,
+            'taxonomy' => $taxonomy,
+            'listing' => $listing,
+            'cardPictures' => $this->renderCardPictures($listing['items']),
+            'sidebarAdsHtml' => $sidebarAdsHtml,
+            'analyticsBeacon' => $this->analytics->renderBeaconSnippet(null),
+        ]);
+
+        $response = Response::html($html, HttpStatus::OK)
+            ->withCacheControl(1800)
+            ->withLiteSpeedCache(1800, ['taxonomies', 'lang:' . $lang]);
+
+        if ($this->ads->shouldVaryByDevice(AdPosition::SIDEBAR)) {
+            $response = $response->withHeader('Vary', 'User-Agent, Sec-CH-UA-Mobile');
+        }
+
+        return $response;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $items
+     * @return array<int, string>
+     */
+    private function renderCardPictures(array $items): array
+    {
+        $map = [];
+        foreach ($items as $idx => $item) {
+            $fid = (int) ($item['featured_image_id'] ?? 0);
+            if ($fid <= 0) {
+                continue;
+            }
+            $pic = $this->media->renderPictureById(
+                $fid,
+                isLcp: $idx === 0,
+                sizes: '(max-width: 640px) 100vw, 360px',
+            );
+            if ($pic !== '') {
+                $map[(int) $item['id']] = $pic;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function navCategories(string $lang): array
+    {
+        return array_slice($this->taxonomies->list(TaxonomyType::CATEGORY, $lang), 0, 6);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function configuredLocales(): array
+    {
+        $locales = array_values(array_filter(
+            $this->config->array('app.locales', ['tr', 'en']),
+            static fn(mixed $v): bool => is_string($v) && $v !== '',
+        ));
+
+        return $locales !== [] ? $locales : ['tr', 'en'];
+    }
+}

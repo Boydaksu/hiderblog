@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * @var array<string, mixed> $post
+ * @var \Core\Content\RenderedContent $rendered
+ * @var string $heroPicture
+ * @var list<array<string, mixed>> $comments
+ * @var string $commentFormHtml
+ * @var bool $commentSubmitted
+ * @var string $sidebarAdsHtml
+ * @var string $lang
+ * @var callable $e
+ */
+$tldr = trim((string) ($post['tldr_summary'] ?? ''));
+/** @var list<array<string, mixed>> $taxonomies */
+$taxonomies = is_array($post['taxonomies'] ?? null) ? $post['taxonomies'] : [];
+/** @var array<string, array<string, mixed>> $translations */
+$translations = is_array($post['translations'] ?? null) ? $post['translations'] : [];
+$hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
+?>
+<?php if ($hasSidebar): ?><div class="wrap with-sidebar"><?php endif; ?>
+<article class="<?= $hasSidebar ? 'article-main' : 'wrap-narrow' ?>">
+<nav class="breadcrumb" aria-label="Gezinme">
+<a href="/<?= $e($lang ?? 'tr') ?>"><?= ($lang ?? 'tr') === 'en' ? 'Home' : 'Ana Sayfa' ?></a>
+<span>/</span>
+<span><?= $e((string) $post['title']) ?></span>
+</nav>
+
+<header class="article-header">
+<h1><?= $e((string) $post['title']) ?></h1>
+<div class="meta-row">
+<span><?= $e((string) ($post['author_name'] ?? 'Editör')) ?></span>
+<?php if (!empty($post['published_at'])): ?>
+<span>&bull;</span>
+<time datetime="<?= $e((string) $post['published_at']) ?>"><?= $e(substr((string) $post['published_at'], 0, 10)) ?></time>
+<?php endif; ?>
+<span>&bull;</span>
+<span>~<?= (int) $rendered->readingTimeMinutes ?> <?= ($lang ?? 'tr') === 'en' ? 'min read' : 'dk okuma' ?></span>
+<?php if (count($translations) > 1): ?>
+<span>&bull;</span>
+<?php foreach ($translations as $tLang => $tRow): ?>
+<?php if ((string) $tLang !== (string) $post['lang'] && ($tRow['status'] ?? '') === 'published'): ?>
+<a href="/<?= $e((string) $tLang) ?>/<?= $e((string) $tRow['slug']) ?>" class="lang-pill"><?= $e(strtoupper((string) $tLang)) ?></a>
+<?php endif; ?>
+<?php endforeach; ?>
+<?php endif; ?>
+</div>
+</header>
+
+<?php if ($heroPicture !== ''): ?>
+<div class="article-hero-media"><?= $heroPicture ?></div>
+<?php endif; ?>
+
+<?php if (!empty($paywallUnlocked)): ?>
+<div class="hb-paywall-unlocked-banner" role="status"><?= ($lang ?? 'tr') === 'en' ? 'Content unlocked! Enjoy the full article.' : 'İçerik kilidi açıldı! Yazının tamamını okuyabilirsiniz.' ?></div>
+<?php endif; ?>
+
+<?php if ($tldr !== ''): ?>
+<aside class="tldr-box"><strong>TL;DR:</strong> <?= $e($tldr) ?></aside>
+<?php endif; ?>
+
+<?php if (is_array($seriesNav ?? null) && !empty($seriesNav['top_html'])): ?>
+<?= (string) $seriesNav['top_html'] ?>
+<?php endif; ?>
+
+<?= $rendered->tocHtml ?>
+
+<div class="prose">
+<?= $rendered->html ?>
+</div>
+
+<?php if ($taxonomies !== []): ?>
+<div class="tag-row">
+<?php foreach ($taxonomies as $tax): ?>
+<?php $seg = ($tax['type'] ?? 'category') === 'tag' ? 'tag' : 'category'; ?>
+<a href="/<?= $e((string) $tax['lang']) ?>/<?= $seg ?>/<?= $e((string) $tax['slug']) ?>" class="tag-chip">#<?= $e((string) $tax['name']) ?></a>
+<?php endforeach; ?>
+</div>
+<?php endif; ?>
+
+<?php if (is_array($seriesNav ?? null) && !empty($seriesNav['bottom_html'])): ?>
+<?= (string) $seriesNav['bottom_html'] ?>
+<?php endif; ?>
+
+<?php if (($post['type'] ?? 'post') === 'post'): ?>
+<section class="comments-section" id="comments">
+<h2><?= ($lang ?? 'tr') === 'en' ? 'Comments' : 'Yorumlar' ?> (<?= count($comments) ?>)</h2>
+<?php if (!empty($commentSubmitted)): ?>
+<div class="tldr-box"><?= ($lang ?? 'tr') === 'en' ? 'Your comment has been received and awaits moderation.' : 'Yorumunuz alındı, yönetici onayından sonra yayınlanacaktır.' ?></div>
+<?php endif; ?>
+
+<?php foreach ($comments as $comment): ?>
+<div class="comment-item">
+<div class="meta-row"><strong><?= $e((string) $comment['author_name']) ?></strong><span><?= $e(substr((string) ($comment['created_at'] ?? ''), 0, 16)) ?></span></div>
+<p style="margin:.45rem 0 0"><?= nl2br($e((string) $comment['content']), false) ?></p>
+<?php if (!empty($comment['replies'])): ?>
+<div class="comment-replies">
+<?php foreach ($comment['replies'] as $reply): ?>
+<div class="comment-item">
+<div class="meta-row"><strong><?= $e((string) $reply['author_name']) ?></strong><span><?= $e(substr((string) ($reply['created_at'] ?? ''), 0, 16)) ?></span></div>
+<p style="margin:.45rem 0 0"><?= nl2br($e((string) $reply['content']), false) ?></p>
+</div>
+<?php endforeach; ?>
+</div>
+<?php endif; ?>
+</div>
+<?php endforeach; ?>
+
+<?= $commentFormHtml ?>
+</section>
+<?php endif; ?>
+</article>
+<?php if ($hasSidebar): ?>
+<div class="sidebar-col"><?= $sidebarAdsHtml ?></div>
+</div>
+<?php endif; ?>

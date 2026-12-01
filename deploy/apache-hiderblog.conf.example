@@ -1,0 +1,47 @@
+# ==============================================================================
+# HiderBlog Apache 2.4 / LiteSpeed VirtualHost Example (ST95 R01.06 / SEC-06, SEC-10)
+# Point DocumentRoot exclusively to /var/www/hiderblog/public.
+# ==============================================================================
+
+<VirtualHost *:80>
+    ServerName example.com
+    ServerAlias www.example.com
+    RewriteEngine On
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName example.com
+    ServerAlias www.example.com
+    DocumentRoot /var/www/hiderblog/public
+
+    SSLEngine on
+    SSLCertificateFile    /etc/letsencrypt/live/example.com/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/example.com/privkey.pem
+
+    <Directory /var/www/hiderblog/public>
+        AllowOverride All
+        Options -Indexes +FollowSymLinks
+        Require all granted
+    </Directory>
+
+    # Explicitly disable script execution inside public/uploads
+    <Directory /var/www/hiderblog/public/uploads>
+        AllowOverride All
+        Options -ExecCGI -Indexes -Includes
+        <IfModule mod_php.c>
+            php_flag engine off
+        </IfModule>
+        <FilesMatch "\.(?i:php[0-9]?|phtml|phar|cgi|pl|py|rb|sh|asp|aspx|jsp|shtml|htaccess)$">
+            Require all denied
+        </FilesMatch>
+    </Directory>
+
+    # Belt-and-suspenders denial on private parent directories
+    <DirectoryMatch "^/var/www/hiderblog/(core|storage|modules|plugins|themes|build|tools|tests|deploy)">
+        Require all denied
+    </DirectoryMatch>
+
+    # Optional cPanel sibling layout override:
+    # SetEnv HIDERBLOG_PRIVATE_ROOT /home/USER/private
+</VirtualHost>

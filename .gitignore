@@ -1,0 +1,60 @@
+# ============================================================================
+# HiderBlog Source Control Boundary (ST95 R00.01 / SEC-05)
+# Runtime configuration, databases, sessions, caches, backups, logs, uploads,
+# local private backups, and build artifacts MUST NOT be committed.
+# ============================================================================
+
+# Live configuration (keep config.example.php tracked)
+/config.php
+
+# Runtime storage (preserve directory structure & .htaccess / .gitkeep only)
+/storage/*
+!/storage/.htaccess
+!/storage/backups/
+/storage/backups/*
+!/storage/backups/.gitkeep
+!/storage/cache/
+/storage/cache/*
+!/storage/cache/.gitkeep
+!/storage/logs/
+/storage/logs/*
+!/storage/logs/.gitkeep
+!/storage/sessions/
+/storage/sessions/*
+!/storage/sessions/.gitkeep
+
+# Runtime public uploads and static mirror cache
+/public/uploads/*
+!/public/uploads/.gitkeep
+/public/cache/
+
+# Database, secret, backup, and log extensions anywhere
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.hbenc
+*.key
+*.pem
+*.env
+*.env.*
+*.log
+
+# Local private working backups and generated release artifacts
+/.local-private/
+/dist/
+/*.zip
+/vendor/
+/node_modules/
+
+# OS and IDE artifacts
+__MACOSX/
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.tmp
+*.bak

@@ -1,0 +1,17 @@
+{
+  "name": "hiderblog/hiderblog",
+  "description": "HiderBlog modular PHP 8.4+ publishing engine (zero production install dependency; dev/build toolchain governed by ADR-0002)",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "php": ">=8.4"
+  },
+  "scripts": {
+    "lint": "php tools/test_runner.php --only=lint",
+    "test": "php tools/test_runner.php",
+    "sbom": "php tools/generate_sbom_and_assets.php --json",
+    "secret-scan": "php tools/secret_scan.php --target=. --mode=source",
+    "release:build": "php tools/build_clean_release.php",
+    "release:verify": "php tools/verify_release_zip.php"
+  }
+}

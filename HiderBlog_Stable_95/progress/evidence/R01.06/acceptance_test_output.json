@@ -1,0 +1,153 @@
+﻿{
+    "ok": true,
+    "suite": "R01.06",
+    "requirements": [
+        "SEC-06",
+        "SEC-10"
+    ],
+    "passed": 28,
+    "failed": 0,
+    "total": 28,
+    "checks": [
+        {
+            "name": "sec06_apache_litespeed_uploads_exec_disabled",
+            "ok": true,
+            "detail": "public/uploads/.htaccess and public/.htaccess disable PHP/CGI execution in uploads"
+        },
+        {
+            "name": "sec06_nginx_server_template_complete",
+            "ok": true,
+            "detail": "Nginx configuration template denies internal dirs, uploads scripts, and restricts PHP entrypoints"
+        },
+        {
+            "name": "sec06_apache_vhost_and_cpanel_sibling_docs",
+            "ok": true,
+            "detail": "Apache VirtualHost example and cPanel sibling deployment guide present"
+        },
+        {
+            "name": "sec06_profile_standard_public",
+            "ok": true,
+            "detail": "{\"base_path\":\"C:\\/Users\\/alici\\/AppData\\/Local\\/Temp\\/hb_r01_06_14ed718076\\/prof_standard\",\"public_path\":\"C:\\/Users\\/alici\\/AppData\\/Local\\/Temp\\/hb_r01_06_14ed718076\\/prof_standard\\/public\",\"profile\":\"standard_public\"}"
+        },
+        {
+            "name": "sec06_profile_cpanel_sibling",
+            "ok": true,
+            "detail": "{\"base_path\":\"C:\\/Users\\/alici\\/AppData\\/Local\\/Temp\\/hb_r01_06_14ed718076\\/prof_cpanel\\/private\",\"public_path\":\"C:\\/Users\\/alici\\/AppData\\/Local\\/Temp\\/hb_r01_06_14ed718076\\/prof_cpanel\\/public_html\",\"profile\":\"cpanel_sibling\"}"
+        },
+        {
+            "name": "sec06_profile_explicit_env_override",
+            "ok": true,
+            "detail": "{\"base_path\":\"C:\\/Users\\/alici\\/AppData\\/Local\\/Temp\\/hb_r01_06_14ed718076\\/prof_standard\",\"public_path\":\"C:\\/Users\\/alici\\/AppData\\/Local\\/Temp\\/hb_r01_06_14ed718076\\/prof_cpanel\\/public_html\",\"profile\":\"env_override\"}"
+        },
+        {
+            "name": "sec06_setup_token_provisioned",
+            "ok": true,
+            "detail": "Provisioned token verifies in constant time and rejects mismatched tokens"
+        },
+        {
+            "name": "sec06_install_rejects_invalid_setup_token",
+            "ok": true,
+            "detail": "{\"ok\":false,\"errors\":{\"_setup_token\":\"Tek kullan\\u0131ml\\u0131k kurulum token\\u0131 eksik veya ge\\u00e7ersiz.\"}}"
+        },
+        {
+            "name": "sec06_install_completes_after_partial_db_and_consumes_token",
+            "ok": true,
+            "detail": "{\"ok\":true,\"admin_path\":\"\\/yonetim-r0106\",\"admin_url\":\"https:\\/\\/blog.example.test\\/yonetim-r0106\",\"indexnow_key\":\"ce6d3db269c2e75b5b0bb56b60c26427\",\"tables_executed\":23,\"self_destructed\":true,\"warnings\":[]}"
+        },
+        {
+            "name": "sec06_reinstall_blocked_after_completion",
+            "ok": true,
+            "detail": "Second install rejected"
+        },
+        {
+            "name": "sec06_http_install_php_returns_403_once_installed",
+            "ok": true,
+            "detail": "status=403"
+        },
+        {
+            "name": "sec06_install_lock_survives_missing_config",
+            "ok": true,
+            "detail": ".installed.lock enforces fail-closed lock"
+        },
+        {
+            "name": "sec06_cpanel_sibling_install_isolates_secrets",
+            "ok": true,
+            "detail": "Sibling install kept config & sqlite in private/ and paths.public pointing to public_html/"
+        },
+        {
+            "name": "sec06_ephemeral_port_allocated",
+            "ok": true,
+            "detail": "port=52770"
+        },
+        {
+            "name": "sec06_live_sibling_server_started",
+            "ok": true,
+            "detail": "http://127.0.0.1:52770"
+        },
+        {
+            "name": "sec06_live_sibling_home_200_with_csp",
+            "ok": true,
+            "detail": "status=200"
+        },
+        {
+            "name": "sec06_live_sensitive_and_upload_php_probes_403",
+            "ok": true,
+            "detail": "/config.php=403, /config.example.php=403, /.env=403, /core/App.php=403, /storage/database.sqlite=403, /cron.php=403, /.git/config=403, /uploads/probe.php=403, /uploads/.user.ini=403, /uploads/.env=403, /uploads/test.pht=403, /install.php=403"
+        },
+        {
+            "name": "sec10_live_cache_hit_header_parity",
+            "ok": true,
+            "detail": "Dynamic vs cached HTTP responses emit identical CSP and baseline security headers"
+        },
+        {
+            "name": "sec10_test_site_installed",
+            "ok": true,
+            "detail": "{\"ok\":true,\"admin_path\":\"\\/yonetim-sec10\",\"admin_url\":\"https:\\/\\/blog.example.com\\/yonetim-sec10\",\"indexnow_key\":\"13c1223cabf7d89eecb4ec341bbf0e60\",\"tables_executed\":23,\"self_destructed\":false,\"warnings\":[]}"
+        },
+        {
+            "name": "sec10_trusted_host_allowlist_and_injection_blocked",
+            "ok": true,
+            "detail": "good=200 wild=200 evil=400 mal=400"
+        },
+        {
+            "name": "sec10_admin_over_http_blocked_https_allowed",
+            "ok": true,
+            "detail": "Plain HTTP admin GET/POST denied with 403; HTTPS admin login returns 200"
+        },
+        {
+            "name": "sec10_explicit_force_https_admin_blocks_loopback_http",
+            "ok": true,
+            "detail": "Explicit force_https_admin=true rejects loopback plain HTTP admin access"
+        },
+        {
+            "name": "sec10_remote_client_cannot_bypass_https_via_localhost_host_spoof",
+            "ok": true,
+            "detail": "Remote REMOTE_ADDR spoofing Host: localhost over HTTP denied with 403"
+        },
+        {
+            "name": "sec06_direct_install_entrypoint_enforces_https_on_remote_http",
+            "ok": true,
+            "detail": "Direct public/install.php entrypoint rejects remote HTTP access with 403 (status=403)"
+        },
+        {
+            "name": "sec10_admin_nonce_csp_and_public_hash_csp_separation",
+            "ok": true,
+            "detail": "Admin uses per-request script nonce; Public uses deterministic SHA-256 hashes (no script unsafe-inline)"
+        },
+        {
+            "name": "sec10_hsts_excludes_subdomains_until_explicitly_enabled",
+            "ok": true,
+            "detail": "HSTS=max-age=31536000; omitted on plain HTTP"
+        },
+        {
+            "name": "sec10_csp_report_only_transition_and_cache_hit_parity",
+            "ok": true,
+            "detail": "roMiss_xcache=HIT roHit_xcache=HIT roHit_csp=null roHit_ro=default-src 'self'; base-uri 'self'; form-action 'self'; fra xfo=DENY hsts=max-age=63072000; includeSubDomains"
+        },
+        {
+            "name": "sec10_csp_report_only_to_enforce_transition_on_cached_page",
+            "ok": true,
+            "detail": "enfHit_xcache=HIT csp=set ro=null xfo=SAMEORIGIN hsts=max-age=31536000"
+        }
+    ]
+}

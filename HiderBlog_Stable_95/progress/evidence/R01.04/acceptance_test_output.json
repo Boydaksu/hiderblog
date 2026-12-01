@@ -1,0 +1,343 @@
+﻿{
+    "ok": true,
+    "total": 67,
+    "passed": 67,
+    "failed": 0,
+    "assertions": [
+        {
+            "id": "sec04_fail_closed_when_outbound_http_disabled",
+            "pass": true,
+            "detail": "Flag: safety.allow_outbound_http"
+        },
+        {
+            "id": "sec04_tls_disable_rejected",
+            "pass": true,
+            "detail": "tls_verification_required"
+        },
+        {
+            "id": "sec04_userinfo_url_rejected",
+            "pass": true,
+            "detail": "invalid_url"
+        },
+        {
+            "id": "sec04_bad_scheme_rejected_file",
+            "pass": true,
+            "detail": "file:///etc/passwd => scheme_not_allowed"
+        },
+        {
+            "id": "sec04_bad_scheme_rejected_gopher",
+            "pass": true,
+            "detail": "gopher://127.0.0.1:6379/_INFO => scheme_not_allowed"
+        },
+        {
+            "id": "sec04_bad_scheme_rejected_ftp",
+            "pass": true,
+            "detail": "ftp://example.com/a => scheme_not_allowed"
+        },
+        {
+            "id": "sec04_bad_scheme_rejected_phar",
+            "pass": true,
+            "detail": "phar://evil.phar => scheme_not_allowed"
+        },
+        {
+            "id": "sec04_disallowed_port_rejected_22",
+            "pass": true,
+            "detail": "port_not_allowed"
+        },
+        {
+            "id": "sec04_disallowed_port_rejected_3306",
+            "pass": true,
+            "detail": "port_not_allowed"
+        },
+        {
+            "id": "sec04_disallowed_port_rejected_6379",
+            "pass": true,
+            "detail": "port_not_allowed"
+        },
+        {
+            "id": "sec04_disallowed_port_rejected_8080",
+            "pass": true,
+            "detail": "port_not_allowed"
+        },
+        {
+            "id": "sec04_disallowed_port_rejected_9200",
+            "pass": true,
+            "detail": "port_not_allowed"
+        },
+        {
+            "id": "sec04_host_allowlist_blocks_unlisted",
+            "pass": true,
+            "detail": "host_not_allowed"
+        },
+        {
+            "id": "sec04_host_allowlist_permits_wildcard_match",
+            "pass": true,
+            "detail": "Status: 200"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv4_loopback_1",
+            "pass": true,
+            "detail": "127.0.0.1"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv4_loopback_2",
+            "pass": true,
+            "detail": "127.255.255.254"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv4_rfc1918_10",
+            "pass": true,
+            "detail": "10.0.0.1"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv4_rfc1918_172",
+            "pass": true,
+            "detail": "172.16.45.2"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv4_rfc1918_192",
+            "pass": true,
+            "detail": "192.168.1.10"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv4_metadata_aws",
+            "pass": true,
+            "detail": "169.254.169.254"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv4_cgnat",
+            "pass": true,
+            "detail": "100.64.0.1"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv4_current_net",
+            "pass": true,
+            "detail": "0.0.0.0"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv4_benchmark",
+            "pass": true,
+            "detail": "198.18.0.1"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv4_multicast",
+            "pass": true,
+            "detail": "224.0.0.1"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv4_broadcast",
+            "pass": true,
+            "detail": "255.255.255.255"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv6_loopback",
+            "pass": true,
+            "detail": "::1"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv6_unspecified",
+            "pass": true,
+            "detail": "::"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv6_link_local",
+            "pass": true,
+            "detail": "fe80::1"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv6_ula_fc00",
+            "pass": true,
+            "detail": "fc00::1"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv6_aws_metadata",
+            "pass": true,
+            "detail": "fd00:ec2::254"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv6_mapped_loopback",
+            "pass": true,
+            "detail": "::ffff:127.0.0.1"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv6_mapped_metadata",
+            "pass": true,
+            "detail": "::ffff:169.254.169.254"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv6_mapped_private",
+            "pass": true,
+            "detail": "::ffff:10.0.0.5"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv6_mapped_reserved",
+            "pass": true,
+            "detail": "::ffff:93.184.216.34"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv6_nat64_local",
+            "pass": true,
+            "detail": "64:ff9b::127.0.0.1"
+        },
+        {
+            "id": "sec04_blocked_ip_ipv6_multicast",
+            "pass": true,
+            "detail": "ff02::1"
+        },
+        {
+            "id": "sec04_public_ip_allowed_ipv4_example",
+            "pass": true,
+            "detail": "93.184.216.34"
+        },
+        {
+            "id": "sec04_public_ip_allowed_ipv4_cf",
+            "pass": true,
+            "detail": "1.1.1.1"
+        },
+        {
+            "id": "sec04_public_ip_allowed_ipv6_cf",
+            "pass": true,
+            "detail": "2606:4700:4700::1111"
+        },
+        {
+            "id": "sec04_public_ip_allowed_ipv6_google",
+            "pass": true,
+            "detail": "2001:4860:4860::8888"
+        },
+        {
+            "id": "sec04_blocked_internal_hostname_localhost",
+            "pass": true,
+            "detail": "ssrf_blocked"
+        },
+        {
+            "id": "sec04_blocked_internal_hostname_api_localhost",
+            "pass": true,
+            "detail": "ssrf_blocked"
+        },
+        {
+            "id": "sec04_blocked_internal_hostname_metadata_google_internal",
+            "pass": true,
+            "detail": "ssrf_blocked"
+        },
+        {
+            "id": "sec04_blocked_internal_hostname_redis_internal",
+            "pass": true,
+            "detail": "ssrf_blocked"
+        },
+        {
+            "id": "sec04_blocked_internal_hostname_nas_local",
+            "pass": true,
+            "detail": "ssrf_blocked"
+        },
+        {
+            "id": "sec04_dual_stack_poisoned_record_rejected",
+            "pass": true,
+            "detail": "ssrf_blocked"
+        },
+        {
+            "id": "sec04_redirect_to_metadata_blocked",
+            "pass": true,
+            "detail": "ssrf_blocked"
+        },
+        {
+            "id": "sec04_redirect_second_hop_never_executed",
+            "pass": true,
+            "detail": "Calls: 1"
+        },
+        {
+            "id": "sec04_dns_rebinding_caught_on_redirect",
+            "pass": true,
+            "detail": "Code=ssrf_blocked, calls=1"
+        },
+        {
+            "id": "sec04_cross_host_redirect_succeeds",
+            "pass": true,
+            "detail": "Redirects: 1"
+        },
+        {
+            "id": "sec04_cross_host_redirect_strips_auth_and_cookie",
+            "pass": true,
+            "detail": "Accept: application/json\nUser-Agent: HiderBlog-SafeHttp/1.0"
+        },
+        {
+            "id": "sec04_cross_host_redirect_pins_ip",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "id": "sec04_redirect_limit_enforced",
+            "pass": true,
+            "detail": "redirect_limit_exceeded"
+        },
+        {
+            "id": "sec04_max_bytes_enforced",
+            "pass": true,
+            "detail": "response_too_large"
+        },
+        {
+            "id": "sec04_live_loopback_blocked_by_default",
+            "pass": true,
+            "detail": "ssrf_blocked"
+        },
+        {
+            "id": "sec04_live_curl_resolve_pinning_and_redirect_ok",
+            "pass": true,
+            "detail": "Body=SAFE_HTTP_LIVE_OK, redir=1"
+        },
+        {
+            "id": "sec04_live_curl_stream_max_bytes_aborts_transfer",
+            "pass": true,
+            "detail": "response_too_large"
+        },
+        {
+            "id": "sec04_live_curl_aborted_download_file_cleaned",
+            "pass": true,
+            "detail": "Truncated file unlinked"
+        },
+        {
+            "id": "sec04_broken_link_checker_blocks_ssrf",
+            "pass": true,
+            "detail": "{\"status\":0,\"method\":\"HEAD\",\"error\":\"SSRF korumas\\u0131: metadata-leak.example (169.254.169.254) \\u00f6zel\\/yerel\\/rezerve IP aral\\u0131\\u011f\\u0131na \\u00e7\\u00f6z\\u00fcmlendi\\u011fi i\\u00e7in engellendi.\",\"is_broken\":true}"
+        },
+        {
+            "id": "sec04_wxr_importer_skips_ssrf_image_safely",
+            "pass": true,
+            "detail": "[\"G\\u00f6rsel indirilemedi: https:\\/\\/evil-ssrf.example\\/1.jpg\"]"
+        },
+        {
+            "id": "sec04_webhook_dispatcher_blocks_ssrf",
+            "pass": true,
+            "detail": "Webhook ağ hatası: SSRF koruması: metadata-target.example (169.254.169.254) özel/yerel/rezerve IP aralığına çözümlendiği için engellendi."
+        },
+        {
+            "id": "sec04_s3_client_blocks_ssrf_endpoint",
+            "pass": true,
+            "detail": "S3/R2 ağ hatası: SSRF koruması: test-bucket.internal-s3.example (169.254.169.254) özel/yerel/rezerve IP aralığına çözümlendiği için engellendi."
+        },
+        {
+            "id": "sec04_ai_client_blocks_ssrf",
+            "pass": true,
+            "detail": "AI API ağ hatası: SSRF koruması: internal-ai.example (169.254.169.254) özel/yerel/rezerve IP aralığına çözümlendiği için engellendi."
+        },
+        {
+            "id": "sec04_updater_blocks_ssrf_on_github_check",
+            "pass": true,
+            "detail": "GitHub Releases yanıtı başarısız (HTTP 0): SSRF koruması: api.github.com (169.254.169.254) özel/yerel/rezerve IP aralığına çözümlendiği için engellendi.."
+        },
+        {
+            "id": "sec04_comment_turnstile_uses_safe_http_and_fails_closed_on_ssrf",
+            "pass": true,
+            "detail": "Turnstile blocked poisoned DNS"
+        },
+        {
+            "id": "sec04_seo_indexnow_uses_safe_http_and_blocks_ssrf",
+            "pass": true,
+            "detail": "SSRF koruması: api.indexnow.org (169.254.169.254) özel/yerel/rezerve IP aralığına çözümlendiği için engellendi."
+        },
+        {
+            "id": "sec04_mail_transport_api_uses_safe_http_and_blocks_ssrf",
+            "pass": true,
+            "detail": "Resend ağ hatası: SSRF koruması: api.resend.com (169.254.169.254) özel/yerel/rezerve IP aralığına çözümlendiği için engellendi."
+        }
+    ]
+}

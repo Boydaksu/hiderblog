@@ -1,0 +1,372 @@
+{
+    "ok": true,
+    "generated_at_utc": "2026-12-01T10:45:37+00:00",
+    "environment": {
+        "os": "Windows 10.0",
+        "php_version": "8.4.24",
+        "php_sapi_server": "php -S (built-in CLI HTTP server, single-worker, opcache=disabled)",
+        "db_driver": "sqlite (3.53.2)",
+        "memory_limit_tested": "128M"
+    },
+    "seed_counts": {
+        "users": 3,
+        "taxonomies": 3,
+        "posts": 3,
+        "post_taxonomies": 3,
+        "comments": 1,
+        "settings": 4
+    },
+    "smoke_failures": [],
+    "inprocess_metrics": {
+        "ok": true,
+        "is_installed": true,
+        "config_path_exists": true,
+        "filesystem_probe": {
+            "existing_file": true,
+            "missing_file": false,
+            "directory_rejected": true
+        },
+        "base_path": "C:/Users/alici/AppData/Local/Temp/hb_scan_f994c1b71e69",
+        "memory_limit": "128M",
+        "peak_memory_bytes": 8388608,
+        "peak_memory_mb": 8,
+        "routes": [
+            {
+                "method": "GET",
+                "path": "/",
+                "status": 200,
+                "location": null,
+                "bytes": 3457,
+                "queries": 15,
+                "query_ms": 0.792,
+                "handle_ms": 29.193,
+                "body_preview_checks": {
+                    "has_json_ld": false,
+                    "has_hreflang": false,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": []
+            },
+            {
+                "method": "GET",
+                "path": "/tr/sentetik-mimari-notlari",
+                "status": 200,
+                "location": null,
+                "bytes": 8457,
+                "queries": 14,
+                "query_ms": 0.594,
+                "handle_ms": 16.347,
+                "body_preview_checks": {
+                    "has_json_ld": true,
+                    "has_hreflang": true,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": []
+            },
+            {
+                "method": "GET",
+                "path": "/en/synthetic-architecture-notes",
+                "status": 200,
+                "location": null,
+                "bytes": 8279,
+                "queries": 12,
+                "query_ms": 0.512,
+                "handle_ms": 15.037,
+                "body_preview_checks": {
+                    "has_json_ld": true,
+                    "has_hreflang": true,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": []
+            },
+            {
+                "method": "GET",
+                "path": "/tr/category/yazilim-mimarisi",
+                "status": 200,
+                "location": null,
+                "bytes": 3005,
+                "queries": 9,
+                "query_ms": 0.371,
+                "handle_ms": 14.154,
+                "body_preview_checks": {
+                    "has_json_ld": false,
+                    "has_hreflang": false,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": []
+            },
+            {
+                "method": "GET",
+                "path": "/robots.txt",
+                "status": 200,
+                "location": null,
+                "bytes": 185,
+                "queries": 4,
+                "query_ms": 0.115,
+                "handle_ms": 2.264,
+                "body_preview_checks": {
+                    "has_json_ld": false,
+                    "has_hreflang": false,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": []
+            },
+            {
+                "method": "GET",
+                "path": "/sitemap.xml",
+                "status": 200,
+                "location": null,
+                "bytes": 401,
+                "queries": 7,
+                "query_ms": 0.122,
+                "handle_ms": 0.477,
+                "body_preview_checks": {
+                    "has_json_ld": false,
+                    "has_hreflang": false,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": []
+            },
+            {
+                "method": "GET",
+                "path": "/llms.txt",
+                "status": 200,
+                "location": null,
+                "bytes": 1057,
+                "queries": 7,
+                "query_ms": 0.144,
+                "handle_ms": 0.471,
+                "body_preview_checks": {
+                    "has_json_ld": false,
+                    "has_hreflang": false,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": []
+            },
+            {
+                "method": "GET",
+                "path": "/feed.json",
+                "status": 200,
+                "location": null,
+                "bytes": 1721,
+                "queries": 7,
+                "query_ms": 0.197,
+                "handle_ms": 0.658,
+                "body_preview_checks": {
+                    "has_json_ld": false,
+                    "has_hreflang": false,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": []
+            },
+            {
+                "method": "GET",
+                "path": "/feed.xml",
+                "status": 200,
+                "location": null,
+                "bytes": 1326,
+                "queries": 7,
+                "query_ms": 0.164,
+                "handle_ms": 0.563,
+                "body_preview_checks": {
+                    "has_json_ld": false,
+                    "has_hreflang": false,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": []
+            },
+            {
+                "method": "GET",
+                "path": "/tr/sentetik-mimari-notlari.md",
+                "status": 200,
+                "location": null,
+                "bytes": 371,
+                "queries": 7,
+                "query_ms": 0.186,
+                "handle_ms": 0.472,
+                "body_preview_checks": {
+                    "has_json_ld": false,
+                    "has_hreflang": false,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": []
+            },
+            {
+                "method": "GET",
+                "path": "/non-existent-route-r0002",
+                "status": 404,
+                "location": null,
+                "bytes": 994,
+                "queries": 7,
+                "query_ms": 5.994,
+                "handle_ms": 6.444,
+                "body_preview_checks": {
+                    "has_json_ld": false,
+                    "has_hreflang": false,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": []
+            },
+            {
+                "method": "GET",
+                "path": "/api/v1/health",
+                "status": 401,
+                "location": null,
+                "bytes": 76,
+                "queries": 5,
+                "query_ms": 0.094,
+                "handle_ms": 0.483,
+                "body_preview_checks": {
+                    "has_json_ld": false,
+                    "has_hreflang": false,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": []
+            },
+            {
+                "method": "GET",
+                "path": "/yonetim-test",
+                "status": 302,
+                "location": "/yonetim-test/login",
+                "bytes": 0,
+                "queries": 1,
+                "query_ms": 0.062,
+                "handle_ms": 2.585,
+                "body_preview_checks": {
+                    "has_json_ld": false,
+                    "has_hreflang": false,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": [
+                    "hb_session"
+                ]
+            },
+            {
+                "method": "GET",
+                "path": "/yonetim-test/login",
+                "status": 200,
+                "location": null,
+                "bytes": 1947,
+                "queries": 1,
+                "query_ms": 0.075,
+                "handle_ms": 4.045,
+                "body_preview_checks": {
+                    "has_json_ld": false,
+                    "has_hreflang": false,
+                    "has_excerpt_class": false
+                },
+                "cookie_names": [
+                    "hb_session"
+                ]
+            }
+        ],
+        "baseline_reproductions": {
+            "sec01_unquoted_js_url_preserved": false
+        }
+    },
+    "scale_100_posts_uncached": {
+        "status": 200,
+        "bytes": 6230,
+        "queries_100_posts": 14,
+        "handle_ms_100_posts": 40.221,
+        "peak_memory_mb_100_posts": 6
+    },
+    "http_baseline": {
+        "home_cold": {
+            "status": 200,
+            "ttfb_ms": 61.466,
+            "total_ms": 62.42,
+            "bytes": 3457,
+            "error": ""
+        },
+        "home_warm_20_seq": {
+            "p50_ttfb_ms": 31.869,
+            "p95_ttfb_ms": 43.52,
+            "p50_total_ms": 32.876,
+            "p95_total_ms": 44.517,
+            "errors": 0
+        },
+        "single_post_cold": {
+            "status": 200,
+            "ttfb_ms": 57.361,
+            "total_ms": 59.609,
+            "bytes": 8457,
+            "error": ""
+        },
+        "single_post_warm_20_seq": {
+            "p50_ttfb_ms": 32.187,
+            "p95_ttfb_ms": 51.608,
+            "p50_total_ms": 33.974,
+            "p95_total_ms": 53.481,
+            "errors": 0
+        },
+        "home_10_concurrent_curl_multi": {
+            "note": "Measured against single-process php -S (requests queue serially); multi-worker Apache/Nginx/LiteSpeed pending.",
+            "p50_ttfb_ms": 156.187,
+            "p95_ttfb_ms": 302.149,
+            "p50_total_ms": 157.059,
+            "p95_total_ms": 303.069,
+            "errors": 0
+        },
+        "admin_http_login_dashboard": {
+            "login_status": 200,
+            "csrf_extracted": true,
+            "dashboard_status": 200
+        }
+    },
+    "screenshots": [
+        {
+            "file": "progress/evidence/R00.02/screenshots/home_desktop_1440x900.png",
+            "url_path": "/",
+            "viewport": "1440,900",
+            "exit_code": 0,
+            "exists": true,
+            "bytes": 25358
+        },
+        {
+            "file": "progress/evidence/R00.02/screenshots/home_mobile_375x812.png",
+            "url_path": "/",
+            "viewport": "375,812",
+            "exit_code": 0,
+            "exists": true,
+            "bytes": 16949
+        },
+        {
+            "file": "progress/evidence/R00.02/screenshots/single_post_desktop_1440x900.png",
+            "url_path": "/tr/sentetik-mimari-notlari",
+            "viewport": "1440,900",
+            "exit_code": 0,
+            "exists": true,
+            "bytes": 40196
+        },
+        {
+            "file": "progress/evidence/R00.02/screenshots/admin_login_desktop_1440x900.png",
+            "url_path": "/yonetim-test/login",
+            "viewport": "1440,900",
+            "exit_code": 0,
+            "exists": true,
+            "bytes": 22302
+        }
+    ],
+    "support_matrix": {
+        "tested_live": [
+            "PHP 8.4.24 CLI + built-in HTTP server (php -S)",
+            "SQLite 3 WAL (128M memory_limit, 3-post & 100-post synthetic fixtures)",
+            "Headless Google Chrome (1440x900 desktop & 375x812 mobile screenshots)"
+        ],
+        "blocked_missing_or_unstarted_services": [
+            "MariaDB / MySQL live server parity & 10k/100k benchmarks (daemon not started in sandbox)",
+            "Apache httpd / LiteSpeed / Nginx virtual-host & .htaccess / LSCache tests (web daemon not started in sandbox)",
+            "OPcache / APCu enabled PHP-FPM profile (CLI opcache=no, apcu=no)",
+            "External SMTP / S3 / IndexNow / GitHub live endpoints (mocked/deferred by design)"
+        ]
+    },
+    "summary": {
+        "smoke_routes_tested": 14,
+        "smoke_failures": 0,
+        "home_cold_ttfb_ms": 61.466,
+        "home_warm_p95_ttfb_ms": 43.52,
+        "peak_memory_mb": 8,
+        "screenshots_captured": 4
+    }
+}

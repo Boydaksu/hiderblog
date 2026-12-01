@@ -1,0 +1,107 @@
+# ============================================================================
+# Apache 2.4+ & LiteSpeed Web Server Kuralları (Zero-Dependency Front Controller)
+# ============================================================================
+
+Options -Indexes -MultiViews
+AddDefaultCharset UTF-8
+
+# ----------------------------------------------------------------------------
+# 1. Hassas Dosya ve Gizli Dizin Koruması (ST95 SEC-06)
+# ----------------------------------------------------------------------------
+<FilesMatch "(^\.|^(?:config(?:\.example)?|cron)\.php$|\.(?:sql|log|bak|env|ini|sh|dist|lock|hbenc|key|pem|sqlite|sqlite3|sqlite-wal|sqlite-shm|db|swp)$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# ----------------------------------------------------------------------------
+# 2. LiteSpeed Cache (LSCache) Aktivasyonu
+# ----------------------------------------------------------------------------
+<IfModule LiteSpeed>
+    CacheLookup on
+</IfModule>
+
+# ----------------------------------------------------------------------------
+# 3. URL Rewrite, Authorization Başlığı ve Statik HTML Page Cache Bypass
+# ----------------------------------------------------------------------------
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Authorization başlığını PHP-FPM / FastCGI / LiteSpeed ortamlarına aktar
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Gizli dosya ve dizinlere erişimi engelle (.well-known hariç)
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteRule (^|/)\. - [F,L]
+
+    # Üst/özel dizinlere, eski statik public/cache aynasına veya uploads betiklerine erişimi kapat (SEC-06, SEC-07)
+    RewriteRule ^(?:core|storage|modules|plugins|themes|cache|build|tools|tests|deploy)(?:/|$) - [F,L,NC]
+    RewriteRule ^(?:config(?:\.example)?\.php|cron\.php)$ - [F,L,NC]
+    RewriteRule ^uploads/.*\.(?:php[0-9]?|pht|phtml|phps|phar|cgi|pl|py|rb|sh|asp|aspx|jsp|shtml|user\.ini)$ - [F,L,NC]
+
+    # Not (ST95 SEC-07): Apache/LiteSpeed disk-bypass static mirror varsayılan olarak kapalıdır;
+    # tüm sayfa önbelleği CachePolicy, Maintenance, Auth, Paywall ve SecurityHeadersPolicy denetimi için PHP üzerinden servis edilir.
+
+    # Mevcut dosya veya dizin değilse Front Controller'a yönlendir
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+# ----------------------------------------------------------------------------
+# 4. Sıkıştırma (Brotli & Gzip / Deflate)
+# ----------------------------------------------------------------------------
+<IfModule mod_brotli.c>
+    AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/xml text/css text/markdown text/javascript application/javascript application/json application/xml application/rss+xml image/svg+xml font/woff2
+</IfModule>
+
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/markdown text/javascript application/javascript application/json application/xml application/rss+xml image/svg+xml font/woff2
+</IfModule>
+
+# ----------------------------------------------------------------------------
+# 5. Tarayıcı Önbellekleme (Core Web Vitals / 100 PageSpeed)
+# ----------------------------------------------------------------------------
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresDefault "access plus 1 month"
+
+    ExpiresByType text/html "access plus 0 seconds"
+    ExpiresByType text/markdown "access plus 0 seconds"
+    ExpiresByType application/json "access plus 0 seconds"
+    ExpiresByType application/xml "access plus 0 seconds"
+
+    ExpiresByType text/css "access plus 1 year"
+    ExpiresByType text/javascript "access plus 1 year"
+    ExpiresByType application/javascript "access plus 1 year"
+
+    ExpiresByType image/avif "access plus 1 year"
+    ExpiresByType image/webp "access plus 1 year"
+    ExpiresByType image/jpeg "access plus 1 year"
+    ExpiresByType image/png "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 1 year"
+    ExpiresByType image/x-icon "access plus 1 year"
+    ExpiresByType font/woff2 "access plus 1 year"
+</IfModule>
+
+# ----------------------------------------------------------------------------
+# 6. Temel Güvenlik ve Statik Varlık Başlıkları
+# ----------------------------------------------------------------------------
+<IfModule mod_headers.c>
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
+    Header always setifempty X-Content-Type-Options "nosniff"
+    Header always setifempty X-Frame-Options "SAMEORIGIN"
+    Header always setifempty Referrer-Policy "strict-origin-when-cross-origin"
+    Header always setifempty Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Header always setifempty Cross-Origin-Opener-Policy "same-origin-allow-popups"
+
+    <FilesMatch "\.(avif|webp|jpe?g|png|svg|ico|woff2|css|js)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>

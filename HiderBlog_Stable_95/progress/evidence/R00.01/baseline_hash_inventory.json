@@ -1,0 +1,910 @@
+{
+    "generated_at_utc": "2026-11-29T07:00:29+00:00",
+    "task": "R00.01",
+    "baseline_archive_sha256_from_tracker": "26d9bef1a183d941c0637d116dfbcc97257741154a097d713828ac45916066c2",
+    "counts": {
+        "source_files": 159,
+        "historical_files": 9,
+        "runtime_files": 10
+    },
+    "st95_manifest_check": {
+        "verified": 37,
+        "mismatches": []
+    },
+    "historical_files": [
+        {
+            "path": "00_AI_MASTER_INSTRUCTIONS.md",
+            "bytes": 2650,
+            "sha256": "07032d2557b512c369cfb311e2f5167a412581aea62ed4af2857120f28bedd68"
+        },
+        {
+            "path": "01_ARCHITECTURE_AND_DIRECTORY.md",
+            "bytes": 4604,
+            "sha256": "3437d58c26ee2c636493e3ae13d0ee8b72262c0d6eac75cafec5b0cde01e043e"
+        },
+        {
+            "path": "02_DATABASE_SCHEMA.sql",
+            "bytes": 8936,
+            "sha256": "c6eb196b30187036f42ced483415eb167c6957cae7f0b07881e372e1475792c5"
+        },
+        {
+            "path": "03_ROADMAP_V1_CORE_MVP.md",
+            "bytes": 4054,
+            "sha256": "9d5005d56e069a4f0c251487c11057cc7f60aa747898394c037017522addadc6"
+        },
+        {
+            "path": "04_ROADMAP_V2_MONETIZATION_AI_GROWTH.md",
+            "bytes": 2168,
+            "sha256": "316da0a48da17fa4306fbaf375fb48ade91a55aa5c5da0bd48d69509c9ed7b03"
+        },
+        {
+            "path": "05_ROADMAP_V3_NEXTGEN_SCALE.md",
+            "bytes": 2299,
+            "sha256": "984571db761aaf995242f1fd7906781d0f0a97eff61facd449f046acfd30e59f"
+        },
+        {
+            "path": "06_SEO_2026_AND_SECURITY_SPEC.md",
+            "bytes": 1859,
+            "sha256": "b2ee6a9b2b2165c4c18f8343c98dfcf48113cf840f88ba2d28caed5e71f4e63b"
+        },
+        {
+            "path": "07_WP_WXR_MIGRATION_SPEC.md",
+            "bytes": 1114,
+            "sha256": "38d1d380a91468b4dc9c6230b326606261b148559e3db8053393feb7c372a61a"
+        },
+        {
+            "path": "PROGRESS_TRACKER.json",
+            "bytes": 7649,
+            "sha256": "83428832e73c24f2f3ae736f93d445b3eb2f04e838cf63fb95d5b6077287388b"
+        }
+    ],
+    "runtime_files_metadata_only": [
+        {
+            "path": "config.php",
+            "bytes": 1245,
+            "sha256": "05518afdd938d35cb8c6d3b26c00cf6ba40d4116f92876a2ad30b14d881a67c8"
+        },
+        {
+            "path": "storage/cache/analytics/2026-11-28/9432127dccaba1df23538d87288f3091.u",
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+            "path": "storage/cache/analytics/2026-11-28/c7cc2540c9dd070456f370b5f8ca138b.u",
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+            "path": "storage/cache/cron.lock",
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+            "path": "storage/cache/cron_state.json",
+            "bytes": 1832,
+            "sha256": "848472d5a348e44383edd921348dff6cffcbb78dafae5a3766770bea4f7d6584"
+        },
+        {
+            "path": "storage/database.sqlite",
+            "bytes": 180224,
+            "sha256": "26d41c9a6c624ad5838a89e05d1ad10732448b4f873d8ffda8e346b76523ef10"
+        },
+        {
+            "path": "storage/database.sqlite-shm",
+            "bytes": 32768,
+            "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb"
+        },
+        {
+            "path": "storage/database.sqlite-wal",
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+            "path": "storage/sessions/sess_bf6b5b64eb151547f8a74f8f2d8619589169ccae57b073d2183821a436bcac85.json",
+            "bytes": 288,
+            "sha256": "b75fe6b4a3e5aee83630952e13e1afe173788de3a9e52509d0fabb0819ba4643"
+        },
+        {
+            "path": "storage/sessions/sess_f1ab10d11a2a531a66f684b031671f6d4456c85b92ede1dd2af04d29962cc5b4.json",
+            "bytes": 169,
+            "sha256": "f9b421b34059f5ff1411d1ce4029447fbd9604f67c705712441f7f4f1c186d25"
+        }
+    ],
+    "source_files": [
+        {
+            "path": "config.example.php",
+            "bytes": 1689,
+            "sha256": "f942e4dbc335fb9a29e12a0cbdd86e25f009dde0b242beacd4a9253e138b9376"
+        },
+        {
+            "path": "core/.htaccess",
+            "bytes": 205,
+            "sha256": "c29095b445f9d7e53838f99a99aa280ff70674e935587c50a6c57aafcff5a6f4"
+        },
+        {
+            "path": "core/Admin/AdminRoutes.php",
+            "bytes": 23072,
+            "sha256": "16d9a2cb5a9ff52d324ef9004c1351e2d6862f6a2087ff03949e034c3ca8144d"
+        },
+        {
+            "path": "core/Admin/AdminView.php",
+            "bytes": 20790,
+            "sha256": "f43bc89c863d0ff8116533686f898ff43d1f3b28f6f8bf236137b0c9a5383be0"
+        },
+        {
+            "path": "core/Api/ApiRoutes.php",
+            "bytes": 2501,
+            "sha256": "f84c879562b38a66711141a22070768af12269034d2d81656fb3c5d63206d854"
+        },
+        {
+            "path": "core/Api/ApiScope.php",
+            "bytes": 1262,
+            "sha256": "07899946af168f6c337e31031a68a4f62bcf824ab3d637715cfcbc80be6b686b"
+        },
+        {
+            "path": "core/Api/ApiTokenManager.php",
+            "bytes": 15251,
+            "sha256": "726127a1651fb65d40e415ce387a676aaec6c3439a80df870f334447f57275a4"
+        },
+        {
+            "path": "core/App.php",
+            "bytes": 41090,
+            "sha256": "dcfa0d92ad3ce2232ad11fae1eeb5bb9ae9a368c8100437031c77d9d1501ac79"
+        },
+        {
+            "path": "core/Auth.php",
+            "bytes": 10889,
+            "sha256": "420fb3ee0361e75edea3f099e81c435a673f4b71aff7f6e4d6f05784c2e32ca8"
+        },
+        {
+            "path": "core/Auth/User.php",
+            "bytes": 1838,
+            "sha256": "9580f55ab047b040d786271aa0e1b54c8e8dc0d83e82f4c4856ba38c46b16dce"
+        },
+        {
+            "path": "core/Autoloader.php",
+            "bytes": 4135,
+            "sha256": "12fbac7361c6b5396f0ac70d62648be0867900cdce144fc1cc497588089ecd55"
+        },
+        {
+            "path": "core/Backup/BackupInfo.php",
+            "bytes": 1204,
+            "sha256": "0c3791703099d85ecc5063e70e60aa197f955ae2994798798172f268a3930462"
+        },
+        {
+            "path": "core/BackupManager.php",
+            "bytes": 13629,
+            "sha256": "835fb1f0dead9bdfdf407d8ede91d496648e966b1ddd8e8b1f14162e5395380b"
+        },
+        {
+            "path": "core/Cache.php",
+            "bytes": 26574,
+            "sha256": "626416c267e1a8fd29b1380460a20075507df0e6ada1f722908c5aedf96f30f3"
+        },
+        {
+            "path": "core/Config.php",
+            "bytes": 8968,
+            "sha256": "ace43fd604dfe3960b89e4d2581746af8fd0b30f4ea5ac4c3e2ea2c928a5a4f2"
+        },
+        {
+            "path": "core/Content/CommentEngine.php",
+            "bytes": 14745,
+            "sha256": "2f9aac1a378fbb4736a04066ce703333fd31c1c971f53d33e2db8643967584ff"
+        },
+        {
+            "path": "core/Content/ContentDecayRadar.php",
+            "bytes": 16758,
+            "sha256": "f25c6ebd901a01f22a96ee85e56dd5a8e15139e29ac8b3a3076d568ef8ed64d8"
+        },
+        {
+            "path": "core/Content/ContentLocker.php",
+            "bytes": 34687,
+            "sha256": "a7f34dcd1d8f585035047f7751056807d6f06e3d94e66696afe152adf58b0628"
+        },
+        {
+            "path": "core/Content/ContentRenderer.php",
+            "bytes": 28400,
+            "sha256": "7a7ef71b12b7190538d78e375a365863ef9f339308addb610d56d304075ad26a"
+        },
+        {
+            "path": "core/Content/DecayCandidate.php",
+            "bytes": 4501,
+            "sha256": "2b7064cafc1a8d406730f01b010433a9e7b91c20e769e8ac3ba154e13e518aed"
+        },
+        {
+            "path": "core/Content/PostRepository.php",
+            "bytes": 25309,
+            "sha256": "707435ea73bdd45e672be931c9b430c2379021cbf8c0074ee61c0c604ab5281b"
+        },
+        {
+            "path": "core/Content/RenderedContent.php",
+            "bytes": 991,
+            "sha256": "259ccbfe7298a663ae9842ad5425c5ad67a52eef834a82c656734bfcd2c04faa"
+        },
+        {
+            "path": "core/Content/SeriesRepository.php",
+            "bytes": 13623,
+            "sha256": "3795976a79fb8c5e5622d16d0c9235a5392efa586a20eee489aa6e6be971c407"
+        },
+        {
+            "path": "core/Content/TaxonomyRepository.php",
+            "bytes": 8783,
+            "sha256": "3451c8e055201b086984ca9f7056a41f36e1333faca83397572e1135cb4fa547"
+        },
+        {
+            "path": "core/Content/TocItem.php",
+            "bytes": 564,
+            "sha256": "2de7416edebd389350f381bfe323523d799319078821820d3a31a24e6d14e98d"
+        },
+        {
+            "path": "core/Controllers/.gitkeep",
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+            "path": "core/Controllers/Admin/AdsAdminController.php",
+            "bytes": 22839,
+            "sha256": "80447d7fd696883ca0a737c1f694ab19d24159dce57e42b208fe16e00456cf1a"
+        },
+        {
+            "path": "core/Controllers/Admin/AffiliateAdminController.php",
+            "bytes": 20758,
+            "sha256": "98f37bcb9c06c4375ee2e581d21fa2cec438aca5f039641ffd7b8577f9f27b5b"
+        },
+        {
+            "path": "core/Controllers/Admin/AiAdminController.php",
+            "bytes": 14934,
+            "sha256": "0ad7dea1b4e91501f875d175e2f39c9d6c0aef4e430a1ee62cbb18ec67c5c9be"
+        },
+        {
+            "path": "core/Controllers/Admin/ApiAdminController.php",
+            "bytes": 12499,
+            "sha256": "ea178c4519935273af354fcec16fc9bc6e9df8890a92a0c70d468b6442d75fd4"
+        },
+        {
+            "path": "core/Controllers/Admin/AuditAdminController.php",
+            "bytes": 16737,
+            "sha256": "ea7dba643b7b10e25fe9c9d108ccb2f83ca5b75461ad028820344d65258b7b91"
+        },
+        {
+            "path": "core/Controllers/Admin/AuthController.php",
+            "bytes": 7975,
+            "sha256": "04e009907ea93a0f1a3794aec655c62b88ac4d2d7f29f50fe3af4ff28c2d9318"
+        },
+        {
+            "path": "core/Controllers/Admin/BackupAdminController.php",
+            "bytes": 7293,
+            "sha256": "1c9fa5413d406ab13b253b38c6669a3f96b4ec515bd78255aa573d6c5b7f6f30"
+        },
+        {
+            "path": "core/Controllers/Admin/CommandPaletteController.php",
+            "bytes": 19159,
+            "sha256": "285f491517e97cd1394e177499a27e1d171c60a588cbca81d4ac51cdd4fabc80"
+        },
+        {
+            "path": "core/Controllers/Admin/CronAdminController.php",
+            "bytes": 11013,
+            "sha256": "7a36ce6204e54c84a53322bd1777f23a866be1b2398eb21618e6be37d16b42f4"
+        },
+        {
+            "path": "core/Controllers/Admin/DashboardController.php",
+            "bytes": 11787,
+            "sha256": "75b7e562b404ac8da8ec34b0a6c7aa6f88a169ca527d6b5d23d95ff1ffe808fb"
+        },
+        {
+            "path": "core/Controllers/Admin/DatabaseAdminController.php",
+            "bytes": 13918,
+            "sha256": "72ec6cca93ead418850360b11b4a2066eb5875a8b899e6f722de73fe63198270"
+        },
+        {
+            "path": "core/Controllers/Admin/DecayAdminController.php",
+            "bytes": 10578,
+            "sha256": "14a56dcce7f23e373e22b577460abe1f6bd85151a8d92783e01f810590af0584"
+        },
+        {
+            "path": "core/Controllers/Admin/EngagementAdminController.php",
+            "bytes": 12221,
+            "sha256": "a4822c7eb53b83bb125a21d0e2fc929b2f10e4c3f944fe4bfdc81d0243f63a46"
+        },
+        {
+            "path": "core/Controllers/Admin/MaintenanceAdminController.php",
+            "bytes": 10773,
+            "sha256": "ee950ebd7c73578597a205670de685e8f834b864dd112b829d0654da8623f7a8"
+        },
+        {
+            "path": "core/Controllers/Admin/MediaController.php",
+            "bytes": 29390,
+            "sha256": "d3b1485faabf49c5fb083cd5c230224ee1895209bec9795a139dada170fccc9a"
+        },
+        {
+            "path": "core/Controllers/Admin/MigrationAdminController.php",
+            "bytes": 8264,
+            "sha256": "6620c61d92353716319d04db11e98af816e29b67b785f346621eebb55ff23a13"
+        },
+        {
+            "path": "core/Controllers/Admin/NewsletterAdminController.php",
+            "bytes": 23535,
+            "sha256": "313de27f2a36d5da1ba70cdee6b26319ae5a27f253cd365912de83822b461458"
+        },
+        {
+            "path": "core/Controllers/Admin/PaywallAdminController.php",
+            "bytes": 11428,
+            "sha256": "997379e2d8aa33e8b21b1084c634b43ac1907a9478a85ce10a0e1b4cba3407c4"
+        },
+        {
+            "path": "core/Controllers/Admin/PluginAdminController.php",
+            "bytes": 7364,
+            "sha256": "0e3e7a723ce882aa5aa142b963aa36a4f7c4612461622c9fc78d8a6e62c5921e"
+        },
+        {
+            "path": "core/Controllers/Admin/PostController.php",
+            "bytes": 42353,
+            "sha256": "26e74b866de5e5bc12f9a784a0c3ecb14be8fc42aa9939256ebebb35f1a8e2fc"
+        },
+        {
+            "path": "core/Controllers/Admin/SecurityAdminController.php",
+            "bytes": 11683,
+            "sha256": "09f42dca9b1e2c79b811a4e2c205a89adc759c7fbd1ed11050c41d69144d1d23"
+        },
+        {
+            "path": "core/Controllers/Admin/SeoAdminController.php",
+            "bytes": 32213,
+            "sha256": "e8b3b0289c941526a8bd376276e5fc22f8160ef464505783fa752bd6ae93e642"
+        },
+        {
+            "path": "core/Controllers/Admin/SeriesController.php",
+            "bytes": 8351,
+            "sha256": "df1a3149101276c0d16ef5da632b4d86e381fdb7fdaa2a4ce949728fab19ff2f"
+        },
+        {
+            "path": "core/Controllers/Admin/TaxonomyController.php",
+            "bytes": 10877,
+            "sha256": "8f3e34a00c9d8827757ac02a066ba2958969ce71770bec07a0e01e807a11e2f6"
+        },
+        {
+            "path": "core/Controllers/Admin/ThemeAdminController.php",
+            "bytes": 4756,
+            "sha256": "cd71796834050062e037c5ab71b26e3c0d59e0a45d1ba48f4de728c8bc593846"
+        },
+        {
+            "path": "core/Controllers/Admin/UpdaterAdminController.php",
+            "bytes": 15119,
+            "sha256": "0381cc4ac2ec91e724dfc8a3f078e6e40a4ec8c32b7d853bbd5ad5b0568707a8"
+        },
+        {
+            "path": "core/Controllers/Admin/WebhookAdminController.php",
+            "bytes": 13216,
+            "sha256": "617c6e1fe0dd49d425e403ea91571340b756bff5fa22c980886df94354e0535c"
+        },
+        {
+            "path": "core/Controllers/AffiliateController.php",
+            "bytes": 697,
+            "sha256": "82aef2319f35aca0baa90e884c18267a1f5192ac0a3ac6b5deff613427232548"
+        },
+        {
+            "path": "core/Controllers/Api/ApiV1Controller.php",
+            "bytes": 18950,
+            "sha256": "ed67a98f4003440eb671e52214e131916423963031853fba3f8bb1262f8edf44"
+        },
+        {
+            "path": "core/Controllers/EngagementController.php",
+            "bytes": 2723,
+            "sha256": "4924419f8939303cff4d8ab3850e43375dc26b0c994ad86fdba6369ca84af127"
+        },
+        {
+            "path": "core/Controllers/FrontController.php",
+            "bytes": 17079,
+            "sha256": "c4fd6f9726a927d7549a5413487901d1973e3aa081e4644b641b0cd17c8bdce1"
+        },
+        {
+            "path": "core/Controllers/NewsletterController.php",
+            "bytes": 5986,
+            "sha256": "55d0f725711b1931617d034bffef92a4c17c904522cd16bec588c122a6a037a8"
+        },
+        {
+            "path": "core/Controllers/PaywallController.php",
+            "bytes": 2949,
+            "sha256": "0d0e080b0e950a58cfc6796db151885d65c22d81aa539c36d514b9edaabf81e2"
+        },
+        {
+            "path": "core/Controllers/SeoController.php",
+            "bytes": 7561,
+            "sha256": "7bea707af1adbc5353608a18edabec2e81b101b06f311eab6e79a17b6b07c204"
+        },
+        {
+            "path": "core/Cron.php",
+            "bytes": 26041,
+            "sha256": "397cfb51a742e831a6c4fa12055ed02817b5dcc4bbd36d52861a2b965461fd57"
+        },
+        {
+            "path": "core/Database.php",
+            "bytes": 26775,
+            "sha256": "0c5eab7739e90e2360bda29e61a19d86e3e179ea85a921248e3f982520c25980"
+        },
+        {
+            "path": "core/Database/QueryBuilder.php",
+            "bytes": 23912,
+            "sha256": "51df1e3ab633a5b6e259247dfe367d66eb21215134992209cdb1fbb9fa53b737"
+        },
+        {
+            "path": "core/Database/SqliteManager.php",
+            "bytes": 14516,
+            "sha256": "940ec5af1efdf0281889ed54ec991716c2261e9abad448fd9bce603e72a578cd"
+        },
+        {
+            "path": "core/Database/schema.sql",
+            "bytes": 8929,
+            "sha256": "0e6e7aea74ca7bdaece09cf1c17a8986dd99199ddfd4a7499f8ef6909ba1e045"
+        },
+        {
+            "path": "core/Enums/DatabaseDriver.php",
+            "bytes": 1682,
+            "sha256": "15a33f45f2ec7fe4a513cee733b3dd7411aa6234ba21ad84007cfe2b24458b50"
+        },
+        {
+            "path": "core/Enums/DecaySeverity.php",
+            "bytes": 932,
+            "sha256": "15e5da7a1a73b85ce7e991a7812e89c8f26dd3575b4888c4451ab15488391238"
+        },
+        {
+            "path": "core/Enums/HttpMethod.php",
+            "bytes": 1017,
+            "sha256": "87de0519b51ee9ab23734142522ea4c11ee6140cfa6dab3d19049924cb0ac8df"
+        },
+        {
+            "path": "core/Enums/HttpStatus.php",
+            "bytes": 2321,
+            "sha256": "402ffcd2f3eabccd36f07d6af6d3f4eb71574d44c9e5465d0c1e5a99b24a480e"
+        },
+        {
+            "path": "core/Enums/LockType.php",
+            "bytes": 1175,
+            "sha256": "a711e6e0b72771cab3c6222d1a461aaae3fec8b442ae8bc428c7142e8f9c6b87"
+        },
+        {
+            "path": "core/Enums/PostStatus.php",
+            "bytes": 877,
+            "sha256": "b1ea8e0f2bda9c7aa2b61b5c70335ac6aa6477415f07b3df6c2ea9e726621b53"
+        },
+        {
+            "path": "core/Enums/PostType.php",
+            "bytes": 772,
+            "sha256": "c5f45b72baf6325b41a861d202982c5074c38b870ea0e34113f4c5ce240bb34c"
+        },
+        {
+            "path": "core/Enums/StorageDriver.php",
+            "bytes": 914,
+            "sha256": "3415c6135d6fc8168748d9a636c847da756572f6b0a072a46cbe7dc12b0bd0f6"
+        },
+        {
+            "path": "core/Enums/TaxonomyType.php",
+            "bytes": 632,
+            "sha256": "2a39221e7000ba6deae7ea41208bb7cbd0f3026a1ac027087dff936ce02a77ae"
+        },
+        {
+            "path": "core/Enums/UserRole.php",
+            "bytes": 1099,
+            "sha256": "bab5b66cc35171c9c48efa50de0c13c1d558c2b3e04c9f3ea25bd7b271676237"
+        },
+        {
+            "path": "core/Event.php",
+            "bytes": 10971,
+            "sha256": "93c60415cb1f2bf9c4a54b34f30181aba4b8a21bbe2e198f28b45b6433ccd4bd"
+        },
+        {
+            "path": "core/Http/Cookie.php",
+            "bytes": 2678,
+            "sha256": "6e7a208666d8618bac92ecdcca8a894387a4333418bd10120714457d0fbdb8c9"
+        },
+        {
+            "path": "core/Http/Route.php",
+            "bytes": 7066,
+            "sha256": "ea769b89c9fc16f3a9f533ac0bd175600a578869d8945172bbf8304094e4b69f"
+        },
+        {
+            "path": "core/Installer.php",
+            "bytes": 76444,
+            "sha256": "c3b29e3f95c51c8ba779ef5e0952bf5808ce4a42c085dd65b7176ac20fe5e859"
+        },
+        {
+            "path": "core/Installer/RequirementCheck.php",
+            "bytes": 940,
+            "sha256": "c46acee3ad2658a9439ae78adf16feea97e892e31c0aebd68fb50e03c591cb5c"
+        },
+        {
+            "path": "core/MaintenanceMode.php",
+            "bytes": 20333,
+            "sha256": "32dc45b1a053fa4fe078bbdf0b95ba52170a351de6c73f9238e87c5ff7de88a4"
+        },
+        {
+            "path": "core/Media/MediaItem.php",
+            "bytes": 6645,
+            "sha256": "a92a9ace2a7775e70d7c647697e8e19ee4f2ce33698cfa39fd88e6bc6d3d6e3e"
+        },
+        {
+            "path": "core/Media/OgImageGenerator.php",
+            "bytes": 32649,
+            "sha256": "6cbe8b8ebd1c53fd7ddf4c926a33d2f9d4472329fdacbd1e8f311ba693799404"
+        },
+        {
+            "path": "core/Media/OrphanMediaScanner.php",
+            "bytes": 14596,
+            "sha256": "eb3496af59d8b597f2d69f828a2ad810d594ba0d54d3a885273a068372c2cdc9"
+        },
+        {
+            "path": "core/Media/S3StorageClient.php",
+            "bytes": 28546,
+            "sha256": "eeb5d18eb2526dd61c4e53468949541e835b6ce9249d3544176f34ca1bf0d799"
+        },
+        {
+            "path": "core/MediaEngine.php",
+            "bytes": 31531,
+            "sha256": "7a75b69b922462c446269bfc9913809e0c4673cf8c16092025c2cefe832f1eb1"
+        },
+        {
+            "path": "core/Performance/SpeculationRules.php",
+            "bytes": 11116,
+            "sha256": "ef4813d3e757c9ef4514c803d78904769452f2e660e3a2442e0c2d6f369e45e3"
+        },
+        {
+            "path": "core/PluginManager.php",
+            "bytes": 13321,
+            "sha256": "60cb7af9f953912a3693bb136dd56cab726713fc23608567439fef8e20c9f97a"
+        },
+        {
+            "path": "core/Plugins/PluginManifest.php",
+            "bytes": 3295,
+            "sha256": "65eabeeae832ea02f51be72aa9dcfa53b1d116c13d1dbc6ba0191cceff392163"
+        },
+        {
+            "path": "core/Request.php",
+            "bytes": 17860,
+            "sha256": "76a36616e1f6e4658b490c6f8d395c9ae43040d65f4641980f5babd4b4688656"
+        },
+        {
+            "path": "core/Response.php",
+            "bytes": 14263,
+            "sha256": "78336278898c179033f5f7d3284b873831b7dfdcf99764e646b53cbcf10b93e3"
+        },
+        {
+            "path": "core/Router.php",
+            "bytes": 17525,
+            "sha256": "a49179b40e3b7fc60b41ae99274ddb06bc086227acc2e201a45f98857fa461dd"
+        },
+        {
+            "path": "core/Security.php",
+            "bytes": 19174,
+            "sha256": "967ec539da32f2d949c3509e44cd0f87f61b91f6e9fcaf1b98c3d050f43331de"
+        },
+        {
+            "path": "core/Security/AuditLogger.php",
+            "bytes": 23981,
+            "sha256": "9c2bff527d26fdb4164445a8285860ee0497270e9b344e8285883d689934a81c"
+        },
+        {
+            "path": "core/Security/QrSvg.php",
+            "bytes": 17676,
+            "sha256": "78374e67575c9f638ecefc1b06774c7c98df56cf80c1f8ad64575cfad6985047"
+        },
+        {
+            "path": "core/Security/Totp.php",
+            "bytes": 5388,
+            "sha256": "879e32c8c62d9e8c83ad332a5a594d493e1de7ce5c66c24ec8ed6425652f3d92"
+        },
+        {
+            "path": "core/Seo/BrokenLinkChecker.php",
+            "bytes": 15135,
+            "sha256": "6c6d1576fd5ddef801caf350ceabc852d6f771ca999e6a1ecb4b45ac45c50526"
+        },
+        {
+            "path": "core/Seo/FeedGenerator.php",
+            "bytes": 10913,
+            "sha256": "c735473ee791850ae9a3570f33a54c3b1a624e348155235daa92fef6be4da8da"
+        },
+        {
+            "path": "core/Seo/SeoRoutes.php",
+            "bytes": 2238,
+            "sha256": "0d026f034280d104ab0ee256b077c9d7f7f9831c256d890e91627f8d8eae9b4f"
+        },
+        {
+            "path": "core/SeoEngine.php",
+            "bytes": 48083,
+            "sha256": "94ee0453b4305ed76e902b0dae8c8412116756b9c85f8ffc56bc84ce4cab3928"
+        },
+        {
+            "path": "core/Session.php",
+            "bytes": 11062,
+            "sha256": "3523771bd1c6053aa2de3922a90b27d2edf5e51818bb2281fc1fe8e675331783"
+        },
+        {
+            "path": "core/Support/Slugger.php",
+            "bytes": 2469,
+            "sha256": "c08b779a56442327aff0f370db4b39a414089147f7ea07e9d1dd76f4bd4a3f92"
+        },
+        {
+            "path": "core/ThemeManager.php",
+            "bytes": 9367,
+            "sha256": "7873a4e61011b106cc713e9c2273a44ae861ca98be9fcafcccef5babbfe90c3b"
+        },
+        {
+            "path": "core/Themes/FrontRoutes.php",
+            "bytes": 1094,
+            "sha256": "f5d343231530c9c519c81d9161f6e26f59cdbf28d0c12d9edd53ae1b07b13a40"
+        },
+        {
+            "path": "core/Themes/ThemeManifest.php",
+            "bytes": 2799,
+            "sha256": "85b9f0ea348021c2f60a5ed56ca2f5d91332593bbe08b1a18998fbd9573e0209"
+        },
+        {
+            "path": "core/Updater.php",
+            "bytes": 41668,
+            "sha256": "a7a29fcf91dd2d9e1e23b36738cc3e82f6386f75de6337b88c48367955f099a0"
+        },
+        {
+            "path": "core/Updater/ReleaseInfo.php",
+            "bytes": 3322,
+            "sha256": "ddddf62d565d7011901ea0878acbc6d9726fffbc134bc3aa7eefbded50c03104"
+        },
+        {
+            "path": "core/Updater/UpdateResult.php",
+            "bytes": 1527,
+            "sha256": "1aee8a908ed685ab36e4783dca07535c22f528a8c86d349642b54b80277e01bd"
+        },
+        {
+            "path": "cron.php",
+            "bytes": 2265,
+            "sha256": "ee355746bdccdd0f9a62d3f03dbae9e9974868cd82274c66ddbac10698f042a4"
+        },
+        {
+            "path": "install.php",
+            "bytes": 962,
+            "sha256": "c116713d99644508364bd701bf3d6af72526cdd64e7037f50ed45ea2c36e6f2d"
+        },
+        {
+            "path": "modules/ads/AdDevice.php",
+            "bytes": 1253,
+            "sha256": "7b4749d8d8cd184e3b95def929aab13e736f5cbf518b10687c6cbacc475f8c3f"
+        },
+        {
+            "path": "modules/ads/AdManager.php",
+            "bytes": 23141,
+            "sha256": "f18c28d6e87a7c73f2ca8b639651a38cd6df9af3bc361ef226dd97c03ad72d6a"
+        },
+        {
+            "path": "modules/ads/AdPosition.php",
+            "bytes": 1333,
+            "sha256": "da1b25459ebab7bdaaa20dd7ee90895bec0534b86b953bab7abc5fe7f5e4a9be"
+        },
+        {
+            "path": "modules/ads/AdSlot.php",
+            "bytes": 3302,
+            "sha256": "4b3c3f6bc247a95c3ba1c739569246194282652c379e2311896edf6255f47807"
+        },
+        {
+            "path": "modules/ads/HtmlParagraphInjector.php",
+            "bytes": 10245,
+            "sha256": "18f23b65a086618ea74595cf22880bc6458adcaa69641c67ee2911e9b1b7fdd0"
+        },
+        {
+            "path": "modules/affiliate/AffiliateLink.php",
+            "bytes": 2525,
+            "sha256": "169b34b113b8a71dd566e6791a3cc022349add96866d4d561aeeee5b9e12e0e9"
+        },
+        {
+            "path": "modules/affiliate/AffiliateLinkEnhancer.php",
+            "bytes": 9572,
+            "sha256": "d8891e1fcbbcbcaea19215fae5343e1a1ae2a220ecb2fa6e2e5bb16b308eef5c"
+        },
+        {
+            "path": "modules/affiliate/AffiliateManager.php",
+            "bytes": 20912,
+            "sha256": "c0e526a31d666cff7869bf884da3afad38d08adabdb3009133a03235b3b9310c"
+        },
+        {
+            "path": "modules/affiliate/AffiliateRedirectCode.php",
+            "bytes": 1077,
+            "sha256": "69a71a633ac154c5b312ce116a6d54bd30da56f931c798befd0dffb0cbdf59ed"
+        },
+        {
+            "path": "modules/ai_assistant/AiAssistant.php",
+            "bytes": 31881,
+            "sha256": "e85318d599cc81a880307fd4e5ab050d3f356538c1b0dc05ae4a2d09e717baeb"
+        },
+        {
+            "path": "modules/ai_assistant/AiHttpClient.php",
+            "bytes": 5435,
+            "sha256": "3a8a83d1cc8df994f039c4c53c7716f1670c3fcd37476a0a053857b008c19d79"
+        },
+        {
+            "path": "modules/ai_assistant/AiProvider.php",
+            "bytes": 2097,
+            "sha256": "473a6c61133ed2df49902527ae247e7994aa59a6dd9f553144583c5383b401fa"
+        },
+        {
+            "path": "modules/ai_assistant/AiResponse.php",
+            "bytes": 1088,
+            "sha256": "268f4e9ad3cb9d82ba6f2c6dcf7012a920aba13be00daf59e9adabc18ed3e18b"
+        },
+        {
+            "path": "modules/analytics/AnalyticsEngine.php",
+            "bytes": 12677,
+            "sha256": "570239225113153c6cc13384ce29a84faf96ab313c2305ac80b333a075956aa7"
+        },
+        {
+            "path": "modules/newsletter/MailDriver.php",
+            "bytes": 977,
+            "sha256": "1602aecbddf2e684583fb68236ec86b042f32712783f0f44dc1166e3b2700310"
+        },
+        {
+            "path": "modules/newsletter/MailTransport.php",
+            "bytes": 16454,
+            "sha256": "193f49e2ad42e865844dd70bae3f765fc7ab379ca5b7a9f729e262cd07a8f78a"
+        },
+        {
+            "path": "modules/newsletter/NewsletterManager.php",
+            "bytes": 34868,
+            "sha256": "51c84a8036487b6579428a61817f776f11de669ada2424dba2e25281c105b9b5"
+        },
+        {
+            "path": "modules/newsletter/SubscriberStatus.php",
+            "bytes": 1004,
+            "sha256": "c9a8ee94bd774505d2b7c5bb1d019e3eff4aff63ae404efc067eb8f7961aa1a3"
+        },
+        {
+            "path": "modules/webhooks/WebhookDispatcher.php",
+            "bytes": 29331,
+            "sha256": "f9a6014be555c4a14702d0a345a4a8e4c23fdb003dea739969c1c65bfcb87c4d"
+        },
+        {
+            "path": "modules/webhooks/WebhookProvider.php",
+            "bytes": 993,
+            "sha256": "e1d1d4ef99b556e05c3041175b15f88f87e1fcc70a8cfa819f4a990c5541d7ee"
+        },
+        {
+            "path": "modules/wp_importer/ImportReport.php",
+            "bytes": 1242,
+            "sha256": "c8c492baf333f324c3da8c0efdddb4e82ac2fbfa3e3fed2113c35c7071ec8ce0"
+        },
+        {
+            "path": "modules/wp_importer/WpWxrImporter.php",
+            "bytes": 28618,
+            "sha256": "ba845394375883bcef46880c651306c39b10d2c94e3910c69bdb479c4f1d8a20"
+        },
+        {
+            "path": "plugins/example-plugin/bootstrap.php",
+            "bytes": 454,
+            "sha256": "c19583506d61036dde7ed8e42343d403066a3c38c749f78a478896ba32fde05f"
+        },
+        {
+            "path": "plugins/example-plugin/migrations.sql",
+            "bytes": 300,
+            "sha256": "1f72fb26c484bc860a0c30e181806c3d6324858d4f001b97c0fb089e4da1518e"
+        },
+        {
+            "path": "plugins/example-plugin/plugin.json",
+            "bytes": 311,
+            "sha256": "842064fb8353a80fc02f68e2845cea90f4ed1ae6deefb6fbffa308ab1f2f6e53"
+        },
+        {
+            "path": "public/.htaccess",
+            "bytes": 5187,
+            "sha256": "ec461bcba27f2fa9c62e564bfbbd323f36413d815c5e5a6fe17dbf826f8c354d"
+        },
+        {
+            "path": "public/assets/.gitkeep",
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+            "path": "public/assets/admin.css",
+            "bytes": 27171,
+            "sha256": "63e201fa140ebfbfde236342acfabf9f57ed778ec05c175770d5ce3adbe1e51b"
+        },
+        {
+            "path": "public/assets/admin.js",
+            "bytes": 13879,
+            "sha256": "d1b67b4cf2bcea648b8da8b3eacee3a2953afc8e92b2c123f66e86b17442c922"
+        },
+        {
+            "path": "public/assets/editor.js",
+            "bytes": 29196,
+            "sha256": "45ea46ff796933758e95a20d33489d06c943988419dc6772224dfe568af426ee"
+        },
+        {
+            "path": "public/index.php",
+            "bytes": 786,
+            "sha256": "7691608c4c3caafe759a3174cd1c1c85325a140921c1c2447dd0a70f05c20faa"
+        },
+        {
+            "path": "public/uploads/.gitkeep",
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+            "path": "storage/.htaccess",
+            "bytes": 208,
+            "sha256": "a2b973b22799f59b465680b8bb759e54b0026b229a338d345e9ece61fa2d9e5d"
+        },
+        {
+            "path": "storage/backups/.gitkeep",
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+            "path": "storage/cache/.gitkeep",
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+            "path": "storage/logs/.gitkeep",
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+            "path": "storage/sessions/.gitkeep",
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+            "path": "themes/default-child/partials/footer.php",
+            "bytes": 544,
+            "sha256": "b77bc698ae25b0885fe1d1656b9ffc5ce52805af6d56684959947ff2d19b98f8"
+        },
+        {
+            "path": "themes/default-child/theme.json",
+            "bytes": 313,
+            "sha256": "c1fffee0a2d9ded08af1c361731e1b73d6d82373c8344cddfa33441d893a3096"
+        },
+        {
+            "path": "themes/default/assets/style.css",
+            "bytes": 14891,
+            "sha256": "64f52cddc4207a7a2e7c44d5c6f93230c3016f68ca1624cbf6e24f86f4b26151"
+        },
+        {
+            "path": "themes/default/layouts/base.php",
+            "bytes": 830,
+            "sha256": "0f4747530dc52b0534b142237431bbcac275dcd21748f2fbe6062d25cb445d5d"
+        },
+        {
+            "path": "themes/default/partials/footer.php",
+            "bytes": 340,
+            "sha256": "b5133963aeeee20b38dac5cd33208bc7a63f40aa7dc56beaa7769eb8ea2ebe76"
+        },
+        {
+            "path": "themes/default/partials/header.php",
+            "bytes": 907,
+            "sha256": "ebede4f3eb0cef4ec4a6e8c2a852e25577946c4cae87511dd338e9fcb192f967"
+        },
+        {
+            "path": "themes/default/partials/post-card.php",
+            "bytes": 848,
+            "sha256": "c1b57e3d452f93eb1a01243bd34414dcbbf7ed15c9b9d4743f435e575221d05b"
+        },
+        {
+            "path": "themes/default/templates/home.php",
+            "bytes": 1564,
+            "sha256": "0a4f74d878d5d7f430af67bf01620f5f120ad4ba1f3459e81a80865fe9a7423d"
+        },
+        {
+            "path": "themes/default/templates/series.php",
+            "bytes": 2187,
+            "sha256": "0a9a7231219c64396bcab050cfaa213db9aeae5790d8ba59be468f386bbd1b00"
+        },
+        {
+            "path": "themes/default/templates/single.php",
+            "bytes": 4622,
+            "sha256": "a6b323dc9fd141febd8ec7d2369b16dfc6e8f9823911b7dd421c517ab92800f8"
+        },
+        {
+            "path": "themes/default/templates/taxonomy.php",
+            "bytes": 1271,
+            "sha256": "ca724a09baed57add4127ae17c846c71c413efabaae90df21798715c6b741a3a"
+        },
+        {
+            "path": "themes/default/theme.json",
+            "bytes": 352,
+            "sha256": "9cb7cb0aec9da47a28c6ca04b7ae324a6f1c6c9fdfb915ba4e8ca686bb5d31a0"
+        }
+    ]
+}
