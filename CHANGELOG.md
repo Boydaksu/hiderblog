@@ -12,7 +12,11 @@
   - Telefonda etiketli kartlara dönüşüyor (`table-cards`).
   - Tarihler `01.12.2026 18:58` biçiminde gösteriliyor (`partials/date`).
 - **Editör:** etiketler sadeleşti ("İçerik", "Önizleme").
-- **Kalan iş:** diğer admin ekranları (medya, yorumlar, kategoriler, SEO, yedekler, veritabanı, cron, güvenlik, reklam, affiliate, e-bülten, içe aktarma, bakım, denetim, temalar, seriler, analitik) hâlâ controller içinde HTML üretiyor; dokunuldukça şablona taşınacak.
+- **Bütün admin ekranları şablonda:**
+  - 24 controller'daki 35 HTML bloğu `core/Admin/views/` altında 43 şablona taşındı; controller'larda satır içi HTML kalmadı.
+  - Görünüm değişmedi; yalnızca yapı değişti.
+  - Bu sırada AI ayar sayfası, şablona taşınan bir sınıf referansı yüzünden 500 veriyordu. Yakalandı ve düzeltildi.
+- **Testler:** modül testi artık dondurulmuş modüllerin admin sayfalarının da (açıldıklarında) 200 döndüğünü doğruluyor.
 
 ## Aşama 6 (1. bölüm): Editoryal tema ve mobil (2026-12-01)
 - **Ön yüz teması "sade editoryal" olarak yeniden yazıldı:**

@@ -111,22 +111,7 @@ final class UpdaterAdminController
                 $this->view->nonceAttr(),
             );
 
-            $releaseCardHtml = <<<HTML
-<div class="stack-md">
-<div class="row-actions" style="justify-content:space-between;flex-wrap:wrap">
-<div>
-<strong>{$e($release->name)}</strong> <code>{$e($release->tagName)}</code>
-<div class="sub-path">Yayın Tarihi: {$e(substr($release->publishedAt, 0, 19))} UTC</div>
-</div>
-<div class="row-actions">{$releaseBadge}{$preBadge}{$shaBadge}</div>
-</div>
-{$notesPreview}
-<div class="alert alert-ok" style="margin:0">
-<span><strong>Güvenli Güncelleme Garantisi:</strong> Güncelleme öncesi otomatik tam <code>.zip</code> yedeği alınır. Yalnızca <code>core/</code> dizini atomik olarak yenilenir; <code>config.php</code>, <code>storage/</code>, <code>public/uploads/</code>, <code>themes/</code> ve <code>plugins/</code> korunur.</span>
-</div>
-<div class="row-actions">{$applyForm}{$releaseLink}</div>
-</div>
-HTML;
+            $releaseCardHtml = $this->view->template('updates/index-release-card-html', compact('applyForm', 'notesPreview', 'preBadge', 'release', 'releaseBadge', 'releaseLink', 'shaBadge'));
         }
 
         $stableSelected = $settings['channel'] === 'stable' ? ' selected' : '';
@@ -172,81 +157,7 @@ HTML;
             ? '<div class="alert alert-warn"><strong>Güvenlik Kısıtı (R00.03):</strong> İmzasız tek tık çekirdek güncellemesi (<code>R02.04 / SEC-08</code> Ed25519 imza doğrulaması eklenene kadar) ve dış ağ sürüm kontrolü (<code>R02.01 / SEC-12</code>) geçici olarak kapalıdır. Geçmiş ve depo ayarları korunmaktadır.</div>'
             : '';
 
-        $content = <<<HTML
-<section class="stats-grid">
-<div class="stat-card">
-<span class="stat-label">Mevcut Çekirdek Sürümü</span>
-<span class="stat-value" style="font-size:1.25rem">v{$e($settings['current_version'])}</span>
-<span class="stat-sub">PHP {$e(PHP_VERSION)}</span>
-</div>
-<div class="stat-card">
-<span class="stat-label">Güncelleme Durumu</span>
-<span class="stat-value" style="font-size:1.1rem">{$e($statusText)}</span>
-<span class="stat-sub">{$e($statusSub)}</span>
-</div>
-<div class="stat-card">
-<span class="stat-label">Kaynak Depo</span>
-<span class="stat-value" style="font-size:1.05rem"><code>{$e($settings['repo'])}</code></span>
-<span class="stat-sub">Kanal: {$e($settings['channel'] === 'prerelease' ? 'Ön Sürüm' : 'Kararlı (Stable)')}</span>
-</div>
-<div class="stat-card">
-<span class="stat-label">Sunucu Hazırlığı</span>
-<span class="stat-value" style="font-size:1.1rem">{$e($ready ? 'Hazır' : 'Eksik Var')}</span>
-<span class="stat-sub">Atomik core/ Değişimi</span>
-</div>
-</section>
-
-{$safetyBanner}
-
-<section class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">GitHub Releases Sürüm Kontrolü &amp; Tek Tık Güncelleme</h2>
-<div class="row-actions">
-{$envBadges}
-<form method="post" action="{$e($baseUrl . '/check')}" style="margin:0">
-<input type="hidden" name="_csrf" value="{$e($csrf)}">
-<button type="submit" class="btn btn-ghost btn-sm">Şimdi Kontrol Et</button>
-</form>
-</div>
-</div>
-{$releaseCardHtml}
-</section>
-
-<section class="grid-2">
-<article class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">GitHub Releases Ayarları</h2>
-{$tokenStatus}
-</div>
-<form method="post" action="{$e($baseUrl . '/settings')}" class="stack-md">
-<input type="hidden" name="_csrf" value="{$e($csrf)}">
-<div class="field">
-<label for="upd-repo">GitHub Deposu (<code>sahip/depo</code>)</label>
-<input id="upd-repo" name="updater_repo" type="text" value="{$e($settings['repo'])}" placeholder="hiderblog/hiderblog" required>
-</div>
-<div class="field">
-<label for="upd-channel">Yayın Kanalı</label>
-<select id="upd-channel" name="updater_channel">
-<option value="stable"{$stableSelected}>Kararlı Sürümler (Stable / releases/latest)</option>
-<option value="prerelease"{$preSelected}>Ön Sürümler Dahil (Beta / RC)</option>
-</select>
-</div>
-<div class="field">
-<label for="upd-token">GitHub Personal Access Token (İsteğe Bağlı &mdash; Özel Depo / Yüksek API Limiti)</label>
-<input id="upd-token" name="updater_github_token" type="password" autocomplete="new-password" placeholder="github_pat_... (boş bırakılırsa mevcut korunur)">
-</div>
-{$clearTokenHtml}
-<label class="checkbox-item"><input type="checkbox" name="updater_auto_check" value="1"{$autoChecked}><span>Periyodik sürüm kontrol önbelleğini etkinleştir</span></label>
-<button type="submit" class="btn btn-primary">Güncelleyici Ayarlarını Kaydet</button>
-</form>
-</article>
-
-<article class="card stack-md">
-<div class="card-header"><h2 class="card-title">Güncelleme Geçmişi</h2></div>
-{$historyHtml}
-</article>
-</section>
-HTML;
+        $content = $this->view->template('updates/index', compact('autoChecked', 'baseUrl', 'clearTokenHtml', 'csrf', 'envBadges', 'historyHtml', 'preSelected', 'ready', 'releaseCardHtml', 'safetyBanner', 'settings', 'stableSelected', 'statusSub', 'statusText', 'tokenStatus'));
 
         return $this->view->render('Tek Tık Güncelleyici', $content, $user, [
             'activeNav' => 'updates',

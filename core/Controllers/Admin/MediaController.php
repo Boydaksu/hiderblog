@@ -163,137 +163,15 @@ final class MediaController
             $secretPlaceholder = !empty($storageSummary['has_secret_key']) ? 'Kayıtlı (değiştirmek için yenisini girin)' : 'Secret Access Key...';
             $offloadDisabled = (!empty($storageSummary['is_remote_active']) && $pendingLocal > 0) ? '' : ' disabled';
 
-            $storagePanelHtml = <<<HTML
-<section class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">Bulut Medya Aktarımı (Cloudflare R2 / Amazon S3)</h2>
-<div class="chip-row">{$storageBadge}<span class="badge badge-neutral">{$pendingLocal} yerel dosya bekliyor</span></div>
-</div>
-<p style="margin:0;color:var(--fg-muted);font-size:.9rem">Sıfır SDK (saf PHP AWS Signature V4) ile yüklenen WebP/AVIF ve responsive <code>srcset</code> dosyalarını doğrudan Cloudflare R2 veya S3 bucket'ınıza aktarır. Secret Key <code>security.app_key</code> ile AES-256-GCM şifreli saklanır.</p>
-
-<form method="post" action="{$e($baseUrl . '/storage/settings')}" class="stack-md">
-<input type="hidden" name="_csrf" value="{$e($csrf)}">
-<div class="grid-2">
-<div class="field">
-<label for="s3-driver">Depolama Sürücüsü</label>
-<select id="s3-driver" name="media_storage_driver">
-<option value="local"{$drvLocalSel}>Yerel Disk (public/uploads)</option>
-<option value="r2"{$drvR2Sel}>Cloudflare R2 (Sıfır Egress Ücreti)</option>
-<option value="s3"{$drvS3Sel}>Amazon S3 / S3-Uyumlu (MinIO, Spaces)</option>
-</select>
-</div>
-<div class="field">
-<label for="s3-public-url">Public CDN / R2.dev URL</label>
-<input id="s3-public-url" name="media_s3_public_url" type="url" value="{$e((string) $storageSummary['public_url'])}" placeholder="https://cdn.alanadiniz.com">
-</div>
-<div class="field">
-<label for="s3-endpoint">S3 / R2 Endpoint URL</label>
-<input id="s3-endpoint" name="media_s3_endpoint" type="url" value="{$e((string) $storageSummary['endpoint'])}" placeholder="https://<account_id>.r2.cloudflarestorage.com">
-</div>
-<div class="field">
-<label for="s3-region">Bölge (Region — R2 için <code>auto</code>)</label>
-<input id="s3-region" name="media_s3_region" type="text" value="{$e((string) $storageSummary['region'])}" placeholder="auto">
-</div>
-<div class="field">
-<label for="s3-bucket">Bucket Adı</label>
-<input id="s3-bucket" name="media_s3_bucket" type="text" value="{$e((string) $storageSummary['bucket'])}" placeholder="hiderblog-media">
-</div>
-<div class="field">
-<label for="s3-prefix">Nesne Ön Eki (Prefix)</label>
-<input id="s3-prefix" name="media_s3_path_prefix" type="text" value="{$e((string) $storageSummary['path_prefix'])}" placeholder="uploads">
-</div>
-<div class="field">
-<label for="s3-access">Access Key ID</label>
-<input id="s3-access" name="media_s3_access_key" type="text" value="{$e((string) $storageSummary['access_key'])}" autocomplete="off">
-</div>
-<div class="field">
-<label for="s3-secret">Secret Access Key (AES-256-GCM)</label>
-<input id="s3-secret" name="media_s3_secret_key" type="password" value="" placeholder="{$e($secretPlaceholder)}" autocomplete="new-password">
-</div>
-</div>
-<div class="row-actions" style="flex-wrap:wrap;gap:1rem">
-<label class="checkbox-item"><input type="checkbox" name="media_s3_use_path_style" value="1"{$pathStyleChecked}><span>Path-Style Endpoint kullan (R2 / MinIO için önerilen)</span></label>
-<label class="checkbox-item"><input type="checkbox" name="media_s3_delete_local" value="1"{$deleteLocalChecked}><span>Başarılı aktarım sonrası yerel kopyayı diskten sil</span></label>
-</div>
-<div class="row-actions">
-<button type="submit" class="btn btn-primary">Depolama Ayarlarını Kaydet</button>
-</div>
-</form>
-
-<div class="row-actions" style="padding-top:.5rem;border-top:1px solid var(--border);flex-wrap:wrap">
-<form method="post" action="{$e($baseUrl . '/storage/test')}" style="margin:0">
-<input type="hidden" name="_csrf" value="{$e($csrf)}">
-<button type="submit" class="btn btn-ghost btn-sm">Bucket Bağlantısını Test Et</button>
-</form>
-<form method="post" action="{$e($baseUrl . '/storage/offload')}" style="margin:0">
-<input type="hidden" name="_csrf" value="{$e($csrf)}">
-<button type="submit" class="btn btn-ghost btn-sm"{$offloadDisabled}>Mevcut Yerel Medyayı R2/S3'e Aktar ({$pendingLocal})</button>
-</form>
-</div>
-</section>
-HTML;
+            $storagePanelHtml = $this->view->template('media/index-storage-panel-html', compact('baseUrl', 'csrf', 'deleteLocalChecked', 'drvLocalSel', 'drvR2Sel', 'drvS3Sel', 'offloadDisabled', 'pathStyleChecked', 'pendingLocal', 'secretPlaceholder', 'storageBadge', 'storageSummary'));
         }
 
         $orphanLinkHtml = $user->role->canManageSettings()
             ? '<a href="' . $e($baseUrl . '/orphans') . '" class="btn btn-ghost btn-sm">Yetim Medya Temizleyici</a>'
             : '';
 
-        $content = <<<HTML
-<section class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">Görsel Yükle (Otomatik WebP / AVIF &amp; srcset)</h2>
-<div class="chip-row">{$driverBadge}{$webpBadge}{$avifBadge}{$storageBadge}{$orphanLinkHtml}</div>
-</div>
-
-<form method="post" action="{$e($baseUrl . '/upload')}" enctype="multipart/form-data" id="media-upload-form" class="dropzone">
-<input type="hidden" name="_csrf" value="{$e($csrf)}">
-<div class="grid-2" style="width:100%">
-<div class="field">
-<label for="media-file">Görsel veya PDF Seçin (JPG, PNG, WebP, AVIF, GIF, PDF &mdash; maks. 12 MB)</label>
-<input id="media-file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,application/pdf" required>
-</div>
-<div class="field">
-<label for="media-alt">Alt Metni (SEO &amp; Erişilebilirlik)</label>
-<input id="media-alt" name="alt_text" type="text" maxlength="255" placeholder="Görseli kısaca betimleyin...">
-</div>
-</div>
-<div class="row-actions" style="justify-content:space-between;width:100%">
-<span class="sub-path" id="upload-status" aria-live="polite">Mobil (480w), Tablet (800w) ve Masaüstü (1280w) srcset otomatik üretilir.</span>
-<button type="submit" class="btn btn-primary">Yükle &amp; Optimize Et</button>
-</div>
-</form>
-</section>
-
-<section class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">Medya Kütüphanesi ({$listing['total']})</h2>
-<form method="get" action="{$e($baseUrl)}" class="row-actions">
-<input type="search" name="q" value="{$e($search)}" placeholder="Dosya veya alt metin ara..." style="width:220px">
-<button type="submit" class="btn btn-ghost btn-sm">Ara</button>
-</form>
-</div>
-{$cardsHtml}
-{$paginationHtml}
-</section>
-
-{$storagePanelHtml}
-
-<script{$this->view->nonceAttr()}>
-(() => {
-  document.querySelectorAll('[data-copy-text]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const val = btn.getAttribute('data-copy-text') || '';
-      try {
-        await navigator.clipboard.writeText(val);
-        const orig = btn.textContent;
-        btn.textContent = 'Kopyalandı!';
-        setTimeout(() => { btn.textContent = orig; }, 1200);
-      } catch {}
-    });
-  });
-})();
-</script>
-HTML;
+        $__x0 = $this->view->nonceAttr();
+        $content = $this->view->template('media/index', compact('__x0', 'avifBadge', 'baseUrl', 'cardsHtml', 'csrf', 'driverBadge', 'listing', 'orphanLinkHtml', 'paginationHtml', 'search', 'storageBadge', 'storagePanelHtml', 'webpBadge'));
 
         return $this->view->render('Medya Kütüphanesi', $content, $user, [
             'activeNav' => 'media',
@@ -581,64 +459,7 @@ HTML;
         $orphanRecordsCount = count($report['orphan_records']);
         $danglingCount = count($report['dangling_files']);
 
-        $content = <<<HTML
-<section class="stats-grid" aria-label="Yetim Medya Özeti">
-<div class="stat-card">
-<span class="stat-label">Taranan Medya</span>
-<span class="stat-value">{$report['scanned_media_count']}</span>
-<span class="stat-sub">{$report['scanned_disk_files']} disk dosyası tarandı</span>
-</div>
-<div class="stat-card">
-<span class="stat-label">Yetim DB Kaydı</span>
-<span class="stat-value">{$orphanRecordsCount}</span>
-<span class="stat-sub">Yazı, ayar veya reklamda kullanılmayan</span>
-</div>
-<div class="stat-card">
-<span class="stat-label">Sahipsiz Disk Dosyası</span>
-<span class="stat-value">{$danglingCount}</span>
-<span class="stat-sub">Veritabanı kaydı olmayan artıklar</span>
-</div>
-<div class="stat-card">
-<span class="stat-label">Kazanılacak Alan</span>
-<span class="stat-value">{$e($report['reclaimable_human'])}</span>
-<span class="stat-sub">Tek tıkla temizlenebilir</span>
-</div>
-</section>
-
-<section class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">Yetim Medya (Orphan Media) Temizleyici</h2>
-<div class="row-actions">
-<a href="{$e($baseUrl)}" class="btn btn-ghost btn-sm">&larr; Medya Kütüphanesi</a>
-<form method="post" action="{$e($baseUrl . '/orphans/purge')}" style="margin:0">
-<input type="hidden" name="_csrf" value="{$e($csrf)}">
-<input type="hidden" name="mode" value="all">
-<button type="submit" class="btn btn-danger-ghost btn-sm"{$purgeDisabled}>Tüm Yetim Medyayı Temizle ({$report['total_orphan_count']})</button>
-</form>
-</div>
-</div>
-<p style="margin:0;color:var(--fg-muted);font-size:.9rem">Öne çıkan görseller, yazı içerikleri, kullanıcı avatarları, OG logosu, reklam slotları ve sistem ayarları taranarak hiçbir yerde referans verilmeyen medya dosyaları tespit edilir.</p>
-
-<form method="post" action="{$e($baseUrl . '/orphans/purge')}" class="stack-md">
-<input type="hidden" name="_csrf" value="{$e($csrf)}">
-<input type="hidden" name="mode" value="selected">
-
-<div class="stack-sm">
-<h3 style="margin:0;font-size:.95rem">1. Referanssız Veritabanı Kayıtları ({$orphanRecordsCount})</h3>
-{$orphanRows}
-</div>
-
-<div class="stack-sm">
-<h3 style="margin:0;font-size:.95rem">2. Sahipsiz Disk Dosyaları ({$danglingCount})</h3>
-{$danglingRows}
-</div>
-
-<div class="row-actions">
-<button type="submit" class="btn btn-primary"{$purgeDisabled}>Seçilen Yetim Medyayı Sil</button>
-</div>
-</form>
-</section>
-HTML;
+        $content = $this->view->template('media/orphans', compact('baseUrl', 'csrf', 'danglingCount', 'danglingRows', 'orphanRecordsCount', 'orphanRows', 'purgeDisabled', 'report'));
 
         return $this->view->render('Yetim Medya Temizleyici', $content, $user, [
             'activeNav' => 'media',

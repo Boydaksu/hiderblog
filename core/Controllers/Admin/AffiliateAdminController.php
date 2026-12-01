@@ -99,55 +99,9 @@ final class AffiliateAdminController
                 $codeOptions .= sprintf('<option value="%d"%s>%s</option>', $code->value, $sel, $e($code->label()));
             }
 
-            $settingsCard = <<<HTML
-<article class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">Maskeleme &amp; SEO Ayarları</h2>
-<span class="badge {$e($settings['affiliate_enabled'] ? 'badge-ok' : 'badge-warn')}">{$e($settings['affiliate_enabled'] ? 'Aktif' : 'Duraklatıldı')}</span>
-</div>
-<form method="post" action="{$e($baseUrl . '/settings')}" class="stack-md">
-<input type="hidden" name="_csrf" value="{$e($csrf)}">
-<label class="checkbox-item">
-<input type="checkbox" name="affiliate_enabled" value="1"{$enabledChecked}>
-<span>Affiliate yönlendiriciyi ve otomatik <code>rel="sponsored nofollow"</code> filtresini etkinleştir</span>
-</label>
-<div class="grid-2">
-<div class="field">
-<label for="aff-prefix">URL Öneki (Varsayılan: <code>go</code>)</label>
-<input id="aff-prefix" name="affiliate_prefix" type="text" value="{$e($prefix)}" pattern="[a-z][a-z0-9\-]{1,20}" required>
-</div>
-<div class="field">
-<label for="aff-code">HTTP Yönlendirme Kodu</label>
-<select id="aff-code" name="affiliate_redirect_code">{$codeOptions}</select>
-</div>
-</div>
-<label class="checkbox-item">
-<input type="checkbox" name="affiliate_open_new_tab" value="1"{$newTabChecked}>
-<span>İçerik içindeki affiliate linklerine otomatik <code>target="_blank"</code> ekle</span>
-</label>
-<label class="checkbox-item">
-<input type="checkbox" name="affiliate_auto_cloak_urls" value="1"{$autoCloakChecked}>
-<span>Yazılarda geçen ham hedef URL'leri otomatik <code>/{$e($prefix)}/slug</code> adresine maskele</span>
-</label>
-<label class="checkbox-item">
-<input type="checkbox" name="affiliate_ignore_bots" value="1"{$ignoreBotsChecked}>
-<span>Arama / AI bot ziyaretlerini tıklama sayacından hariç tut</span>
-</label>
-<button type="submit" class="btn btn-primary">Affiliate Ayarlarını Kaydet</button>
-</form>
-</article>
-HTML;
+            $settingsCard = $this->view->template('affiliate/index-settings-card', compact('autoCloakChecked', 'baseUrl', 'codeOptions', 'csrf', 'enabledChecked', 'ignoreBotsChecked', 'newTabChecked', 'prefix', 'settings'));
         } else {
-            $settingsCard = <<<HTML
-<article class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">Kullanım Kılavuzu</h2>
-<span class="badge badge-ok">Otomatik rel="sponsored nofollow"</span>
-</div>
-<p style="margin:0;color:var(--fg-muted)">Yazı editöründe <code>[Ürünü İncele](/{$e($prefix)}/urun-adi)</code> şeklinde eklediğiniz tüm bağlantılar ziyaretçi çıktısında otomatik olarak <code>rel="sponsored nofollow noopener"</code> özniteliğini alır.</p>
-<p style="margin:0;color:var(--fg-muted)">Yönlendirme yanıtları arama motorlarına <code>X-Robots-Tag: noindex, nofollow</code> ve <code>Cache-Control: no-store</code> başlıklarıyla döner.</p>
-</article>
-HTML;
+            $settingsCard = $this->view->template('affiliate/index-settings-card-2', compact('prefix'));
         }
 
         $tableHtml = $this->renderLinksTable($listing['items'], $baseUrl, $csrf, $siteUrl);
@@ -186,71 +140,7 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 JS);
 
-        $content = <<<HTML
-<section class="stats-grid">
-<div class="stat-card">
-<span class="stat-label">Toplam Affiliate Link</span>
-<span class="stat-value">{$stats['total_links']}</span>
-<span class="stat-sub">Önek: /{$e($prefix)}/</span>
-</div>
-<div class="stat-card">
-<span class="stat-label">Toplam Tıklama</span>
-<span class="stat-value">{$stats['total_clicks']}</span>
-<span class="stat-sub">{$e($settings['affiliate_ignore_bots'] ? 'Bot korumalı gerçek tıklamalar' : 'Tüm istekler')}</span>
-</div>
-<div class="stat-card">
-<span class="stat-label">En Çok Tıklanan</span>
-<span class="stat-value" style="font-size:1.05rem">{$e($topLinkText)}</span>
-<span class="stat-sub">En yüksek dönüşüm</span>
-</div>
-<div class="stat-card">
-<span class="stat-label">Yönlendirme &amp; SEO</span>
-<span class="stat-value">{$settings['affiliate_redirect_code']}</span>
-<span class="stat-sub">sponsored + nofollow + noindex</span>
-</div>
-</section>
-
-<section class="grid-2">
-<article class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">{$e($formTitle)}</h2>
-{$cancelBtn}
-</div>
-<form method="post" action="{$e($formAction)}" class="stack-md">
-<input type="hidden" name="_csrf" value="{$e($csrf)}">
-<div class="field">
-<label for="aff-slug">Kısa Yol (Slug) &mdash; Önizleme: <code id="aff-slug-preview" data-prefix="{$e($prefix)}">/{$e($prefix)}/{$e($slugVal !== '' ? $slugVal : 'urun-adi')}</code></label>
-<input id="aff-slug" name="slug" type="text" maxlength="120" value="{$e($slugVal)}" placeholder="hosting-kampanya" required>
-</div>
-<div class="field">
-<label for="aff-target">Hedef Affiliate URL (<code>https://...</code>)</label>
-<input id="aff-target" name="target_url" type="url" maxlength="500" value="{$e($targetVal)}" placeholder="https://partner.example.com/?ref=hiderblog" required>
-</div>
-<button type="submit" class="btn btn-primary">{$e($submitLabel)}</button>
-</form>
-</article>
-
-{$settingsCard}
-</section>
-
-<section class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">Affiliate Linkleri ({$listing['total']})</h2>
-<form method="get" action="{$e($baseUrl)}" class="row-actions" style="margin:0">
-<input type="search" name="q" value="{$e($search)}" placeholder="Slug veya hedef URL ara..." style="width:210px;padding:.35rem .6rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg)">
-<select name="sort" aria-label="Sıralama" style="padding:.35rem .6rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg)">
-<option value="clicks"{$e($sort === 'clicks' ? ' selected' : '')}>En Çok Tıklanan</option>
-<option value="newest"{$e($sort === 'newest' ? ' selected' : '')}>En Yeni</option>
-<option value="slug"{$e($sort === 'slug' ? ' selected' : '')}>Alfabetik (Slug)</option>
-</select>
-<button type="submit" class="btn btn-ghost btn-sm">Filtrele</button>
-</form>
-</div>
-{$tableHtml}
-{$paginationHtml}
-</section>
-{$inlineScript}
-HTML;
+        $content = $this->view->template('affiliate/index', compact('baseUrl', 'cancelBtn', 'csrf', 'formAction', 'formTitle', 'inlineScript', 'listing', 'paginationHtml', 'prefix', 'search', 'settings', 'settingsCard', 'slugVal', 'sort', 'stats', 'submitLabel', 'tableHtml', 'targetVal', 'topLinkText'));
 
         return $this->view->render('Affiliate Link Maskeleme', $content, $user, [
             'activeNav' => 'affiliate',

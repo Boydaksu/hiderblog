@@ -269,6 +269,29 @@ try {
     $assert('api_v1_absent', $api->statusCode === 404, 'status=' . $api->statusCode);
     $unlock = $app->handle(new Request(HttpMethod::POST, '/_hb/unlock'));
     $assert('paywall_unlock_absent', $unlock->statusCode === 404, 'status=' . $unlock->statusCode);
+    // 3b'. With every module switched on, the frozen modules' admin pages still render
+    Core\Event::clear();
+    $onApp = new App($siteDir, new Config($siteDir, $allOnCfg, true), registerErrorHandlers: false);
+    $onApp->handle(new Request(HttpMethod::GET, '/yonetim-mod/login'));
+    $onSess = $onApp->make(Session::class);
+    $onSid = (string) ($onSess->id ?? '');
+    $onLogin = $onApp->handle(new Request(HttpMethod::POST, '/yonetim-mod/login', post: ['_csrf' => $onSess->csrfToken, 'identifier' => 'modadmin', 'password' => 'StrongPassphrase!2026'], cookies: [$cookieName => $onSid]));
+    foreach ($onLogin->cookies as $ck) {
+        if ($ck->name === $cookieName && $ck->value !== '') {
+            $onSid = $ck->value;
+        }
+    }
+    if ($onApp->make(Session::class)->id !== null) {
+        $onSid = (string) $onApp->make(Session::class)->id;
+    }
+    $broken = [];
+    foreach ($frozenPages as $p) {
+        $res = $onApp->handle(new Request(HttpMethod::GET, '/yonetim-mod' . $p, cookies: [$cookieName => $onSid]));
+        if ($res->statusCode !== 200) {
+            $broken[] = $p . '=' . $res->statusCode;
+        }
+    }
+    $assert('frozen_admin_pages_render_when_enabled', $broken === [], implode(', ', $broken));
 } finally {
     Core\Event::clear();
     $rmDir($tmpRoot);

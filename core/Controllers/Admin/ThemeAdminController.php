@@ -88,15 +88,7 @@ final class ThemeAdminController
             );
         }
 
-        $content = <<<HTML
-<section class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">Temalar &amp; Child-Theme Motoru ({$e((string) count($discovered))})</h2>
-<span class="badge badge-ok">Saf PHP &bull; 100/100 CWV</span>
-</div>
-<div class="grid-2">{$cards}</div>
-</section>
-HTML;
+        $content = $this->view->template('themes/index', compact('cards', 'discovered'));
 
         return $this->view->render('Temalar', $content, $user, [
             'activeNav' => 'themes',

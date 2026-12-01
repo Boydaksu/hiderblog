@@ -61,7 +61,8 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 ## Admin
 - Yeni ya da değiştirilen admin ekranları şablonla yazılır: `$this->view->page($başlık, 'klasör/ad', $veri, $user, ['activeNav' => …])`, şablon `core/Admin/views/klasör/ad.php` (`$e` kaçış, `$view->template('partials/date', …)`).
 - Listeler `table.table-cards` + her `<td data-label="…">` ile yazılır (telefonda kart görünümü).
-- Şablona taşınanlar: layout, posts/index, posts/form, dashboard. Diğer ekranlar hâlâ controller içinde HTML; dokunurken taşı.
+- Bütün admin ekranları `core/Admin/views/<ekran>/` altında; controller'larda satır içi HTML (heredoc) yazma. Şablonda sınıf adı kullanma (controller'ın `use` satırları şablona geçmez); değeri controller'da hazırla.
+- Görünüm olarak yeniden tasarlanan ekranlar: layout, dashboard, posts/index, posts/form. Diğerleri birebir taşındı, tasarımları eski.
 
 ## Bilinen açıklar (sıradaki aşamalar)
-- Admin ekranlarının çoğu henüz şablonda değil (yukarıya bak).
+- Admin ekranlarının çoğunun görsel tasarımı eski (yapı şablonda, tasarım yenilenmedi).

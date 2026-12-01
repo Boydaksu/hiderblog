@@ -91,40 +91,7 @@ final class EngagementAdminController
             $topHtml = '<div class="table-wrap"><table><thead><tr><th>Sayfa / Yazı</th><th>Görüntülenme</th><th>Tekil</th><th>Ort. Okuma</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
         }
 
-        $content = <<<HTML
-<section class="stats-grid">
-<div class="stat-card">
-<span class="stat-label">Toplam Görüntülenme ({$days}g)</span>
-<span class="stat-value">{$summary['total_views']}</span>
-<span class="stat-sub">KVKK/GDPR çerezsiz ölçüm</span>
-</div>
-<div class="stat-card">
-<span class="stat-label">Tekil Ziyaretçi ({$days}g)</span>
-<span class="stat-value">{$summary['unique_visitors']}</span>
-<span class="stat-sub">Günlük döngülü anonim hash</span>
-</div>
-<div class="stat-card">
-<span class="stat-label">Ortalama Okuma Süresi</span>
-<span class="stat-value">{$summary['avg_read_seconds']} sn</span>
-<span class="stat-sub">Aktif sekme süresi</span>
-</div>
-</section>
-
-<section class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">Son 14 Günlük Görüntülenme Trendi (Sıfır JS Grafik)</h2>
-<span class="badge badge-ok">0 Çerez &bull; 0 Harici İzleyici</span>
-</div>
-{$barsHtml}
-</section>
-
-<section class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">En Çok Okunan İçerikler</h2>
-</div>
-{$topHtml}
-</section>
-HTML;
+        $content = $this->view->template('engagement/analytics-index', compact('barsHtml', 'days', 'summary', 'topHtml'));
 
         return $this->view->render('Çerezsiz Analitik', $content, $user, [
             'activeNav' => 'analytics',
@@ -197,41 +164,7 @@ HTML;
             ? '<span class="badge badge-ok">Turnstile Aktif</span>'
             : '<span class="badge badge-neutral">Honeypot + Zamanlayıcı Aktif</span>';
 
-        $content = <<<HTML
-<section class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">Yorum Moderasyonu ({$listing['total']})</h2>
-<div class="chip-row">
-<a href="{$e($baseUrl)}" class="btn btn-ghost btn-sm">Tümü</a>
-<a href="{$e($baseUrl . '?status=pending')}" class="btn btn-ghost btn-sm">Bekleyen</a>
-<a href="{$e($baseUrl . '?status=approved')}" class="btn btn-ghost btn-sm">Onaylı</a>
-<a href="{$e($baseUrl . '?status=spam')}" class="btn btn-ghost btn-sm">Spam</a>
-</div>
-</div>
-{$tableHtml}
-</section>
-
-<section class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">Cloudflare Turnstile &amp; Anti-Spam Kalkanı</h2>
-{$tsBadge}
-</div>
-<form method="post" action="{$e($baseUrl . '/settings')}" class="grid-2">
-<input type="hidden" name="_csrf" value="{$e($csrf)}">
-<div class="field">
-<label for="ts-site">Turnstile Site Key (Opsiyonel)</label>
-<input id="ts-site" name="turnstile_site_key" type="text" value="{$e($siteKey)}" autocomplete="off">
-</div>
-<div class="field">
-<label for="ts-secret">Turnstile Secret Key</label>
-<input id="ts-secret" name="turnstile_secret_key" type="password" value="" placeholder="Değiştirmek için girin" autocomplete="new-password">
-</div>
-<div style="grid-column:1/-1">
-<button type="submit" class="btn btn-primary">Anti-Spam Ayarlarını Kaydet</button>
-</div>
-</form>
-</section>
-HTML;
+        $content = $this->view->template('engagement/comments-index', compact('baseUrl', 'csrf', 'listing', 'siteKey', 'tableHtml', 'tsBadge'));
 
         return $this->view->render('Yorumlar', $content, $user, [
             'activeNav' => 'comments',

@@ -64,23 +64,7 @@ final class MenuAdminController
 
         $csrf = $this->session->csrfToken;
         $action = $this->config->adminPath . '/menus';
-        $content = <<<HTML
-<section class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">Ana Menü</h2>
-<span class="badge badge-neutral">{$e((string) count($items))} öğe</span>
-</div>
-<p style="margin:0;color:var(--fg-muted);font-size:.9rem">Sitenin üst menüsünde görünen bağlantılar, yukarıdan aşağıya sırayla gösterilir. Menü boşsa ilk 6 kategori otomatik gösterilir. Bir satırı silmek için adını ve bağlantısını boşaltın.</p>
-<form method="post" action="{$e($action)}" class="stack-md">
-<input type="hidden" name="_csrf" value="{$e($csrf)}">
-<div class="table-wrap"><table>
-<thead><tr><th>#</th><th>Ad</th><th>Bağlantı</th><th>Dil</th></tr></thead>
-<tbody>{$rows}</tbody>
-</table></div>
-<div><button type="submit" class="btn btn-primary">Menüyü Kaydet</button></div>
-</form>
-</section>
-HTML;
+        $content = $this->view->template('menus/index', compact('action', 'csrf', 'items', 'rows'));
 
         return $this->view->render('Menü', $content, $user, ['activeNav' => 'menus']);
     }
