@@ -69,7 +69,7 @@ Tarih: 2026-12-01. Bu belge projenin tek aktif planıdır. Önceki planlama dok�
 
 ## 4. Yol haritası
 
-### Aşama 0: Zemin
+### Aşama 0: Zemin ✅ (2026-12-01)
 - `config.php` veritabanı yolunu bu repoya çevir (H1).
 - Eski süreç kalıntılarını temizle:
   - silinen dokümanları commit'le
@@ -81,7 +81,7 @@ Tarih: 2026-12-01. Bu belge projenin tek aktif planıdır. Önceki planlama dok�
 - Kısa bir `CLAUDE.md` (komutlar, dizin haritası, kurallar) ve `CHANGELOG.md` ekle.
 - **Bitti kriteri:** `php tools/test_runner.php` yeşil, çalışma ağacı temiz, commit atılmış.
 
-### Aşama 1: Kapsam ve dondurma
+### Aşama 1: Kapsam ve dondurma ✅ (2026-12-01)
 - Modül kayıt defteri oluştur (çekirdek / opsiyonel / dondurulmuş), dondurulmuşlar kapalı başlasın.
 - Dondurulmuşların servis, rota, cron işi ve admin menüsü yüklenmesin; yayın ZIP'inden çıksınlar.
 - İçerik kilidi için 3c'deki gibi davran.

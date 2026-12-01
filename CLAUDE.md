@@ -3,7 +3,7 @@
 Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** (cPanel/FTP, root/SSH/Composer/Node gerekmez). Aktif plan ve kararlar: `DEVIR_RAPORU.md`. Değişiklik geçmişi: `CHANGELOG.md`.
 
 ## Komutlar
-- Tüm testler: `php tools/test_runner.php` (JSON için `--json`, tek paket için `--only=lint|r00.01|…|r01.08`)
+- Tüm testler: `php tools/test_runner.php` (JSON için `--json`, tek paket için `--only=lint|r00.01|…|r01.08|features`)
   - `r00.01` temiz release ZIP'ini (`dist/`) üretir; `r00.02` bu ZIP'i kullanır. Tek başına `r00.02` koşacaksan önce `r00.01`'i çalıştır.
   - Ekran görüntüleri için Chrome/Edge otomatik bulunur (`HB_CHROME_PATH` ile değiştirilebilir); tarayıcı yoksa atlanır.
 - Release: `php tools/build_clean_release.php` → `php tools/verify_release_zip.php`
@@ -13,11 +13,17 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 
 ## Dizinler
 - `core/`: çekirdek (App/DI, Router, Database + QueryBuilder, Auth, Security/*, Content/*, Cache, Cron, Media, SEO, Admin controller'ları)
-- `modules/`: opsiyonel modüller (ads, affiliate, newsletter, wp_importer, ve dondurulacaklar: ai_assistant, webhooks, analytics)
+- `modules/`: opsiyonel modül kodu (ads, affiliate, newsletter, wp_importer, analytics; dondurulmuş: ai_assistant, webhooks)
+- `core/Modules/ModuleRegistry.php`: modül açık/kapalı kararlarının tek kaynağı. Yeni bir özellik eklerken rotasını, hook'unu ve menüsünü buradaki `enabled()` ile koşullandır.
 - `themes/default`: ön yüz teması; `public/`: tek web kökü (index.php, assets, uploads)
 - `storage/`: çalışma verisi (DB, cache, session, log, `test-output/`); hiçbiri commit edilmez
-- `tests/`: kabul testleri (`rXX_YY_*.php`, eski iş numaralarıyla adlandırılmış); yeni testler `tests/<alan>/` altına
+- `tests/`: kabul testleri (`rXX_YY_*.php`, eski iş numaralarıyla adlandırılmış); yeni testler `tests/<alan>/*_test.php` (JSON `{ok,passed,failed,total}` basar, runner otomatik bulur)
 - `tools/`: test runner, release builder, secret scan, SBOM; `build/`: release allowlist + manifestler
+
+## Modüller
+- Açık: ads, affiliate, newsletter, wp_import, analytics. Dondurulmuş: ai, api, webhooks, updater, plugins, paywall, s3, og_image, speculation, decay.
+- Dondurulmuş modülün kodu repoda kalır. `release_excluded` olanlar ZIP'e girmez (`build/release-allowlist.json`).
+- Güvenlik testleri dondurulmuş modülleri `tests/fixtures/modules_all_on.php` + `frozen_modules_overlay.php` ile açarak test eder.
 
 ## Kurallar
 - Üretimde sıfır bağımlılık. Geliştirme araçları serbest, ama release ZIP'ine girmez.

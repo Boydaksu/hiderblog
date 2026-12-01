@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Core\Controllers\Admin;
 
+use Core\Admin\AdminView;
 use Core\Auth;
 use Core\Auth\User;
 use Core\Config;
@@ -26,6 +27,7 @@ final class CommandPaletteController
         private readonly Auth $auth,
         private readonly Database $db,
         private readonly Config $config,
+        private readonly ?AdminView $view = null,
     ) {}
 
     public function items(Request $request): Response
@@ -39,6 +41,9 @@ final class CommandPaletteController
         $adminBase = $this->config->adminPath;
 
         $commands = $this->buildCommands($adminBase, $user);
+        if ($this->view !== null) {
+            $commands = $this->view->withoutDisabledModules($commands, $adminBase);
+        }
         $contentResults = $this->searchContent($adminBase, $user, $query);
 
         /** @var array{commands: list<array<string, mixed>>, results: list<array<string, mixed>>} $payload */

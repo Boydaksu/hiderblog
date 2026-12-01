@@ -553,7 +553,7 @@ PHP;
         '/feed.xml' => 200,
         '/tr/sentetik-mimari-notlari.md' => 200,
         '/non-existent-route-r0002' => 404,
-        '/api/v1/health' => 401,
+        '/api/v1/health' => 404, // REST API modülü dondurulmuş: release paketinde yok
         '/yonetim-test' => 302,
         '/yonetim-test/login' => 200,
     ];

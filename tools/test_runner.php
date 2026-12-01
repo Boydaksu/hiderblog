@@ -13,7 +13,9 @@ declare(strict_types=1);
  *  5. R00.02 isolated server smoke, baseline metrics, and screenshots suite
  *
  * Usage:
- *   php tools/test_runner.php [--only=lint|r00.01|r00.02|r00.03|r01.01|r01.02|r01.03|r01.04|r01.05|r01.06|r01.07|r01.08] [--json]
+ *   php tools/test_runner.php [--only=lint|r00.01|r00.02|r00.03|r01.01|r01.02|r01.03|r01.04|r01.05|r01.06|r01.07|r01.08|features] [--json]
+ *
+ * "features" runs every tests/<area>/*_test.php (new-style suites, one per feature area).
  */
 
 $root = str_replace('\\', '/', dirname(__DIR__));
@@ -28,8 +30,8 @@ foreach (array_slice($argv ?? [], 1) as $arg) {
     }
 }
 
-if (!in_array($only, ['all', 'lint', 'r00.01', 'r00.02', 'r00.03', 'r01.01', 'r01.02', 'r01.03', 'r01.04', 'r01.05', 'r01.06', 'r01.07', 'r01.08'], true)) {
-    fwrite(STDERR, "Invalid --only value: {$only}. Expected all, lint, r00.01..r00.03, r01.01..r01.08.\n");
+if (!in_array($only, ['all', 'lint', 'r00.01', 'r00.02', 'r00.03', 'r01.01', 'r01.02', 'r01.03', 'r01.04', 'r01.05', 'r01.06', 'r01.07', 'r01.08', 'features'], true)) {
+    fwrite(STDERR, "Invalid --only value: {$only}. Expected all, lint, r00.01..r00.03, r01.01..r01.08, features.\n");
     exit(2);
 }
 
@@ -300,6 +302,30 @@ if ($only === 'all' || $only === 'r01.08') {
         'failed' => $r18Json['failed'] ?? 0,
         'total' => $r18Json['total'] ?? 0,
     ];
+}
+
+// 13. Feature suites: tests/<area>/*_test.php, each printing {ok, passed, failed, total} JSON
+if ($only === 'all' || $only === 'features') {
+    $featureFiles = glob($root . '/tests/*/*_test.php') ?: [];
+    sort($featureFiles);
+    foreach ($featureFiles as $featureFile) {
+        $rel = ltrim(substr(str_replace('\\', '/', $featureFile), strlen($root)), '/');
+        if (str_starts_with($rel, 'tests/fixtures/')) {
+            continue;
+        }
+        $fr = $runProcess([PHP_BINARY, $rel]);
+        $frJson = json_decode($fr['stdout'], true);
+        $frOk = $fr['code'] === 0 && is_array($frJson) && ($frJson['ok'] ?? false) === true;
+        $allOk = $allOk && $frOk;
+        $results['feature:' . substr($rel, strlen('tests/'), -strlen('_test.php'))] = [
+            'ok' => $frOk,
+            'exit_code' => $fr['code'],
+            'duration_ms' => $fr['duration_ms'],
+            'passed' => $frJson['passed'] ?? 0,
+            'failed' => $frJson['failed'] ?? 0,
+            'total' => $frJson['total'] ?? 0,
+        ];
+    }
 }
 
 $output = [

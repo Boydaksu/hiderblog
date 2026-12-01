@@ -28,6 +28,8 @@ if (!is_file($zipPath)) {
 }
 
 $tmpDir = ReleaseSupport::extractZipToTemp($zipPath);
+require_once $root . '/tests/fixtures/frozen_modules_overlay.php';
+hb_overlay_frozen_modules($root, $tmpDir);
 $serverProc = null;
 $serverPipes = [];
 $exitCode = 1;
@@ -86,6 +88,7 @@ try {
             'litespeed_ttl' => 3600,
             'public_mirror' => false,
         ],
+        'modules' => require __DIR__ . '/fixtures/modules_all_on.php',
         'security' => [
             'admin_path' => 'yonetim-test',
             'app_key' => $testAppKey,

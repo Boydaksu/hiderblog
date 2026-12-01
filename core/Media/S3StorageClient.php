@@ -62,7 +62,8 @@ final class S3StorageClient
     }
 
     public bool $isRemoteActive {
-        get => $this->driver->isRemote() && $this->isConfigured();
+        // Frozen module: new uploads stay local; already-offloaded objects remain reachable/deletable.
+        get => $this->moduleEnabled && $this->driver->isRemote() && $this->isConfigured();
     }
 
     public bool $shouldDeleteLocal {
@@ -86,6 +87,7 @@ final class S3StorageClient
         ?callable $httpTransport = null,
         ?SafeHttpClient $safeHttp = null,
         ?SecretVault $vault = null,
+        private readonly bool $moduleEnabled = true,
     ) {
         $this->httpTransport = $httpTransport;
         $this->safeHttp = $safeHttp ?? new SafeHttpClient($this->config);

@@ -77,7 +77,7 @@ final class OgImageGenerator
     }
 
     public bool $isEnabled {
-        get => $this->isGdAvailable && $this->setting('og_enabled', '1') === '1';
+        get => $this->moduleEnabled && $this->isGdAvailable && $this->setting('og_enabled', '1') === '1';
     }
 
     public string $mode {
@@ -111,6 +111,7 @@ final class OgImageGenerator
     public function __construct(
         private readonly Database $db,
         private readonly Config $config,
+        private readonly bool $moduleEnabled = true,
     ) {
         $cacheRoot = rtrim(
             str_replace('\\', '/', $config->string('paths.cache', $config->basePath . '/storage/cache')),

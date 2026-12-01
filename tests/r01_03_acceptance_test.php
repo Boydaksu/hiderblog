@@ -92,6 +92,8 @@ $port = (int) substr($sockName, strrpos($sockName, ':') + 1);
 $baseUrl = 'http://127.0.0.1:' . $port;
 
 $tmpDir = ReleaseSupport::extractZipToTemp($zipPath);
+require_once $root . '/tests/fixtures/frozen_modules_overlay.php';
+hb_overlay_frozen_modules($root, $tmpDir);
 $serverProc = null;
 $serverPipes = [];
 $exitCode = 1;
@@ -144,6 +146,7 @@ try {
         'admin' => [
             'path' => '/admin',
         ],
+        'modules' => require __DIR__ . '/fixtures/modules_all_on.php',
         'security' => [
             'app_key' => $testAppKey,
         ],

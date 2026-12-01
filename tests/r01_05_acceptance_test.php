@@ -77,6 +77,8 @@ try {
     }
     $zip->extractTo($tmpDir);
     $zip->close();
+    require_once $root . '/tests/fixtures/frozen_modules_overlay.php';
+    hb_overlay_frozen_modules($root, $tmpDir);
 
     require_once $root . '/tests/fixtures/synthetic_seed.php';
     Autoloader::registerDefaults($tmpDir);
@@ -395,6 +397,7 @@ try {
     $baseUrl = 'http://127.0.0.1:' . $port;
 
     $configPhp = "<?php\nreturn " . var_export([
+        'modules' => require __DIR__ . '/fixtures/modules_all_on.php',
         'app' => ['name' => 'HiderBlog R01.05 Test', 'env' => 'production', 'debug' => false, 'url' => $baseUrl, 'locale' => 'tr', 'locales' => ['tr', 'en']],
         'db' => ['driver' => 'sqlite', 'sqlite_path' => $dbPath],
         'security' => ['admin_path' => 'yonetim-r15', 'app_key' => $key1, 'app_key_id' => 'k1', 'previous_app_keys' => []],

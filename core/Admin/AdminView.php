@@ -9,6 +9,7 @@ use Core\Auth\User;
 use Core\Config;
 use Core\Event;
 use Core\MaintenanceMode;
+use Core\Modules\ModuleRegistry;
 use Core\PluginManager;
 use Core\Response;
 use Core\Security\SecurityHeadersPolicy;
@@ -25,7 +26,33 @@ final class AdminView
         private readonly ?PluginManager $plugins = null,
         private readonly ?MaintenanceMode $maintenance = null,
         private readonly ?SecurityHeadersPolicy $headersPolicy = null,
+        private readonly ?ModuleRegistry $modules = null,
     ) {}
+
+    /**
+     * Drops entries whose admin href belongs to a disabled module (menu, palette, quick links).
+     *
+     * @template T of array<string, mixed>
+     * @param list<T> $items
+     * @return list<T>
+     */
+    public function withoutDisabledModules(array $items, string $adminBase): array
+    {
+        if ($this->modules === null) {
+            return $items;
+        }
+
+        $modules = $this->modules;
+
+        return array_values(array_filter($items, static function (array $item) use ($modules, $adminBase): bool {
+            $href = (string) ($item['href'] ?? '');
+            if ($adminBase === '' || !str_starts_with($href, $adminBase)) {
+                return true;
+            }
+
+            return $modules->adminPathEnabled(substr($href, strlen($adminBase)) ?: '/');
+        }));
+    }
 
     public function cspNonce(): string
     {
@@ -57,7 +84,7 @@ final class AdminView
         $headExtra = (string) ($options['headExtra'] ?? '');
         $csrfToken = $this->session->csrfToken;
 
-        $menuItems = $this->buildMenuItems($adminBase, $user);
+        $menuItems = $this->withoutDisabledModules($this->buildMenuItems($adminBase, $user), $adminBase);
         /** @var list<array{id: string, section?: string, label: string, href: string, badge?: string, disabled?: bool}> $filteredMenu */
         $filteredMenu = Event::apply('admin.menu', $menuItems, $user);
 

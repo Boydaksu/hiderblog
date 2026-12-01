@@ -12,6 +12,7 @@ use Core\Enums\HttpStatus;
 use Core\Media\MediaItem;
 use Core\Media\OrphanMediaScanner;
 use Core\MediaEngine;
+use Core\Modules\ModuleRegistry;
 use Core\Request;
 use Core\Response;
 use Core\Security\SafetyDisabledException;
@@ -33,6 +34,7 @@ final class MediaController
         private readonly MediaEngine $media,
         private readonly Cache $cache,
         private readonly OrphanMediaScanner $orphans,
+        private readonly ?ModuleRegistry $modules = null,
     ) {}
 
     public function index(Request $request): Response
@@ -151,7 +153,7 @@ final class MediaController
         }
 
         $storagePanelHtml = '';
-        if ($user->role->canManageSettings()) {
+        if ($user->role->canManageSettings() && ($this->modules?->enabled('s3') ?? true)) {
             $drv = (string) $storageSummary['driver'];
             $drvLocalSel = $drv === 'local' ? ' selected' : '';
             $drvR2Sel = $drv === 'r2' ? ' selected' : '';

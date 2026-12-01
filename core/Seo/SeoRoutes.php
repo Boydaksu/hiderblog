@@ -12,7 +12,7 @@ use Core\Router;
  */
 final class SeoRoutes
 {
-    public static function register(Router $router): void
+    public static function register(Router $router, bool $ogImages = true): void
     {
         $router->get('/robots.txt', [SeoController::class, 'robots'], 'seo.robots');
         $router->get('/llms.txt', [SeoController::class, 'llmsTxt'], 'seo.llms');
@@ -32,7 +32,9 @@ final class SeoRoutes
         $router->get('/{slug:[a-z0-9\-]+}.md', [SeoController::class, 'postMarkdownDefaultLang'], 'seo.markdown.default');
 
         // Dynamic 1200x630 OpenGraph social image endpoint
-        $router->get('/og/{lang:[a-z]{2}}/{slug:[a-z0-9\-]+}.png', [SeoController::class, 'ogImage'], 'seo.og_image');
+        if ($ogImages) {
+            $router->get('/og/{lang:[a-z]{2}}/{slug:[a-z0-9\-]+}.png', [SeoController::class, 'ogImage'], 'seo.og_image');
+        }
 
         // IndexNow virtual key verification file
         $router->get('/{key:[a-fA-F0-9]{16,64}}.txt', [SeoController::class, 'indexNowKey'], 'seo.indexnow.key');

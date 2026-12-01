@@ -33,6 +33,7 @@ final class AnalyticsEngine
     public function __construct(
         private readonly Database $db,
         private readonly Config $config,
+        private readonly bool $moduleEnabled = true,
     ) {
         $cacheRoot = rtrim(
             str_replace('\\', '/', $config->string('paths.cache', $config->basePath . '/storage/cache')),
@@ -194,6 +195,10 @@ final class AnalyticsEngine
      */
     public function renderBeaconSnippet(?int $postId = null): string
     {
+        if (!$this->moduleEnabled) {
+            return '';
+        }
+
         $pid = $postId !== null && $postId > 0 ? $postId : 0;
 
         return '<script data-post-id="' . $pid . '">' . self::BEACON_JS . '</script>';

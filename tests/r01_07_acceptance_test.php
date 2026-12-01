@@ -108,6 +108,9 @@ try {
     $assert('r01_07_site_installed', $installRes['ok'] === true);
 
     $cfgRaw = (array) require $siteDir . '/config.php';
+    // Frozen modules (plugins, API) are switched back on so this suite keeps covering their code.
+    $cfgRaw['modules'] = require __DIR__ . '/fixtures/modules_all_on.php';
+    file_put_contents($siteDir . '/config.php', "<?php\n\ndeclare(strict_types=1);\n\nreturn " . var_export($cfgRaw, true) . ";\n");
 
     // -------------------------------------------------------------------------
     // 1. SEC-15 Trusted-PHP Model & Fail-Closed Default Check

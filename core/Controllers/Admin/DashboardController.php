@@ -14,6 +14,7 @@ use Core\Database\SqliteManager;
 use Core\Enums\DatabaseDriver;
 use Core\Enums\HttpStatus;
 use Core\MaintenanceMode;
+use Core\Modules\ModuleRegistry;
 use Core\Performance\SpeculationRules;
 use Core\Request;
 use Core\Response;
@@ -37,6 +38,7 @@ final class DashboardController
         private readonly SqliteManager $sqlite,
         private readonly SpeculationRules $speculation,
         private readonly MaintenanceMode $maintenance,
+        private readonly ?ModuleRegistry $modules = null,
     ) {}
 
     public function purgeCache(Request $request): Response
@@ -168,9 +170,9 @@ final class DashboardController
         $totpBadge = $user->totpEnabled
             ? '<span class="badge badge-ok">2FA Aktif</span>'
             : '<a href="' . $adminPath . '/security" class="badge badge-warn">2FA Kurulumu</a>';
-        $specBadge = $this->speculation->isEnabled
+        $specBadge = ($this->modules?->enabled('speculation') ?? true) === false ? '' : ($this->speculation->isEnabled
             ? '<a href="' . $adminPath . '/seo" class="badge badge-ok">0ms Speculation: ' . $e($this->speculation->mode . ' / ' . $this->speculation->eagerness) . '</a>'
-            : '<a href="' . $adminPath . '/seo" class="badge badge-neutral">0ms Speculation: Kapalı</a>';
+            : '<a href="' . $adminPath . '/seo" class="badge badge-neutral">0ms Speculation: Kapalı</a>');
         $maintBadge = $this->maintenance->isEnabled
             ? '<a href="' . $adminPath . '/maintenance" class="badge badge-warn">Bakım Modu (503)</a>'
             : '<a href="' . $adminPath . '/maintenance" class="badge badge-ok">Yayında (200)</a>';
@@ -189,8 +191,9 @@ final class DashboardController
             );
         }
 
-        $decaySummary = $this->decay->scan(['limit' => 5])['summary'];
         $decayBanner = '';
+        $decayOn = $this->modules?->enabled('decay') ?? true;
+        $decaySummary = $decayOn ? $this->decay->scan(['limit' => 5])['summary'] : ['critical_count' => 0, 'high_count' => 0];
         $urgentDecay = $decaySummary['critical_count'] + $decaySummary['high_count'];
         if ($urgentDecay > 0 && $user->role->canPublish()) {
             $decayBanner = sprintf(

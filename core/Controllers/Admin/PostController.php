@@ -16,6 +16,7 @@ use Core\Content\SeriesRepository;
 use Core\Content\TaxonomyRepository;
 use Core\Enums\HttpStatus;
 use Core\Enums\LockType;
+use Core\Modules\ModuleRegistry;
 use Core\Enums\PostStatus;
 use Core\Enums\PostType;
 use Core\Enums\TaxonomyType;
@@ -48,6 +49,7 @@ final class PostController
         private readonly SeriesRepository $series,
         ?AuthorizationPolicy $policy = null,
         private readonly ?PublicationService $publicationService = null,
+        private readonly ?ModuleRegistry $modules = null,
     ) {
         $this->policy = $policy ?? new AuthorizationPolicy();
     }
@@ -716,6 +718,25 @@ HTML;
             $lockOptions .= '<option value="' . $e($lt->value) . '"' . $sel . '>' . $e($lt->label()) . '</option>';
         }
 
+        // Paywall module frozen: hide lock controls. Existing locks stay enforced (ContentAccessPolicy)
+        // and are preserved on save because lock_type is simply not posted.
+        $paywallOn = $this->modules?->enabled('paywall') ?? true;
+        if ($paywallOn) {
+            $paywallToolbarBtn = '<button type="button" data-md-action="paywall" title="İçerik kilidi kesim noktası ([paywall])">Kilit Kesimi</button>';
+            $lockCardHtml = '<div class="card stack-md">'
+                . '<h3 class="card-title">İçerik Kilidi (Lead &amp; Paywall)</h3>'
+                . '<div class="field"><label for="post-lock-type">Erişim Kuralı</label>'
+                . '<select id="post-lock-type" name="lock_type">' . $lockOptions . '</select></div>'
+                . '<p style="margin:0;font-size:.82rem;color:var(--fg-muted)">İçerikte <code>[paywall]</code> satırı kullanarak kilidin başlayacağı noktayı belirleyebilir veya boş bırakarak otomatik paragraf kesimini kullanabilirsiniz.</p>'
+                . '</div>';
+        } else {
+            $paywallToolbarBtn = '';
+            $lockCardHtml = $lockTypeVal === LockType::NONE->value
+                ? ''
+                : '<div class="card stack-sm"><h3 class="card-title">İçerik Kilidi</h3>'
+                    . '<p style="margin:0;font-size:.82rem;color:var(--fg-muted)">Bu içerikte bir erişim kilidi tanımlı (' . $e(LockType::fromString($lockTypeVal)->label()) . '). İçerik Kilidi modülü kapalı olduğu için buradan değiştirilemez; kilit korunmaya devam eder.</p></div>';
+        }
+
         // Category & Tag checkboxes
         $allCategories = $this->taxonomies->list(TaxonomyType::CATEGORY);
         $allTags = $this->taxonomies->list(TaxonomyType::TAG);
@@ -825,7 +846,7 @@ HTML;
             $sel = $loc !== $defaultLang ? ' selected' : '';
             $targetLangOpts .= '<option value="' . $e($loc) . '"' . $sel . '>' . $e(strtoupper($loc)) . '</option>';
         }
-        $aiCardHtml = '<div class="card stack-sm" id="ai-assistant-widget" data-ai-url="' . $e($this->config->adminPath . '/ai/generate') . '" data-post-id="' . $postId . '" data-post-type="' . $e($type->value) . '">'
+        $aiCardHtml = ($this->modules?->enabled('ai') ?? true) === false ? '' : '<div class="card stack-sm" id="ai-assistant-widget" data-ai-url="' . $e($this->config->adminPath . '/ai/generate') . '" data-post-id="' . $postId . '" data-post-type="' . $e($type->value) . '">'
             . '<div class="card-header"><h3 class="card-title">BYOK AI Asistanı</h3>'
             . '<a href="' . $e($this->config->adminPath . '/ai') . '" class="btn btn-ghost btn-sm">Ayarlar</a></div>'
             . '<div class="stack-sm">'
@@ -894,7 +915,7 @@ HTML;
 <button type="button" data-md-action="image" title="Görsel">Görsel</button>
 <button type="button" data-md-action="table" title="Tablo">Tablo</button>
 <button type="button" data-md-action="hr" title="Ayırıcı çizgi">&mdash;</button>
-<button type="button" data-md-action="paywall" title="İçerik kilidi kesim noktası ([paywall])">Kilit Kesimi</button>
+{$paywallToolbarBtn}
 </div>
 
 <textarea id="post-content" name="content" rows="16" placeholder="Markdown veya HTML içeriğinizi yazın... H2 ve H3 başlıkları otomatik TOC oluşturur.">{$e($contentVal)}</textarea>
@@ -983,14 +1004,7 @@ HTML;
 <button type="submit" class="btn btn-primary" style="width:100%">{$e($isEdit ? 'Değişiklikleri Kaydet' : $type->label() . ' Oluştur')}</button>
 </div>
 
-<div class="card stack-md">
-<h3 class="card-title">İçerik Kilidi (Lead &amp; Paywall)</h3>
-<div class="field">
-<label for="post-lock-type">Erişim Kuralı</label>
-<select id="post-lock-type" name="lock_type">{$lockOptions}</select>
-</div>
-<p style="margin:0;font-size:.82rem;color:var(--fg-muted)">İçerikte <code>[paywall]</code> satırı kullanarak kilidin başlayacağı noktayı belirleyebilir veya boş bırakarak otomatik paragraf kesimini kullanabilirsiniz.</p>
-</div>
+{$lockCardHtml}
 
 {$aiCardHtml}
 {$i18nCardHtml}

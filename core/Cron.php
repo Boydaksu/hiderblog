@@ -123,28 +123,30 @@ final class Cron
             handler: fn(int $nowTs): array => $this->publishDueScheduledPosts($app, $nowTs),
         );
 
-        $this->registerJob(
-            name: 'process_mail_queue',
-            label: 'E-Bülten Kuyruğunu İşle',
-            description: 'Bekleyen e-bülten partisini saatlik hosting limitini aşmadan gönderir.',
-            intervalSeconds: 300,
-            handler: static function (int $nowTs) use ($app): array {
-                /** @var NewsletterManager $nl */
-                $nl = $app->make(NewsletterManager::class);
-                $report = $nl->processQueueBatch(null, $nowTs);
+        if ($app->make(\Core\Modules\ModuleRegistry::class)->enabled('newsletter')) {
+            $this->registerJob(
+                name: 'process_mail_queue',
+                label: 'E-Bülten Kuyruğunu İşle',
+                description: 'Bekleyen e-bülten partisini saatlik hosting limitini aşmadan gönderir.',
+                intervalSeconds: 300,
+                handler: static function (int $nowTs) use ($app): array {
+                    /** @var NewsletterManager $nl */
+                    $nl = $app->make(NewsletterManager::class);
+                    $report = $nl->processQueueBatch(null, $nowTs);
 
-                $summary = match (true) {
-                    !empty($report['blocked']) => '[DURAKLATILDI] Otomatik e-bülten gönderimi güvenlik kilidiyle duraklatıldı (kuyruk korundu)',
-                    $report['throttled'] => sprintf('Saatlik limit dolu (%d/%d)', $report['sent_last_hour'], $nl->hourlyLimit),
-                    default => sprintf('%d gönderildi, %d yeniden denenecek, %d hatalı', $report['sent'], $report['retried'], $report['failed']),
-                };
+                    $summary = match (true) {
+                        !empty($report['blocked']) => '[DURAKLATILDI] Otomatik e-bülten gönderimi güvenlik kilidiyle duraklatıldı (kuyruk korundu)',
+                        $report['throttled'] => sprintf('Saatlik limit dolu (%d/%d)', $report['sent_last_hour'], $nl->hourlyLimit),
+                        default => sprintf('%d gönderildi, %d yeniden denenecek, %d hatalı', $report['sent'], $report['retried'], $report['failed']),
+                    };
 
-                return [
-                    'summary' => $summary,
-                    'report' => $report,
-                ];
-            },
-        );
+                    return [
+                        'summary' => $summary,
+                        'report' => $report,
+                    ];
+                },
+            );
+        }
 
         $this->registerJob(
             name: 'cleanup_expired_storage',

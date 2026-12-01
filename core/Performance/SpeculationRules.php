@@ -38,7 +38,7 @@ final class SpeculationRules
     private ?array $settingsCache = null;
 
     public bool $isEnabled {
-        get => $this->setting('speculation_enabled', '1') === '1';
+        get => $this->moduleEnabled && $this->setting('speculation_enabled', '1') === '1';
     }
 
     public string $mode {
@@ -65,6 +65,7 @@ final class SpeculationRules
     public function __construct(
         private readonly Database $db,
         private readonly Config $config,
+        private readonly bool $moduleEnabled = true,
     ) {}
 
     /**

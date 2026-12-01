@@ -26,7 +26,6 @@
     "core",
     "deploy",
     "modules",
-    "plugins/example-plugin",
     "themes/default",
     "themes/default-child"
   ],
@@ -94,7 +93,13 @@
     "^tests(/.*)?$",
     "^dist(/.*)?$",
     "(^|/)(__MACOSX|\\.DS_Store|Thumbs\\.db|desktop\\.ini)$",
-    "\\.(sqlite|sqlite3|sqlite-wal|sqlite-shm|db|log|bak|env|key|pem|hbenc|zip)$"
+    "\\.(sqlite|sqlite3|sqlite-wal|sqlite-shm|db|log|bak|env|key|pem|hbenc|zip)$",
+    "^modules/ai_assistant(/.*)?$",
+    "^modules/webhooks(/.*)?$",
+    "^core/Api(/.*)?$",
+    "^core/Controllers/Api(/.*)?$",
+    "^core/Updater(\\.php|/.*)$",
+    "^core/Controllers/Admin/(AiAdminController|ApiAdminController|WebhookAdminController|UpdaterAdminController)\\.php$"
   ],
   "permissions": {
     "storage_dirs_mode": "0750",
@@ -102,5 +107,6 @@
     "standard_dir_mode": "0755",
     "protected_htaccess_mode": "0640",
     "standard_file_mode": "0644"
-  }
+  },
+  "frozen_module_patterns_note": "Frozen modules (see core/Modules/ModuleRegistry.php, release_excluded=true) are kept in the repo but not shipped."
 }

@@ -1,5 +1,18 @@
 # Değişiklik Günlüğü
 
+## Aşama 1: Modül kapsamı (2026-12-01)
+- `core/Modules/ModuleRegistry.php`: hangi özelliğin açık olduğunu belirleyen tek kaynak. `config.php` içinde `'modules' => ['ai' => true]` gibi değerlerle değiştirilebilir.
+  - Açık (opsiyonel): reklam, affiliate, e-bülten, WordPress içe aktarma, analitik.
+  - Dondurulmuş (varsayılan kapalı): AI asistanı, REST API, webhook'lar, otomatik güncelleyici, eklenti sistemi, içerik kilidi (paywall), S3/R2 offload, dinamik OG görseli, Speculation Rules, içerik tazeliği radarı.
+- Kapalı bir modülün rotaları, hook'ları, cron işi, admin menü ve komut paleti girdileri, dashboard rozetleri ve editör kartları yüklenmez.
+- AI, API, webhook ve updater kodu ile örnek eklenti artık release ZIP'ine girmiyor (188 → 169 dosya). Bu modüller release kurulumunda açılsa bile çalışmaz.
+- İçerik kilidi kapalıyken mevcut kilitli yazılar kilitli kalır; editör yalnızca bilgi notu gösterir ve kaydetmek kilidi silmez.
+- S3 kapalıyken yeni yüklemeler yerelde kalır; daha önce aktarılmış dosyalar erişilebilir kalır.
+- Testler:
+  - Yeni `tests/modules/module_registry_test.php`: varsayılan kurulumda bütün admin sayfaları 200 döner, dondurulmuş sayfalar 404 döner.
+  - Eski güvenlik testleri dondurulmuş modülleri `tests/fixtures/` yardımcılarıyla açarak kapsamaya devam eder.
+  - `php tools/test_runner.php --only=features` eklendi.
+
 ## Aşama 0: Zemin (2026-12-01)
 - Eski planlama süreci (ST95 dokümanları, tracker, kanıt dosyaları, kökteki 00–07 MD'ler, `02_DATABASE_SCHEMA.sql`, `PROGRESS_TRACKER.json`) repodan kaldırıldı. Tek aktif plan artık `DEVIR_RAPORU.md`.
 - `public/uploads/.htaccess` (yüklemelerde PHP çalıştırmayı engelleyen kural) `.gitignore` yüzünden repoda yoktu, eklendi.

@@ -39,6 +39,7 @@ use Core\Security\SecurityHeadersPolicy;
 use Core\Security\TransactionalMailer;
 use Core\Seo\BrokenLinkChecker;
 use Core\Seo\FeedGenerator;
+use Core\Modules\ModuleRegistry;
 use Core\Seo\SeoRoutes;
 use Core\Themes\FrontRoutes;
 use ErrorException;
@@ -128,6 +129,7 @@ final class App
         $this->instance(Config::class, $this->config);
         $this->instance('config', $this->config);
 
+        $this->singleton(ModuleRegistry::class, static fn(self $app): ModuleRegistry => new ModuleRegistry($app->config));
         $this->singleton(Database::class, static fn(self $app): Database => Database::fromConfig($app->config));
         $this->singleton('db', static fn(self $app): Database => $app->make(Database::class));
 
@@ -188,7 +190,10 @@ final class App
             /** @var SecurityHeadersPolicy $headersPolicy */
             $headersPolicy = $app->make(SecurityHeadersPolicy::class);
 
-            return new AdminView($app->config, $session, $plugins, $maintenance, $headersPolicy);
+            /** @var ModuleRegistry $modules */
+            $modules = $app->make(ModuleRegistry::class);
+
+            return new AdminView($app->config, $session, $plugins, $maintenance, $headersPolicy, $modules);
         });
 
         $this->singleton(TaxonomyRepository::class, static function (self $app): TaxonomyRepository {
@@ -235,7 +240,7 @@ final class App
             /** @var Database $db */
             $db = $app->make(Database::class);
 
-            return new S3StorageClient($db, $app->config);
+            return new S3StorageClient($db, $app->config, moduleEnabled: $app->make(ModuleRegistry::class)->enabled('s3'));
         });
         $this->singleton('s3_storage', static fn(self $app): S3StorageClient => $app->make(S3StorageClient::class));
 
@@ -273,7 +278,7 @@ final class App
             /** @var Database $db */
             $db = $app->make(Database::class);
 
-            return new SpeculationRules($db, $app->config);
+            return new SpeculationRules($db, $app->config, $app->make(ModuleRegistry::class)->enabled('speculation'));
         });
         $this->singleton('speculation', static fn(self $app): SpeculationRules => $app->make(SpeculationRules::class));
 
@@ -361,7 +366,7 @@ final class App
             /** @var Database $db */
             $db = $app->make(Database::class);
 
-            return new AnalyticsEngine($db, $app->config);
+            return new AnalyticsEngine($db, $app->config, $app->make(ModuleRegistry::class)->enabled('analytics'));
         });
 
         $this->singleton(CommentEngine::class, static function (self $app): CommentEngine {
@@ -466,7 +471,7 @@ final class App
             /** @var Database $db */
             $db = $app->make(Database::class);
 
-            return new OgImageGenerator($db, $app->config);
+            return new OgImageGenerator($db, $app->config, $app->make(ModuleRegistry::class)->enabled('og_image'));
         });
         $this->singleton('og', static fn(self $app): OgImageGenerator => $app->make(OgImageGenerator::class));
 
@@ -685,30 +690,43 @@ final class App
         $this->ensureStorageDirectories();
 
         if ($this->isInstalled && !$this->router()->hasNamedRoute('admin.login')) {
+            /** @var ModuleRegistry $modules */
+            $modules = $this->make(ModuleRegistry::class);
+
             AdminRoutes::register($this->router(), $this);
-            ApiRoutes::register($this->router(), $this);
-            SeoRoutes::register($this->router());
-            $this->router()->post('/_hb/a', [EngagementController::class, 'trackAnalytics'], 'analytics.beacon');
-            $this->router()->post('/_hb/unlock', [PaywallController::class, 'unlock'], 'paywall.unlock');
+            if ($modules->enabled('api')) {
+                ApiRoutes::register($this->router(), $this);
+            }
+            SeoRoutes::register($this->router(), $modules->enabled('og_image'));
+            if ($modules->enabled('analytics')) {
+                $this->router()->post('/_hb/a', [EngagementController::class, 'trackAnalytics'], 'analytics.beacon');
+            }
+            if ($modules->enabled('paywall')) {
+                $this->router()->post('/_hb/unlock', [PaywallController::class, 'unlock'], 'paywall.unlock');
+            }
             $this->router()->match([HttpMethod::GET, HttpMethod::POST], '/_hb/cron', [CronAdminController::class, 'webhook'], 'cron.webhook');
             $this->router()->post('/comments', [EngagementController::class, 'submitComment'], 'comments.submit');
-            $this->router()->post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'], 'newsletter.subscribe');
-            $this->router()->get('/newsletter/confirm/{token:[a-f0-9]{32,64}}', [NewsletterController::class, 'confirm'], 'newsletter.confirm');
-            $this->router()->get('/newsletter/unsubscribe/{token:[a-f0-9]{32,64}}', [NewsletterController::class, 'unsubscribe'], 'newsletter.unsubscribe');
+            if ($modules->enabled('newsletter')) {
+                $this->router()->post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'], 'newsletter.subscribe');
+                $this->router()->get('/newsletter/confirm/{token:[a-f0-9]{32,64}}', [NewsletterController::class, 'confirm'], 'newsletter.confirm');
+                $this->router()->get('/newsletter/unsubscribe/{token:[a-f0-9]{32,64}}', [NewsletterController::class, 'unsubscribe'], 'newsletter.unsubscribe');
+            }
             /** @var AffiliateManager $affiliate */
             $affiliate = $this->make(AffiliateManager::class);
-            $affiliatePrefix = $affiliate->prefix;
-            $this->router()->get(
-                '/' . $affiliatePrefix . '/{slug:[a-zA-Z0-9\-_]+}',
-                [AffiliateController::class, 'redirect'],
-                'affiliate.go',
-            );
-            if ($affiliatePrefix !== AffiliateManager::DEFAULT_PREFIX) {
+            if ($modules->enabled('affiliate')) {
+                $affiliatePrefix = $affiliate->prefix;
                 $this->router()->get(
-                    '/' . AffiliateManager::DEFAULT_PREFIX . '/{slug:[a-zA-Z0-9\-_]+}',
+                    '/' . $affiliatePrefix . '/{slug:[a-zA-Z0-9\-_]+}',
                     [AffiliateController::class, 'redirect'],
-                    'affiliate.go.default',
+                    'affiliate.go',
                 );
+                if ($affiliatePrefix !== AffiliateManager::DEFAULT_PREFIX) {
+                    $this->router()->get(
+                        '/' . AffiliateManager::DEFAULT_PREFIX . '/{slug:[a-zA-Z0-9\-_]+}',
+                        [AffiliateController::class, 'redirect'],
+                        'affiliate.go.default',
+                    );
+                }
             }
 
             FrontRoutes::register($this->router());
@@ -717,27 +735,37 @@ final class App
             $seo = $this->make(SeoEngine::class);
             $seo->registerHooks($this);
 
-            /** @var AdManager $ads */
-            $ads = $this->make(AdManager::class);
-            $ads->registerHooks($this);
+            if ($modules->enabled('ads')) {
+                /** @var AdManager $ads */
+                $ads = $this->make(AdManager::class);
+                $ads->registerHooks($this);
+            }
 
-            $affiliate->registerHooks($this);
+            if ($modules->enabled('affiliate')) {
+                $affiliate->registerHooks($this);
+            }
 
             /** @var ContentLocker $locker */
             $locker = $this->make(ContentLocker::class);
             $locker->registerHooks($this);
 
-            /** @var OgImageGenerator $og */
-            $og = $this->make(OgImageGenerator::class);
-            $og->registerHooks($this);
+            if ($modules->enabled('og_image')) {
+                /** @var OgImageGenerator $og */
+                $og = $this->make(OgImageGenerator::class);
+                $og->registerHooks($this);
+            }
 
-            /** @var SpeculationRules $speculation */
-            $speculation = $this->make(SpeculationRules::class);
-            $speculation->registerHooks($this);
+            if ($modules->enabled('speculation')) {
+                /** @var SpeculationRules $speculation */
+                $speculation = $this->make(SpeculationRules::class);
+                $speculation->registerHooks($this);
+            }
 
-            /** @var WebhookDispatcher $webhooks */
-            $webhooks = $this->make(WebhookDispatcher::class);
-            $webhooks->registerHooks($this);
+            if ($modules->enabled('webhooks')) {
+                /** @var WebhookDispatcher $webhooks */
+                $webhooks = $this->make(WebhookDispatcher::class);
+                $webhooks->registerHooks($this);
+            }
 
             /** @var Cron $cron */
             $cron = $this->make(Cron::class);
@@ -766,9 +794,11 @@ final class App
             $security = $this->make(Security::class);
             $this->addMiddleware($security->headersMiddleware());
 
-            /** @var PluginManager $plugins */
-            $plugins = $this->make(PluginManager::class);
-            $plugins->bootPlugins($this);
+            if ($modules->enabled('plugins')) {
+                /** @var PluginManager $plugins */
+                $plugins = $this->make(PluginManager::class);
+                $plugins->bootPlugins($this);
+            }
         }
 
         foreach ($this->bootCallbacks as $callback) {
