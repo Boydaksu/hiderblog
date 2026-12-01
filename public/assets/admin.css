@@ -1193,6 +1193,136 @@ input[type="datetime-local"] {
     }
 }
 
+/* Dashboard & simple lists */
+.quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 1.25rem;
+}
+
+a.stat-card {
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.15s ease;
+}
+
+a.stat-card:hover {
+    border-color: var(--accent);
+}
+
+.plain-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.plain-list li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.plain-list li:last-child {
+    border-bottom: 0;
+}
+
+.kv-list {
+    margin: 0 0 1rem;
+}
+
+.kv-list > div {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.kv-list dt {
+    color: var(--fg-muted);
+}
+
+.kv-list dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Row actions & list tables */
+.row-actions form {
+    margin: 0;
+}
+
+.row-title {
+    font-weight: 600;
+    color: var(--fg);
+}
+
+.row-title:hover {
+    color: var(--accent);
+}
+
+.card-title .count {
+    color: var(--fg-muted);
+    font-weight: 500;
+}
+
+/* Phones: list tables become stacked cards ("label: value" rows). */
+@media (max-width: 640px) {
+    table.table-cards,
+    table.table-cards tbody,
+    table.table-cards tr,
+    table.table-cards td {
+        display: block;
+        width: 100%;
+    }
+
+    table.table-cards thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+
+    table.table-cards tr {
+        padding: 0.85rem 0;
+        border-bottom: 1px solid var(--border);
+    }
+
+    table.table-cards td {
+        display: grid;
+        grid-template-columns: 6.5rem minmax(0, 1fr);
+        gap: 0.5rem;
+        padding: 0.3rem 0;
+        border: 0;
+    }
+
+    table.table-cards td::before {
+        content: attr(data-label);
+        color: var(--fg-muted);
+        font-size: 0.8rem;
+    }
+
+    table.table-cards td > * {
+        justify-self: start;
+    }
+
+    table.table-cards td:first-child {
+        grid-template-columns: 1fr;
+    }
+
+    table.table-cards td:first-child::before {
+        content: none;
+    }
+
+    table.table-cards .row-actions .btn {
+        min-height: 2.5rem;
+    }
+}
+
 /* Phones: keep the top bar on one line (title truncates; secondary actions move out). */
 @media (max-width: 640px) {
     .admin-topbar {

@@ -67,6 +67,49 @@ final class AdminView
     }
 
     /**
+     * Renders core/Admin/views/{$name}.php with $data as local variables.
+     * Templates get $e (HTML escape) and $view (this object, for nested $view->template()).
+     *
+     * @param array<string, mixed> $data
+     */
+    public function template(string $name, array $data = []): string
+    {
+        if (preg_match('#^[a-z0-9_\-/]+$#', $name) !== 1 || str_contains($name, '..')) {
+            throw new \InvalidArgumentException('Invalid admin template name: ' . $name);
+        }
+        $file = __DIR__ . '/views/' . $name . '.php';
+        if (!is_file($file)) {
+            throw new \RuntimeException('Admin template not found: ' . $name);
+        }
+
+        $render = static function (string $__file, array $__data, callable $e, self $view): string {
+            extract($__data, EXTR_SKIP);
+            ob_start();
+            try {
+                require $__file;
+
+                return (string) ob_get_clean();
+            } catch (\Throwable $t) {
+                ob_end_clean();
+                throw $t;
+            }
+        };
+
+        return $render($file, $data, static fn(mixed $v): string => Response::escape((string) $v), $this);
+    }
+
+    /**
+     * Template-based admin page: renders views/{$name}.php and wraps it in the admin layout.
+     *
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $options same as render()
+     */
+    public function page(string $title, string $name, array $data, User $user, array $options = []): Response
+    {
+        return $this->render($title, $this->template($name, $data + ['user' => $user]), $user, $options);
+    }
+
+    /**
      * Renders a page inside the authenticated Admin Panel layout (sidebar, topbar, flash banners).
      *
      * @param array<string, mixed> $options Optional: 'activeNav' => string, 'headExtra' => string
@@ -125,91 +168,20 @@ final class AdminView
         $maintenanceBannerHtml = $this->renderMaintenanceBanner($adminBase, $user);
         $themeInitScript = self::themeInitScript($this->cspNonce());
 
-        $html = <<<HTML
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="robots" content="noindex, nofollow">
-<meta name="csrf-token" content="{$e($csrfToken)}">
-<meta name="admin-base" content="{$e($adminBase)}">
-<title>{$e($title)} &mdash; {$e($siteName)}</title>
-{$themeInitScript}
-<link rel="stylesheet" href="/assets/admin.css">
-{$headExtra}
-</head>
-<body>
-<div class="admin-shell">
-<aside class="admin-sidebar" id="admin-sidebar" aria-label="Yönetim Menüsü">
-<div class="sidebar-brand">
-<a href="{$e($adminBase)}" class="brand-link">
-<span class="brand-mark">H</span>
-<span>{$e($siteName)}</span>
-</a>
-</div>
-<nav class="sidebar-nav">{$navHtml}</nav>
-<div class="sidebar-footer">
-<span>v{$e(App::VERSION)}</span>
-<span>PHP {$e(PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION)}</span>
-</div>
-</aside>
-<div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
-
-<div class="admin-main-wrap">
-<header class="admin-topbar">
-<div class="topbar-left">
-<button type="button" id="mobile-menu-btn" class="btn btn-ghost btn-icon mobile-menu-btn" aria-label="Menüyü aç/kapat" aria-controls="admin-sidebar" aria-expanded="false">&#9776;</button>
-<h1 class="topbar-title">{$e($title)}</h1>
-</div>
-<div class="topbar-right">
-<button type="button" class="btn btn-ghost cmdk-trigger" id="cmdk-trigger" aria-haspopup="dialog" aria-controls="cmdk-dialog" title="Komut Paleti (Ctrl+K)">
-<span>Hızlı Ara / Komutlar</span>
-<kbd class="cmdk-kbd" id="cmdk-shortcut-hint">Ctrl+K</kbd>
-</button>
-<a href="/" target="_blank" rel="noopener" class="btn btn-ghost topbar-optional">Siteyi Gör</a>
-<button type="button" class="btn btn-ghost topbar-optional" data-theme-toggle aria-pressed="false">Karanlık</button>
-<div class="user-pill topbar-optional">
-<span class="user-avatar" aria-hidden="true">{$e($user->initials())}</span>
-<span class="user-meta">
-<strong>{$e($user->displayName)}</strong>
-<span class="user-role">{$e($user->role->label())}</span>
-</span>
-</div>
-<form method="post" action="{$e($adminBase . '/logout')}" style="margin:0">
-<input type="hidden" name="_csrf" value="{$e($csrfToken)}">
-<button type="submit" class="btn btn-danger-ghost">Çıkış</button>
-</form>
-</div>
-</header>
-
-<main class="admin-content">
-{$panicBannerHtml}
-{$maintenanceBannerHtml}
-{$flashHtml}
-{$contentHtml}
-</main>
-</div>
-</div>
-<script src="/assets/admin.js" defer></script>
-<dialog class="cmdk-dialog" id="cmdk-dialog" aria-labelledby="cmdk-title">
-<div class="cmdk-head">
-<span class="cmdk-icon" aria-hidden="true">&#8984;</span>
-<input type="search" id="cmdk-input" class="cmdk-input" placeholder="Komut çalıştır, yazı veya sayfa ara..." autocomplete="off" spellcheck="false" aria-label="Komut Paleti Arama">
-<kbd class="cmdk-kbd">Esc</kbd>
-</div>
-<h2 id="cmdk-title" class="sr-only">Hızlı Komut Paleti</h2>
-<div class="cmdk-list" id="cmdk-list" role="listbox" aria-label="Komut Sonuçları"></div>
-<div class="cmdk-foot">
-<span><kbd class="cmdk-kbd">&uarr;&darr;</kbd> Gezin</span>
-<span><kbd class="cmdk-kbd">Enter</kbd> Çalıştır</span>
-<span><kbd class="cmdk-kbd">Esc</kbd> Kapat</span>
-</div>
-</dialog>
-<div class="cmdk-toast-region" id="cmdk-toast-region" aria-live="polite"></div>
-</body>
-</html>
-HTML;
+        $html = $this->template('layout', [
+            'user' => $user,
+            'title' => $title,
+            'siteName' => $siteName,
+            'adminBase' => $adminBase,
+            'csrfToken' => $csrfToken,
+            'navHtml' => $navHtml,
+            'headExtra' => $headExtra,
+            'themeInitScript' => $themeInitScript,
+            'panicBannerHtml' => $panicBannerHtml,
+            'maintenanceBannerHtml' => $maintenanceBannerHtml,
+            'flashHtml' => $flashHtml,
+            'contentHtml' => $contentHtml,
+        ]);
 
         return Response::html($html)->withNoCache();
     }

@@ -58,5 +58,10 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Commit öncesi `php tools/test_runner.php` yeşil olmalı. Commit mesajları Türkçe, kısa.
 - Kod yorumlarındaki `ST95`, `R01.xx`, `SEC-xx` etiketleri eski bir sürecin izleridir; dosyaya dokunurken sadeleştirilebilir.
 
+## Admin
+- Yeni ya da değiştirilen admin ekranları şablonla yazılır: `$this->view->page($başlık, 'klasör/ad', $veri, $user, ['activeNav' => …])`, şablon `core/Admin/views/klasör/ad.php` (`$e` kaçış, `$view->template('partials/date', …)`).
+- Listeler `table.table-cards` + her `<td data-label="…">` ile yazılır (telefonda kart görünümü).
+- Şablona taşınanlar: layout, posts/index, posts/form, dashboard. Diğer ekranlar hâlâ controller içinde HTML; dokunurken taşı.
+
 ## Bilinen açıklar (sıradaki aşamalar)
-- Admin HTML'i controller'ların içinde, şablon katmanı yok (Aşama 4).
+- Admin ekranlarının çoğu henüz şablonda değil (yukarıya bak).

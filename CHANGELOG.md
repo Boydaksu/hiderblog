@@ -1,5 +1,19 @@
 # Değişiklik Günlüğü
 
+## Aşama 6 (2. bölüm): Admin şablonları ve kontrol paneli (2026-12-01)
+- **Admin şablon altyapısı:**
+  - `AdminView::template()` / `page()` eklendi; şablonlar `core/Admin/views/*.php` altında ve `$e` (kaçış) ile `$view` (alt şablon) alıyor.
+  - Admin iskeleti (`layout.php`), yazı listesi (`posts/index.php`), editör (`posts/form.php`) ve kontrol paneli (`dashboard.php`) şablona taşındı.
+- **Kontrol paneli yazar odaklı oldu:**
+  - Hızlı işlemler, tıklanabilir sayaçlar, "Taslaklarım" ve son güncellenenler var; durumlar Türkçe ("Yayında").
+  - Güvenlik ve sistem kartları yalnızca yöneticiye görünüyor.
+  - Teknik jargon rozetleri (LSCache, Speculation, oturum çerezi ayrıntısı) kaldırıldı.
+- **Liste tabloları:**
+  - Telefonda etiketli kartlara dönüşüyor (`table-cards`).
+  - Tarihler `01.12.2026 18:58` biçiminde gösteriliyor (`partials/date`).
+- **Editör:** etiketler sadeleşti ("İçerik", "Önizleme").
+- **Kalan iş:** diğer admin ekranları (medya, yorumlar, kategoriler, SEO, yedekler, veritabanı, cron, güvenlik, reklam, affiliate, e-bülten, içe aktarma, bakım, denetim, temalar, seriler, analitik) hâlâ controller içinde HTML üretiyor; dokunuldukça şablona taşınacak.
+
 ## Aşama 6 (1. bölüm): Editoryal tema ve mobil (2026-12-01)
 - **Ön yüz teması "sade editoryal" olarak yeniden yazıldı:**
   - Sıcak kâğıt tonlu zemin, tek vurgu rengi (terracotta) ve yaklaşık 68 karakterlik okuma sütunu.
