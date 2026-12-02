@@ -145,6 +145,7 @@
             mdActions.italic();
         } else if (mod && event.key.toLowerCase() === 'k') {
             event.preventDefault();
+            event.stopPropagation();
             mdActions.link();
         } else if (event.key === 'Tab') {
             event.preventDefault();
@@ -235,6 +236,80 @@
     const syncBlocksToTextarea = () => {
         textarea.value = JSON.stringify(blocks, null, 2);
         updateStats();
+    };
+
+    const blocksToMarkdown = (list) => {
+        if (!Array.isArray(list) || list.length === 0) {
+            return '';
+        }
+
+        const out = [];
+        list.forEach((block) => {
+            if (!block || typeof block !== 'object') {
+                return;
+            }
+            const d = block.data || {};
+            switch (block.type) {
+                case 'heading': {
+                    const lvl = Math.min(4, Math.max(2, Number(d.level || 2)));
+                    const txt = String(d.text || '').trim();
+                    if (txt !== '') out.push('#'.repeat(lvl) + ' ' + txt);
+                    break;
+                }
+                case 'paragraph': {
+                    const txt = String(d.text || '').trim();
+                    if (txt !== '') out.push(txt);
+                    break;
+                }
+                case 'callout': {
+                    const tone = ['note', 'tip', 'important', 'warning', 'info'].includes(d.tone) ? d.tone : 'tip';
+                    const title = String(d.title || '').trim();
+                    const body = String(d.text || '').trim();
+                    out.push(`:::${tone}${title !== '' ? ' ' + title : ''}\n${body}\n:::`);
+                    break;
+                }
+                case 'list': {
+                    const items = Array.isArray(d.items) ? d.items : [];
+                    if (items.length > 0) {
+                        const ordered = d.style === 'ordered';
+                        out.push(items.map((item, idx) => (ordered ? `${idx + 1}. ` : '- ') + String(item)).join('\n'));
+                    }
+                    break;
+                }
+                case 'code': {
+                    const lang = String(d.language || '').trim();
+                    const code = String(d.code || '');
+                    out.push('```' + lang + '\n' + code + '\n```');
+                    break;
+                }
+                case 'quote': {
+                    const lines = String(d.text || '').split('\n').map((l) => '> ' + l).join('\n');
+                    const cite = String(d.citation || '').trim();
+                    out.push(cite !== '' ? `${lines}\n> — ${cite}` : lines);
+                    break;
+                }
+                case 'image': {
+                    const url = String(d.url || '').trim();
+                    const alt = String(d.alt || '').trim();
+                    if (url !== '') out.push(`![${alt}](${url})`);
+                    break;
+                }
+                case 'faq': {
+                    const q = String(d.question || '').trim();
+                    const a = String(d.answer || '').trim();
+                    if (q !== '' || a !== '') out.push(`:::faq\n### ${q}\n${a}\n:::`);
+                    break;
+                }
+                case 'divider':
+                    out.push('---');
+                    break;
+                case 'paywall':
+                    out.push('[paywall]');
+                    break;
+            }
+        });
+
+        return out.join('\n\n');
     };
 
     const createEl = (tag, attrs = {}, text = '') => {
@@ -425,10 +500,22 @@
     // ------------------------------------------------------------------------
     // Sync Format Mode (Markdown / Blocks / HTML)
     // ------------------------------------------------------------------------
+    let prevMode = formatSelect.value;
     const syncMode = () => {
         const mode = formatSelect.value;
         const isBlocks = mode === 'blocks';
         const isMarkdown = mode === 'markdown';
+
+        if (prevMode === 'blocks' && isMarkdown) {
+            try {
+                const parsed = JSON.parse(textarea.value.trim());
+                if (Array.isArray(parsed)) {
+                    textarea.value = blocksToMarkdown(parsed);
+                }
+            } catch {
+                // Keep textarea content if it wasn't valid JSON
+            }
+        }
 
         if (mdToolbar) {
             mdToolbar.hidden = !isMarkdown;
@@ -443,6 +530,7 @@
             syncBlocksToTextarea();
             renderBlockList();
         }
+        prevMode = mode;
         updateStats();
     };
 
@@ -692,17 +780,23 @@
                         return;
                     }
 
+                    const setField = (el, nextVal, eventType = 'input') => {
+                        if (!el) return;
+                        el.value = nextVal;
+                        el.dispatchEvent(new Event(eventType, { bubbles: true }));
+                    };
+
                     if (action === 'seo') {
-                        if (seoTitleEl && data.seo_title) seoTitleEl.value = data.seo_title;
-                        if (seoDescEl && data.seo_description) seoDescEl.value = data.seo_description;
+                        if (data.seo_title) setField(seoTitleEl, data.seo_title);
+                        if (data.seo_description) setField(seoDescEl, data.seo_description);
                         aiStatusEl.textContent = 'SEO başlığı ve meta açıklama alanlara uygulandı.';
                     } else if (action === 'tldr') {
-                        if (tldrEl && data.tldr_summary) tldrEl.value = data.tldr_summary;
-                        if (excerptEl && !excerptEl.value.trim() && data.excerpt) excerptEl.value = data.excerpt;
+                        if (data.tldr_summary) setField(tldrEl, data.tldr_summary);
+                        if (excerptEl && !excerptEl.value.trim() && data.excerpt) setField(excerptEl, data.excerpt);
                         aiStatusEl.textContent = '30 saniyelik TL;DR özeti uygulandı.';
                     } else if (action === 'faq') {
-                        if (schemaTypeEl) schemaTypeEl.value = 'FAQPage';
-                        if (schemaDataEl && data.schema_data_json) schemaDataEl.value = data.schema_data_json;
+                        setField(schemaTypeEl, 'FAQPage', 'change');
+                        if (data.schema_data_json) setField(schemaDataEl, data.schema_data_json);
                         aiStatusEl.textContent = `${(data.faq || []).length} adet SSS (FAQPage JSON-LD) eklendi.`;
                     } else if (action === 'translate_create' && data.edit_url) {
                         aiStatusEl.innerHTML = '';

@@ -107,7 +107,8 @@
     "^core/Api(/.*)?$",
     "^core/Controllers/Api(/.*)?$",
     "^core/Updater(\\.php|/.*)$",
-    "^core/Controllers/Admin/(AiAdminController|ApiAdminController|WebhookAdminController|UpdaterAdminController)\\.php$"
+    "^core/Controllers/Admin/(AiAdminController|ApiAdminController|WebhookAdminController|UpdaterAdminController)\\.php$",
+    "^core/Admin/views/(ai|api|webhooks|updates)(/.*)?$"
   ],
   "permissions": {
     "storage_dirs_mode": "0750",

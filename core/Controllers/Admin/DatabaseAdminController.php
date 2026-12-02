@@ -109,12 +109,14 @@ final class DatabaseAdminController
         $baseUrl = $this->config->adminPath . '/database';
         $csrf = $this->session->csrfToken;
 
+        $stepupBanner = $this->view->stepupBanner($this->auth, $baseUrl, 'Şema güncellemesi (migrate) işlemi için');
+
         if (!$this->sqlite->isSqlite) {
             $driver = $e(strtoupper($this->db->driver->value));
             $version = $e((string) ($health['server_version'] ?? ''));
 
             $schemaCard = $this->schemaCard($baseUrl, $csrf);
-            $content = $this->view->template('database/index', compact('driver', 'schemaCard', 'version'));
+            $content = $stepupBanner . $this->view->template('database/index', compact('driver', 'schemaCard', 'version'));
 
             return $this->view->render('Veritabanı & WAL', $content, $user, [
                 'activeNav' => 'database',
@@ -144,7 +146,7 @@ final class DatabaseAdminController
 
         $content = $this->view->template('database/index-2', compact('baseUrl', 'csrf', 'disableActions', 'fkBadge', 'fragPct', 'health', 'walBadge', 'writeBadge'));
 
-        $content = $this->schemaCard($baseUrl, $csrf) . $content;
+        $content = $stepupBanner . $this->schemaCard($baseUrl, $csrf) . $content;
 
         return $this->view->render('Veritabanı (SQLite WAL)', $content, $user, [
             'activeNav' => 'database',

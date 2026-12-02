@@ -15,10 +15,12 @@ declare(strict_types=1);
  * @var mixed $publicReadChecked
  * @var mixed $scopeOptions
  * @var mixed $settings
+ * @var mixed $stepupBanner
  * @var mixed $tableHtml
  * @var mixed $tokenList
  */
 ?>
+<?= $stepupBanner ?? '' ?>
 <?= $newTokenBanner ?>
 <section class="stats-grid">
 <div class="stat-card">

@@ -10,10 +10,12 @@ declare(strict_types=1);
  * @var mixed $csrf
  * @var mixed $disabledAttr
  * @var mixed $items
+ * @var mixed $stepupBanner
  * @var mixed $tableHtml
  * @var mixed $zipBadge
  */
 ?>
+<?= $stepupBanner ?? '' ?>
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Tek Tıkla Yedekleme (.sql + uploads/ &rarr; .zip)</h2>

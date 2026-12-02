@@ -1,5 +1,28 @@
 # Değişiklik Günlüğü
 
+## 1.1.1 (2026-12-02)
+
+Faz 1 — Acil Stabilizasyon: besleme, kimlik/güvenlik, önbellek, modül sınırları ve editör düzeltmeleri.
+
+### Besleme ve SEO
+- **RSS ve JSON Feed düzeltildi:** `FeedGenerator` artık `PostRepository::listForFeed()` üzerinden tam gövde, özet, görsel ve etiketleri (`TaxonomyRepository::forPosts()`) çekiyor; kilitli yazılarda paywall sınırını koruyor.
+- `SeoEngine::renderHeadTags()` içindeki feed bağlantıları dil kapsamlı hale getirildi (`/{lang}/feed.xml` ve `/{lang}/feed.json`).
+
+### Güvenlik ve Kimlik Doğrulama
+- **2FA hız sınırı atlatma açığı kapatıldı:** `AuthController` artık 2FA beklerken giriş sayacını sıfırlamıyor ve `verifyTwoFactor()` sırasında hem IP hem hesap (`uid:<id>`) limitini birlikte denetliyor.
+- **2FA kurtarma kodları kullanılabilir hale getirildi:** `AdminView::renderTwoFactorChallenge()` üzerindeki `maxlength="6"` / `pattern="[0-9]{6}"` kısıtları kaldırıldı; `php user.php disable-2fa <kullanıcı>` CLI komutu ve Windows `stty` koruması eklendi.
+- **Step-up yeniden doğrulama arayüzü ve hız sınırı:** `POST /security/step-up` rotası ve Yedekleme, Veritabanı, API Token, Güncelleme ekranları için `partials/stepup-banner.php` eklendi; `Auth::confirmStepUp()` için `admin_stepup` hız sınırı ve eski `_auth_epoch` oturum koruması eklendi.
+- **Bakım modu yönetici geçişi:** `MaintenanceMode::isAuthenticatedAdmin()` artık açık sayfalarda oturumu başlatarak `maintenance_allow_admins` ayarının çalışmasını sağlıyor.
+- **Varsayılan CSP ve yorum yönlendirmesi:** Ön yüz `frame-src` yönergesine YouTube ve Vimeo gömüleri eklendi; `EngagementController::submitComment()` harici `Referer` yönlendirmelerini engelliyor.
+- **Temiz kurulum varsayılanları:** `Installer` üretilen `config.php` içine kapalı `safety` bayraklarını açıkça yazıyor.
+
+### Modül Sınırları, Önbellek, E-Bülten ve Editör
+- **Dondurulmuş modül sızıntıları giderildi:** `/seo` sayfası dondurulmuş `og_image` ve `speculation` kartlarını gizliyor; `paywall` kapalıyken 404 dönen `/_hb/unlock` formu basılmıyor; `ads` ve `analytics` kapalıyken kenar reklamları ve beacon yüklenmiyor; `plugins` kapalıyken Panic Shield uyarılarında 404 formu gösterilmiyor; ölü admin şablonları release hariç listesine eklendi.
+- **Önbellek aşırı temizleme düzeltildi:** `Cache::purgeForPost()` artık tüm `lang:{lang}` yerine `archive:{lang}` etiketini temizleyerek ilgisiz önbellekli yazıları koruyor.
+- **E-Bülten ön yüz formu bağlandı:** `NewsletterManager::renderSubscribeForm()` ana sayfa ve yazı sayfalarına `partials/newsletter-box.php` ile eklendi.
+- **Editör ve araçlar:** `editor.js` üzerinde `Ctrl+K` Komut Paleti çakışması giderildi, `blocks -> markdown` dönüşümü eklendi ve AI güncellemeleri `autosave`/`seo-panel` olaylarını tetikleyecek şekilde düzeltildi; `seo-panel.js` blok JSON formatını destekliyor; `seo-panel.js` ve `theme-mode.js` JS lint ve `asset-manifest.json` kapsamına alındı.
+- **Windows test taşınabilirliği:** Özellik testlerinde symlink oluşturulamayan Windows ortamları için `paths.themes` geri dönüşü eklendi.
+
 ## 1.1.0 (2026-12-02)
 
 Ön yüz yenilemesi, SEO ve WordPress göçü. Proje MIT lisansıyla açık kaynak oldu (`LICENSE`, pakette de var). Güncellemeden sonra `php migrate.php` çalıştırın (yeni migration: `0007_import_source_url`).

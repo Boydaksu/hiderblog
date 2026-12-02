@@ -326,8 +326,10 @@ final class App
             $cache = $app->make(Cache::class);
             /** @var Auth $auth */
             $auth = $app->make(Auth::class);
+            /** @var Session $session */
+            $session = $app->make(Session::class);
 
-            return new MaintenanceMode($db, $app->config, $cache, $auth);
+            return new MaintenanceMode($db, $app->config, $cache, $auth, session: $session);
         });
         $this->singleton('maintenance', static fn(self $app): MaintenanceMode => $app->make(MaintenanceMode::class));
 
@@ -477,8 +479,10 @@ final class App
             $db = $app->make(Database::class);
             /** @var Security $security */
             $security = $app->make(Security::class);
+            /** @var ModuleRegistry $modules */
+            $modules = $app->make(ModuleRegistry::class);
 
-            return new ContentLocker($db, $app->config, $security);
+            return new ContentLocker($db, $app->config, $security, moduleEnabled: $modules->enabled('paywall'));
         });
         $this->singleton('paywall', static fn(self $app): ContentLocker => $app->make(ContentLocker::class));
 

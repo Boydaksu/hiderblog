@@ -88,5 +88,6 @@ $card = static fn(array $post, string $variant, int $level): string => $partial(
 </ul>
 </section>
 <?php endif; ?>
+<?= $partial('partials/newsletter-box.php', ['lang' => $lang, 'newsletterFormHtml' => $newsletterFormHtml ?? '']) ?>
 <?php if ($hasSidebar): ?></div><div class="sidebar-col"><?= $sidebarAdsHtml ?></div></div><?php endif; ?>
 </div>

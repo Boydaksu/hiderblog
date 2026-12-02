@@ -90,6 +90,42 @@ final class TaxonomyRepository
     }
 
     /**
+     * Batch-loads attached taxonomies for multiple post IDs in a single query.
+     *
+     * @param list<int> $postIds
+     * @return array<int, list<array<string, mixed>>>
+     */
+    public function forPosts(array $postIds): array
+    {
+        $cleanIds = array_values(array_unique(array_filter(array_map('intval', $postIds), static fn(int $id): bool => $id > 0)));
+        if ($cleanIds === []) {
+            return [];
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($cleanIds), '?'));
+        $rows = $this->db->fetchAll(
+            'SELECT pt.post_id, t.id, t.type, t.lang, t.slug, t.name, t.parent_id '
+            . 'FROM taxonomies t '
+            . 'INNER JOIN post_taxonomies pt ON pt.taxonomy_id = t.id '
+            . "WHERE pt.post_id IN ({$placeholders}) "
+            . 'ORDER BY t.type ASC, t.name ASC',
+            $cleanIds,
+        );
+
+        $grouped = [];
+        foreach ($rows as $row) {
+            $pid = (int) ($row['post_id'] ?? 0);
+            if ($pid <= 0) {
+                continue;
+            }
+            unset($row['post_id']);
+            $grouped[$pid][] = $row;
+        }
+
+        return $grouped;
+    }
+
+    /**
      * Creates a new category or tag with automatic unique (type, lang, slug) resolution.
      *
      * @param array<string, mixed> $data

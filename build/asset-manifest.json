@@ -1,6 +1,6 @@
 {
     "schema_version": 1,
-    "generated_at_utc": "2026-12-02T09:03:04+00:00",
+    "generated_at_utc": "2026-12-02T10:16:25+00:00",
     "generator": "tools/generate_sbom_and_assets.php",
     "budgets_baseline_note": "Numerical budgets defined in ADR-0002 from R00.02 baseline measurements.",
     "assets": {
@@ -20,10 +20,10 @@
         },
         "public/assets/editor.js": {
             "path": "public/assets/editor.js",
-            "bytes": 32954,
-            "gzip_bytes": 7935,
-            "sha256": "0a0674644fdd12179e2233cf168fe3d5a8282e0db7d03294b5767d8ed68f94bd",
-            "version_hash": "0a0674644fdd"
+            "bytes": 36714,
+            "gzip_bytes": 8691,
+            "sha256": "79b86a1f65c5f6ace20d40e2a9b0d757d3bead5848c90f4971f369ebf6be8194",
+            "version_hash": "79b86a1f65c5"
         },
         "public/assets/autosave.js": {
             "path": "public/assets/autosave.js",
@@ -32,12 +32,26 @@
             "sha256": "37b78332ff2494eed5076a5f508fba364b833ccc83eda3597f42a59f999e1c89",
             "version_hash": "37b78332ff24"
         },
+        "public/assets/seo-panel.js": {
+            "path": "public/assets/seo-panel.js",
+            "bytes": 8871,
+            "gzip_bytes": 3025,
+            "sha256": "6c1ef08e0bf181ad94f92f1f56a242f3e1cf987caf0d148cc9a732f383e0feb1",
+            "version_hash": "6c1ef08e0bf1"
+        },
         "themes/default/assets/style.css": {
             "path": "themes/default/assets/style.css",
-            "bytes": 34069,
-            "gzip_bytes": 6645,
-            "sha256": "513b4de045a3fc4b4394b99ca292cca1d041582f13295050f6b87e5843b00854",
-            "version_hash": "513b4de045a3"
+            "bytes": 34746,
+            "gzip_bytes": 6701,
+            "sha256": "1d5ae6ef8b1d675204c99abce5e48360adb5ea323e8f6521e74ea2997712cc4b",
+            "version_hash": "1d5ae6ef8b1d"
+        },
+        "themes/default/assets/theme-mode.js": {
+            "path": "themes/default/assets/theme-mode.js",
+            "bytes": 1947,
+            "gzip_bytes": 764,
+            "sha256": "c70206906270f3519767981466265a81ccd3735c719d1974aa51dc80b343e6e3",
+            "version_hash": "c70206906270"
         }
     }
 }

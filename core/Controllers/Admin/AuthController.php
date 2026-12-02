@@ -75,7 +75,7 @@ final class AuthController
         $result = $this->auth->attempt($identifier, $password, $ip);
 
         if (!empty($result['requires_2fa'])) {
-            $this->security->clearLoginThrottle($identifier, $ip);
+            $this->session->set('_2fa_identifier', $identifier);
             if ($request->wantsJson) {
                 return Response::json([
                     'ok' => true,
@@ -153,7 +153,8 @@ final class AuthController
         }
 
         $ip = $request->ip;
-        $limit = $this->security->checkRateLimit('admin_login', $ip);
+        $accountKey = 'uid:' . $pendingUserId;
+        $limit = $this->security->checkLoginThrottle($accountKey, $ip);
         if (!$limit['allowed']) {
             $msg = 'Çok fazla hatalı 2FA denemesi. Lütfen daha sonra tekrar deneyin.';
             if ($request->wantsJson) {
@@ -173,19 +174,33 @@ final class AuthController
         }
 
         if (!$totpPassed && !$usedRecovery) {
-            $this->security->hitLoginThrottle('uid:' . $pendingUserId, $ip);
+            $hit = $this->security->hitLoginThrottle($accountKey, $ip);
             $this->auth->recordAudit($pendingUserId, 'auth.2fa_failed', 'user', $pendingUserId, [], $ip);
             $err = 'Doğrulama veya kurtarma kodu geçersiz. Lütfen kontrol edip tekrar deneyin.';
+            $status = HttpStatus::UNPROCESSABLE_ENTITY;
 
-            if ($request->wantsJson) {
-                return Response::json(['ok' => false, 'error' => $err], HttpStatus::UNPROCESSABLE_ENTITY);
+            if (!$hit['allowed']) {
+                $mins = max(1, (int) ceil($hit['retry_after'] / 60));
+                $err = sprintf('Çok fazla hatalı 2FA denemesi (%s). Lütfen %d dakika bekleyin.', $hit['scope'], $mins);
+                $status = HttpStatus::TOO_MANY_REQUESTS;
             }
 
-            return $this->view->renderTwoFactorChallenge($err)->withStatus(HttpStatus::UNPROCESSABLE_ENTITY);
+            if ($request->wantsJson) {
+                $res = Response::json(['ok' => false, 'error' => $err], $status);
+                return $hit['retry_after'] > 0 ? $res->withHeader('Retry-After', (string) $hit['retry_after']) : $res;
+            }
+
+            $res = $this->view->renderTwoFactorChallenge($err)->withStatus($status);
+            return $hit['retry_after'] > 0 ? $res->withHeader('Retry-After', (string) $hit['retry_after']) : $res;
         }
 
+        $storedIdentifier = (string) $this->session->get('_2fa_identifier', '');
+        $this->session->remove('_2fa_identifier');
         $user = $this->auth->completeTwoFactorLogin($pendingUserId, $ip);
-        $this->security->clearLoginThrottle('uid:' . $pendingUserId, $ip);
+        $this->security->clearLoginThrottle($accountKey, $ip);
+        if ($storedIdentifier !== '') {
+            $this->security->clearLoginThrottle($storedIdentifier, $ip);
+        }
         if ($usedRecovery && $user !== null) {
             $this->auth->recordAudit($user->id, 'auth.2fa_recovery_used', 'user', $user->id, [], $ip);
         }

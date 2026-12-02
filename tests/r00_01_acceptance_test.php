@@ -46,8 +46,26 @@ $runPhpScript = static function (array $args) use ($root): array {
     return ['code' => $code, 'stdout' => $stdout, 'stderr' => $stderr];
 };
 
-// 1. Baseline reproduction: source-mode secret scan on workspace MUST detect live runtime files
-$sourceScan = ReleaseSupport::scanDirectory($root, 'source');
+// 1. Baseline reproduction: source-mode secret scan MUST detect live runtime files when present
+$scanRoot = $root;
+$tempProbeRoot = null;
+if (!is_file($root . '/config.php')) {
+    $tempProbeRoot = sys_get_temp_dir() . '/hb_r00_01_probe_' . bin2hex(random_bytes(4));
+    @mkdir($tempProbeRoot . '/storage/sessions', 0775, true);
+    @mkdir($tempProbeRoot . '/storage/cache', 0775, true);
+    file_put_contents($tempProbeRoot . '/config.php', "<?php return [];\n");
+    file_put_contents($tempProbeRoot . '/storage/database.sqlite', '');
+    file_put_contents($tempProbeRoot . '/storage/sessions/sess_probe123.json', '{}');
+    file_put_contents($tempProbeRoot . '/storage/cache/cron.lock', '1');
+    $scanRoot = $tempProbeRoot;
+}
+try {
+    $sourceScan = ReleaseSupport::scanDirectory($scanRoot, 'source');
+} finally {
+    if ($tempProbeRoot !== null) {
+        ReleaseSupport::removeDirectoryRecursive($tempProbeRoot);
+    }
+}
 $detectedRules = array_values(array_unique(array_column($sourceScan['findings'], 'rule')));
 $assertTrue(
     'reproduce_sec05_runtime_exposure_in_workspace',

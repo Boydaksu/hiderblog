@@ -69,7 +69,8 @@ final class Auth
 
         // Enforce immediate session revocation when auth_epoch has been incremented (e.g. password reset, logout all, 2FA change)
         $sessionEpoch = $this->session->get('_auth_epoch');
-        if ($sessionEpoch !== null && (int) $sessionEpoch < $this->userAuthEpoch($userId)) {
+        $currentEpoch = $this->userAuthEpoch($userId);
+        if (($sessionEpoch === null && $currentEpoch > 1) || ($sessionEpoch !== null && (int) $sessionEpoch < $currentEpoch)) {
             $this->session->destroy();
             $this->cachedUser = null;
             return null;
@@ -316,22 +317,33 @@ final class Auth
             return false;
         }
 
+        $sec = $security ?? new Security($this->db, $this->config);
+        $rateKey = 'u:' . $user->id . ':' . $ipAddress;
+        $limit = $sec->checkRateLimit('admin_stepup', $rateKey);
+        if (!$limit['allowed']) {
+            $this->recordAudit($user->id, 'auth.step_up_throttled', 'user', $user->id, [
+                'retry_after' => $limit['retry_after'],
+            ], $ipAddress);
+            return false;
+        }
+
         $verified = false;
         $hash = (string) ($row['password_hash'] ?? '');
         if ($hash !== '' && password_verify($trimmed, $hash)) {
             $verified = true;
         } elseif (!empty($row['totp_enabled'])) {
-            $sec = $security ?? new Security($this->db, $this->config);
             if ($sec->verifyUserTotp($user->id, $trimmed) || $sec->verifyAndConsumeRecoveryCode($user->id, $trimmed)) {
                 $verified = true;
             }
         }
 
         if (!$verified) {
+            $sec->hitRateLimit('admin_stepup', $rateKey);
             $this->recordAudit($user->id, 'auth.step_up_failed', 'user', $user->id, [], $ipAddress);
             return false;
         }
 
+        $sec->clearRateLimit('admin_stepup', $rateKey);
         $this->session->set('_stepup_at', time());
         $this->recordAudit($user->id, 'auth.step_up_confirmed', 'user', $user->id, [], $ipAddress);
 

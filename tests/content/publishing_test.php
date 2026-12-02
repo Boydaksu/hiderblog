@@ -59,6 +59,9 @@ try {
     $assert('site_installed', ($install['ok'] ?? false) === true);
     $cfg = (array) require $siteDir . '/config.php';
     $cfg['content']['revisions_keep'] = 3;
+    if (!is_dir($siteDir . '/themes')) {
+        $cfg['paths']['themes'] = $repoRoot . '/themes';
+    }
 
     Core\Event::clear();
     $app = new App($siteDir, new Config($siteDir, $cfg, true), registerErrorHandlers: false);

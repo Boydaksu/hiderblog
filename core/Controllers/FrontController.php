@@ -22,15 +22,18 @@ use Core\Enums\PostStatus;
 use Core\Enums\TaxonomyType;
 use Core\Media\OgImageGenerator;
 use Core\MediaEngine;
+use Core\Modules\ModuleRegistry;
 use Core\Request;
 use Core\Response;
 use Core\Security\SafetyFlags;
 use Core\SeoEngine;
 use Core\ThemeManager;
 use Core\Themes\SiteMenu;
+use Modules\Ads\AdDevice;
 use Modules\Ads\AdManager;
 use Modules\Ads\AdPosition;
 use Modules\Analytics\AnalyticsEngine;
+use Modules\Newsletter\NewsletterManager;
 
 /**
  * Public Frontend Controller delivering 100/100 Core Web Vitals HTML via ThemeManager,
@@ -57,6 +60,8 @@ final class FrontController
         private readonly ?ContentAccessPolicy $accessPolicy = null,
         private readonly ?AuthorRepository $authors = null,
         private readonly ?SiteMenu $menu = null,
+        private readonly ?ModuleRegistry $modules = null,
+        private readonly ?NewsletterManager $newsletter = null,
     ) {}
 
     /**
@@ -92,7 +97,7 @@ final class FrontController
             'listing' => $listing,
             'cardPictures' => $this->renderCardPictures($listing['items']),
             'paginationBase' => '/' . $lang . '/ara?' . http_build_query(['q' => $query]) . '&',
-            'analyticsBeacon' => $this->analytics->renderBeaconSnippet(null),
+            'analyticsBeacon' => $this->analyticsSnippet(null),
         ]);
 
         return Response::html($html, HttpStatus::OK)
@@ -154,12 +159,12 @@ final class FrontController
             'listing' => $listing,
             'cardPictures' => $this->renderCardPictures($listing['items']),
             'paginationBase' => '/' . $lang . '/author/' . $author['slug'] . '?',
-            'analyticsBeacon' => $this->analytics->renderBeaconSnippet(null),
+            'analyticsBeacon' => $this->analyticsSnippet(null),
         ]);
 
         return Response::html($html, HttpStatus::OK)
             ->withCacheControl(1800)
-            ->withLiteSpeedCache(1800, ['author:' . $author['id'], 'lang:' . $lang]);
+            ->withLiteSpeedCache(1800, ['author:' . $author['id'], 'archive:' . $lang, 'lang:' . $lang]);
     }
 
     public function homeDefault(Request $request): Response
@@ -273,7 +278,7 @@ final class FrontController
                 );
             }
         }
-        $sidebarAdsHtml = $this->ads->renderSidebar($visitorDevice);
+        $sidebarAdsHtml = $this->sidebarAds($visitorDevice);
 
         $featuredId = (int) ($post['featured_image_id'] ?? 0);
         $featuredMedia = $featuredId > 0 ? $this->media->findById($featuredId) : null;
@@ -289,7 +294,7 @@ final class FrontController
             }
         }
 
-        $useDynamicOg = $this->og->shouldUseForPost($featuredMedia !== null);
+        $useDynamicOg = $this->moduleEnabled('og_image') && $this->og->shouldUseForPost($featuredMedia !== null);
         $headImageUrl = $useDynamicOg ? $this->og->urlForPost($post) : $featuredMedia?->path;
 
         $headOptions = [
@@ -341,10 +346,11 @@ final class FrontController
             'commentSubmitted' => $request->queryParam('comment') === 'submitted',
             'paywallUnlocked' => $isLockedPost && $hasAccess && $request->queryParam('unlocked') === '1',
             'sidebarAdsHtml' => $sidebarAdsHtml,
-            'analyticsBeacon' => $this->analytics->renderBeaconSnippet($postId),
+            'newsletterFormHtml' => $postType === 'post' ? $this->newsletterForm($lang, $request->path) : '',
+            'analyticsBeacon' => $this->analyticsSnippet($postId),
         ]);
 
-        $varyHeader = $this->ads->shouldVaryByDevice()
+        $varyHeader = $this->moduleEnabled('ads') && $this->ads->shouldVaryByDevice()
             ? 'Accept, User-Agent, Sec-CH-UA-Mobile'
             : 'Accept';
 
@@ -416,7 +422,7 @@ final class FrontController
         ]);
 
         $visitorDevice = $this->ads->detectDevice($request);
-        $sidebarAdsHtml = $this->ads->renderSidebar($visitorDevice);
+        $sidebarAdsHtml = $this->sidebarAds($visitorDevice);
 
         $html = $this->themes->render('templates/series.php', [
             'lang' => $lang,
@@ -429,14 +435,14 @@ final class FrontController
             'chapters' => $chapters,
             'cardPictures' => $this->renderCardPictures($chapters),
             'sidebarAdsHtml' => $sidebarAdsHtml,
-            'analyticsBeacon' => $this->analytics->renderBeaconSnippet(null),
+            'analyticsBeacon' => $this->analyticsSnippet(null),
         ]);
 
         $response = Response::html($html, HttpStatus::OK)
             ->withCacheControl(1800)
-            ->withLiteSpeedCache(1800, ['series', 'series:' . $seriesId, 'lang:' . $lang]);
+            ->withLiteSpeedCache(1800, ['series', 'series:' . $seriesId, 'archive:' . $lang, 'lang:' . $lang]);
 
-        if ($this->ads->shouldVaryByDevice(AdPosition::SIDEBAR)) {
+        if ($this->moduleEnabled('ads') && $this->ads->shouldVaryByDevice(AdPosition::SIDEBAR)) {
             $response = $response->withHeader('Vary', 'User-Agent, Sec-CH-UA-Mobile');
         }
 
@@ -490,7 +496,7 @@ final class FrontController
         ]);
 
         $visitorDevice = $this->ads->detectDevice($request);
-        $sidebarAdsHtml = $this->ads->renderSidebar($visitorDevice);
+        $sidebarAdsHtml = $this->sidebarAds($visitorDevice);
 
         $html = $this->themes->render('templates/home.php', [
             'lang' => $lang,
@@ -507,14 +513,15 @@ final class FrontController
             'isFirstPage' => $isFirstPage,
             'topics' => $topics,
             'sidebarAdsHtml' => $sidebarAdsHtml,
-            'analyticsBeacon' => $this->analytics->renderBeaconSnippet(null),
+            'newsletterFormHtml' => $isFirstPage ? $this->newsletterForm($lang, $request->path) : '',
+            'analyticsBeacon' => $this->analyticsSnippet(null),
         ]);
 
         $response = Response::html($html, HttpStatus::OK)
             ->withCacheControl(1800)
-            ->withLiteSpeedCache(1800, ['home', 'lang:' . $lang]);
+            ->withLiteSpeedCache(1800, ['home', 'archive:' . $lang, 'lang:' . $lang]);
 
-        if ($this->ads->shouldVaryByDevice(AdPosition::SIDEBAR)) {
+        if ($this->moduleEnabled('ads') && $this->ads->shouldVaryByDevice(AdPosition::SIDEBAR)) {
             $response = $response->withHeader('Vary', 'User-Agent, Sec-CH-UA-Mobile');
         }
 
@@ -574,7 +581,7 @@ final class FrontController
         ]);
 
         $visitorDevice = $this->ads->detectDevice($request);
-        $sidebarAdsHtml = $this->ads->renderSidebar($visitorDevice);
+        $sidebarAdsHtml = $this->sidebarAds($visitorDevice);
 
         $html = $this->themes->render('templates/taxonomy.php', [
             'lang' => $lang,
@@ -588,14 +595,14 @@ final class FrontController
             'paginationBase' => '/' . $lang . '/' . $type->value . '/' . (string) $taxonomy['slug'] . '?',
             'cardPictures' => $this->renderCardPictures($listing['items']),
             'sidebarAdsHtml' => $sidebarAdsHtml,
-            'analyticsBeacon' => $this->analytics->renderBeaconSnippet(null),
+            'analyticsBeacon' => $this->analyticsSnippet(null),
         ]);
 
         $response = Response::html($html, HttpStatus::OK)
             ->withCacheControl(1800)
-            ->withLiteSpeedCache(1800, ['taxonomies', 'lang:' . $lang]);
+            ->withLiteSpeedCache(1800, ['taxonomies', 'archive:' . $lang, 'lang:' . $lang]);
 
-        if ($this->ads->shouldVaryByDevice(AdPosition::SIDEBAR)) {
+        if ($this->moduleEnabled('ads') && $this->ads->shouldVaryByDevice(AdPosition::SIDEBAR)) {
             $response = $response->withHeader('Vary', 'User-Agent, Sec-CH-UA-Mobile');
         }
 
@@ -726,5 +733,29 @@ final class FrontController
         ));
 
         return $locales !== [] ? $locales : ['tr', 'en'];
+    }
+
+    private function moduleEnabled(string $id): bool
+    {
+        return $this->modules === null || $this->modules->enabled($id);
+    }
+
+    private function sidebarAds(AdDevice $visitorDevice): string
+    {
+        return $this->moduleEnabled('ads') ? $this->ads->renderSidebar($visitorDevice) : '';
+    }
+
+    private function analyticsSnippet(?int $postId): string
+    {
+        return $this->moduleEnabled('analytics') ? $this->analytics->renderBeaconSnippet($postId) : '';
+    }
+
+    private function newsletterForm(string $lang, string $returnPath): string
+    {
+        if ($this->newsletter === null || !$this->moduleEnabled('newsletter') || !$this->newsletter->isEnabled) {
+            return '';
+        }
+
+        return $this->newsletter->renderSubscribeForm($lang, $returnPath);
     }
 }

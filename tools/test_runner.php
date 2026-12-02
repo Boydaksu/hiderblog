@@ -104,7 +104,13 @@ if ($only === 'all' || $only === 'lint') {
         'duration_ms' => $lintMs,
     ];
 
-    $jsFiles = ['public/assets/admin.js', 'public/assets/editor.js', 'public/assets/autosave.js'];
+    $jsFiles = [
+        'public/assets/admin.js',
+        'public/assets/editor.js',
+        'public/assets/autosave.js',
+        'public/assets/seo-panel.js',
+        'themes/default/assets/theme-mode.js',
+    ];
     $jsErrors = [];
     foreach ($jsFiles as $jsRel) {
         $res = $runProcess(['node', '--check', $jsRel]);

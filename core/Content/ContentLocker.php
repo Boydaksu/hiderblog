@@ -73,6 +73,7 @@ final class ContentLocker
         private readonly Database $db,
         private readonly Config $config,
         private readonly ?Security $security = null,
+        private readonly bool $moduleEnabled = true,
     ) {}
 
     // ========================================================================
@@ -281,6 +282,29 @@ final class ContentLocker
             );
 
             $filtered = Event::apply('paywall.render_member_gate', $cardHtml, $post, $request);
+
+            return is_string($filtered) ? $filtered : $cardHtml;
+        }
+
+        if (!$this->moduleEnabled) {
+            $badge = $lang === 'en' ? 'Protected Content' : 'Korumalı İçerik';
+            $title = $lang === 'en' ? 'This content is protected' : 'Bu içerik korumalıdır';
+            $desc = $lang === 'en'
+                ? 'Unlocking is currently unavailable on this site.'
+                : 'Bu içerik şu anda kilitli durumdadır.';
+            $cardHtml = sprintf(
+                '<section class="hb-paywall-gate hb-paywall-locked hb-paywall-email" data-lock-type="email" aria-label="%s">'
+                . '<span class="hb-paywall-badge">%s</span>'
+                . '<h3 class="hb-paywall-title">%s</h3>'
+                . '<p class="hb-paywall-desc">%s</p>'
+                . '</section>',
+                $e($badge),
+                $e($badge),
+                $e($title),
+                $e($desc),
+            );
+
+            $filtered = Event::apply('paywall.render_email_gate', $cardHtml, $post, $request);
 
             return is_string($filtered) ? $filtered : $cardHtml;
         }

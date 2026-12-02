@@ -85,7 +85,11 @@ try {
         'admin_password' => 'StrongPassphrase!2026', 'admin_password_confirm' => 'StrongPassphrase!2026',
     ], selfDestruct: false);
     Core\Event::clear();
-    $app = new App($siteDir, new Config($siteDir, (array) require $siteDir . '/config.php', true), registerErrorHandlers: false);
+    $cfg = (array) require $siteDir . '/config.php';
+    if (!is_dir($siteDir . '/themes')) {
+        $cfg['paths']['themes'] = $repoRoot . '/themes';
+    }
+    $app = new App($siteDir, new Config($siteDir, $cfg, true), registerErrorHandlers: false);
     $app->boot();
     /** @var Database $db */
     $db = $app->make(Database::class);

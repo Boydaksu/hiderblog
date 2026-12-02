@@ -363,8 +363,8 @@ final class SeoEngine
             $tags[] = '<link rel="alternate" type="text/markdown" href="' . $e($this->postUrl($lang, $slug) . '.md') . '">';
         }
 
-        $tags[] = '<link rel="alternate" type="application/rss+xml" title="' . $e($this->siteName) . ' RSS" href="' . $e($this->siteUrl . '/feed.xml') . '">';
-        $tags[] = '<link rel="alternate" type="application/feed+json" title="' . $e($this->siteName) . ' JSON Feed" href="' . $e($this->siteUrl . '/feed.json') . '">';
+        $tags[] = '<link rel="alternate" type="application/rss+xml" title="' . $e($this->siteName) . ' RSS" href="' . $e($this->siteUrl . '/' . $lang . '/feed.xml') . '">';
+        $tags[] = '<link rel="alternate" type="application/feed+json" title="' . $e($this->siteName) . ' JSON Feed" href="' . $e($this->siteUrl . '/' . $lang . '/feed.json') . '">';
 
         $tags[] = $this->renderJsonLdScript($post, $options);
 

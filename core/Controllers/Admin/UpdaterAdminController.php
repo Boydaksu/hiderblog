@@ -157,7 +157,9 @@ final class UpdaterAdminController
             ? '<div class="alert alert-warn"><strong>Güvenlik Kısıtı (R00.03):</strong> İmzasız tek tık çekirdek güncellemesi (<code>R02.04 / SEC-08</code> Ed25519 imza doğrulaması eklenene kadar) ve dış ağ sürüm kontrolü (<code>R02.01 / SEC-12</code>) geçici olarak kapalıdır. Geçmiş ve depo ayarları korunmaktadır.</div>'
             : '';
 
-        $content = $this->view->template('updates/index', compact('autoChecked', 'baseUrl', 'clearTokenHtml', 'csrf', 'envBadges', 'historyHtml', 'preSelected', 'ready', 'releaseCardHtml', 'safetyBanner', 'settings', 'stableSelected', 'statusSub', 'statusText', 'tokenStatus'));
+        $stepupBanner = $this->view->stepupBanner($this->auth, $baseUrl, 'Çekirdek güncelleme uygulaması için');
+
+        $content = $this->view->template('updates/index', compact('autoChecked', 'baseUrl', 'clearTokenHtml', 'csrf', 'envBadges', 'historyHtml', 'preSelected', 'ready', 'releaseCardHtml', 'safetyBanner', 'settings', 'stableSelected', 'statusSub', 'statusText', 'stepupBanner', 'tokenStatus'));
 
         return $this->view->render('Tek Tık Güncelleyici', $content, $user, [
             'activeNav' => 'updates',

@@ -603,6 +603,14 @@ final class Installer
                 'litespeed_enabled' => true,
                 'litespeed_ttl' => 3600,
             ],
+            'safety' => [
+                'allow_unsigned_updates' => false,
+                'allow_locked_private_exports' => false,
+                'allow_raw_html_preview' => false,
+                'allow_outbound_http' => false,
+                'allow_unverified_plugins' => false,
+                'allow_outbound_dispatches' => false,
+            ],
             'security' => [
                 'admin_path' => $adminPath,
                 'app_key' => $appKey,

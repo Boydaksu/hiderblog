@@ -172,25 +172,19 @@ final class FeedGenerator
      */
     private function fetchPublishedPosts(?string $lang, int $limit): array
     {
-        $filters = [
-            'type' => 'post',
-            'status' => PostStatus::PUBLISHED->value,
-        ];
-        if ($lang !== null) {
-            $filters['lang'] = $lang;
-        }
-
-        $listing = $this->posts->list($filters, 1, max(1, min(50, $limit)));
+        $items = $this->posts->listForFeed($lang, max(1, min(50, $limit)));
         $siteUrl = $this->seo->siteUrl;
         $out = [];
 
-        foreach ($listing['items'] as $post) {
+        foreach ($items as $post) {
             $pLang = (string) ($post['lang'] ?? $this->config->defaultLocale);
             $pSlug = (string) ($post['slug'] ?? '');
             $url = $siteUrl . '/' . $pLang . '/' . $pSlug;
-            $summary = trim((string) ($post['tldr_summary'] ?? ($post['excerpt'] ?? '')));
-
             $isLocked = $this->locker->isPostLocked($post);
+            $summary = $isLocked
+                ? trim((string) ($post['excerpt'] ?? ''))
+                : trim((string) ($post['tldr_summary'] ?? ($post['excerpt'] ?? '')));
+
             if ($isLocked) {
                 $notice = $pLang === 'en'
                     ? 'Protected content. Read the full article on the website.'

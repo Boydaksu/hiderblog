@@ -250,6 +250,50 @@ final class SecurityAdminController
         return Response::redirect($this->config->adminPath . '/login?logged_out=1', HttpStatus::SEE_OTHER);
     }
 
+    public function confirmStepUp(Request $request): Response
+    {
+        $user = $this->auth->user();
+        if ($user === null) {
+            return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
+        }
+
+        $adminBase = $this->config->adminPath;
+        $returnTo = trim((string) ($request->input('return_to') ?? ''));
+        if (
+            $returnTo === ''
+            || !str_starts_with($returnTo, $adminBase)
+            || str_starts_with($returnTo, '//')
+            || str_contains($returnTo, '://')
+            || preg_match('/[\r\n]/', $returnTo) === 1
+        ) {
+            $returnTo = $adminBase . '/security';
+        }
+
+        $credential = trim((string) (
+            $request->input('stepup_credential')
+            ?? $request->input('confirm_password')
+            ?? $request->input('code')
+            ?? ''
+        ));
+
+        $ok = $this->auth->confirmStepUp($user, $credential, $request->ip, $this->security);
+
+        if ($request->wantsJson) {
+            return Response::json([
+                'ok' => $ok,
+                'error' => $ok ? null : 'Kimlik doğrulaması başarısız. Şifrenizi veya 2FA kodunuzu kontrol edin.',
+            ], $ok ? HttpStatus::OK : HttpStatus::FORBIDDEN);
+        }
+
+        if ($ok) {
+            $this->session->flash('success', 'Kimlik doğrulandı. Kritik işlemler 10 dakika boyunca yetkilendirildi.');
+        } else {
+            $this->session->flash('error', 'Kimlik doğrulaması başarısız. Şifrenizi veya 2FA kodunuzu kontrol edin (çok fazla deneme geçici kilide neden olur).');
+        }
+
+        return Response::redirect($returnTo, HttpStatus::SEE_OTHER);
+    }
+
     public function refreshIntegrity(Request $request): Response
     {
         $saved = $this->security->saveIntegrityBaseline();

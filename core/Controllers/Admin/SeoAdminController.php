@@ -11,6 +11,7 @@ use Core\Config;
 use Core\Enums\HttpStatus;
 use Core\Media\OgImageGenerator;
 use Core\MediaEngine;
+use Core\Modules\ModuleRegistry;
 use Core\Performance\SpeculationRules;
 use Core\Request;
 use Core\Response;
@@ -38,6 +39,7 @@ final class SeoAdminController
         private readonly SpeculationRules $speculation,
         private readonly BrokenLinkChecker $brokenLinks,
         private readonly Cache $cache,
+        private readonly ?ModuleRegistry $modules = null,
     ) {}
 
     public function index(Request $request): Response
@@ -220,7 +222,10 @@ final class SeoAdminController
             $brokenRows = '<div class="table-wrap"><table><thead><tr><th>Kırık Dış URL</th><th>Durum</th><th>Bulunduğu Yazı</th><th>URL Değiştir</th><th>Yoksay</th></tr></thead><tbody>' . $bTr . '</tbody></table></div>';
         }
 
-        $content = $this->view->template('seo/index', compact('baseUrl', 'brokenBadge', 'brokenCount', 'brokenMeta', 'brokenRows', 'csrf', 'indexNowKey', 'llmsChecked', 'logoOptions', 'logs404', 'logs404Rows', 'mdChecked', 'ogAccent', 'ogCacheKb', 'ogEnabledChecked', 'ogModeAlwaysSel', 'ogModeFallbackSel', 'ogPreviewUrl', 'ogStats', 'ogThemeLightSel', 'ogThemeMidnightSel', 'ogThemeOceanSel', 'redirectRows', 'redirects', 'siteDesc', 'spec', 'specBadge', 'specEagConservative', 'specEagEager', 'specEagModerate', 'specEnabledChecked', 'specModeBoth', 'specModePrefetch', 'specModePrerender', 'specPreviewJson'));
+        $ogEnabled = $this->modules === null || $this->modules->enabled('og_image');
+        $speculationEnabled = $this->modules === null || $this->modules->enabled('speculation');
+
+        $content = $this->view->template('seo/index', compact('baseUrl', 'brokenBadge', 'brokenCount', 'brokenMeta', 'brokenRows', 'csrf', 'indexNowKey', 'llmsChecked', 'logoOptions', 'logs404', 'logs404Rows', 'mdChecked', 'ogAccent', 'ogCacheKb', 'ogEnabled', 'ogEnabledChecked', 'ogModeAlwaysSel', 'ogModeFallbackSel', 'ogPreviewUrl', 'ogStats', 'ogThemeLightSel', 'ogThemeMidnightSel', 'ogThemeOceanSel', 'redirectRows', 'redirects', 'siteDesc', 'spec', 'specBadge', 'specEagConservative', 'specEagEager', 'specEagModerate', 'specEnabledChecked', 'specModeBoth', 'specModePrefetch', 'specModePrerender', 'specPreviewJson', 'speculationEnabled'));
 
         return $this->view->render('SEO & GEO Motoru', $content, $user, [
             'activeNav' => 'seo',

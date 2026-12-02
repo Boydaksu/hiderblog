@@ -54,6 +54,61 @@
         el.classList.toggle('is-warn', length > 0 && (length < range[0] || length > range[1]));
     }
 
+    function analyzeBlocks(raw, host) {
+        var blocks;
+        try {
+            blocks = JSON.parse(raw);
+        } catch (err) {
+            return null;
+        }
+        if (!Array.isArray(blocks)) {
+            return null;
+        }
+
+        var parts = [];
+        var h2 = 0;
+        var noAlt = 0;
+        var internal = 0;
+
+        var countInternal = function (str) {
+            if (!str) return;
+            internal += (str.match(/\]\(\/[^)]*\)/g) || []).length;
+            internal += (str.match(/href="\/[^"]*"/g) || []).length;
+            if (host) internal += Math.max(0, str.split(host).length - 1);
+        };
+
+        blocks.forEach(function (b) {
+            if (!b || typeof b !== 'object') return;
+            var d = b.data || {};
+            if (b.type === 'heading') {
+                if (Number(d.level || 2) === 2 && String(d.text || '').trim() !== '') h2++;
+                parts.push(String(d.text || ''));
+            } else if (b.type === 'paragraph' || b.type === 'quote') {
+                parts.push(String(d.text || ''));
+                countInternal(String(d.text || ''));
+            } else if (b.type === 'callout') {
+                parts.push(String(d.title || ''), String(d.text || ''));
+                countInternal(String(d.text || ''));
+            } else if (b.type === 'list' && Array.isArray(d.items)) {
+                d.items.forEach(function (item) {
+                    var s = String(item || '');
+                    parts.push(s);
+                    countInternal(s);
+                });
+            } else if (b.type === 'faq') {
+                parts.push(String(d.question || ''), String(d.answer || ''));
+                countInternal(String(d.answer || ''));
+            } else if (b.type === 'image') {
+                if (String(d.url || '').trim() !== '' && String(d.alt || '').trim() === '') {
+                    noAlt++;
+                }
+            }
+        });
+
+        var text = plain(parts.join(' '));
+        return { text: text, h2: h2, noAlt: noAlt, internal: internal };
+    }
+
     var lastState = '';
 
     function update() {
@@ -61,14 +116,17 @@
         var seoTitle = val('#seo-title').trim();
         var seoDesc = val('#seo-desc').trim();
         var content = val('#post-content');
+        var format = val('#post-format') || 'markdown';
         var lang = val('#post-lang') || 'tr';
         var slug = val('#post-slug').trim() || slugify(title);
-        var text = plain(content);
+        var host = siteUrl.replace(/^https?:\/\//, '');
+        var blockMetrics = format === 'blocks' ? analyzeBlocks(content, host) : null;
+        var text = blockMetrics ? blockMetrics.text : plain(content);
         var featured = val('select[name="featured_image_id"]');
         var noindexBox = $('input[type="checkbox"][name="robots_noindex"]');
         var noindex = !!(noindexBox && noindexBox.checked);
 
-        var state = [title, seoTitle, seoDesc, content, lang, slug, featured, noindex, val('#post-tldr'), val('#post-excerpt')].join('\u0001');
+        var state = [title, seoTitle, seoDesc, content, format, lang, slug, featured, noindex, val('#post-tldr'), val('#post-excerpt')].join('\u0001');
         if (state === lastState) {
             return;
         }
@@ -85,12 +143,13 @@
         counter('seo-desc', seoDesc.length);
 
         var words = text ? text.split(' ').length : 0;
-        var h2 = (content.match(/^##\s+\S/gm) || []).length + (content.match(/<h2[\s>]/gi) || []).length;
-        var noAlt = (content.match(/!\[\s*\]\(/g) || []).length + (content.match(/<img(?![^>]*\balt="[^"]+")[^>]*>/gi) || []).length;
-        var host = siteUrl.replace(/^https?:\/\//, '');
-        var internal = (content.match(/\]\(\/[^)]*\)/g) || []).length
-            + (content.match(/href="\/[^"]*"/g) || []).length
-            + (host ? content.split(host).length - 1 : 0);
+        var h2 = blockMetrics ? blockMetrics.h2 : ((content.match(/^##\s+\S/gm) || []).length + (content.match(/<h2[\s>]/gi) || []).length);
+        var noAlt = blockMetrics ? blockMetrics.noAlt : ((content.match(/!\[\s*\]\(/g) || []).length + (content.match(/<img(?![^>]*\balt="[^"]+")[^>]*>/gi) || []).length);
+        var internal = blockMetrics
+            ? blockMetrics.internal
+            : ((content.match(/\]\(\/[^)]*\)/g) || []).length
+                + (content.match(/href="\/[^"]*"/g) || []).length
+                + (host ? content.split(host).length - 1 : 0));
 
         var checks = [
             [effTitle.length >= 30 && effTitle.length <= 60, 'Başlık uzunluğu: ' + effTitle.length + ' karakter (30–60 iyi; uzunsa Google keser)'],

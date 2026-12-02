@@ -613,6 +613,61 @@ final class PostRepository
     }
 
     /**
+     * Published posts with full body, summary, lock status, and taxonomies for RSS/JSON feeds.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listForFeed(?string $lang = null, int $limit = 30): array
+    {
+        $limit = max(1, min(50, $limit));
+        $qb = $this->db->table('posts', 'p')
+            ->select(
+                'p.id',
+                'p.author_id',
+                'p.type',
+                'p.status',
+                'p.lang',
+                'p.slug',
+                'p.title',
+                'p.excerpt',
+                'p.tldr_summary',
+                'p.content',
+                'p.content_format',
+                'p.featured_image_id',
+                'p.is_locked',
+                'p.lock_type',
+                'p.published_at',
+                'p.updated_at',
+                'p.created_at',
+                'u.display_name AS author_name',
+            )
+            ->leftJoin('users', 'p.author_id', '=', 'u.id', 'u')
+            ->where('p.type', 'post')
+            ->where('p.status', PostStatus::PUBLISHED->value);
+
+        if ($lang !== null && trim($lang) !== '') {
+            $qb->where('p.lang', $this->normalizeLang($lang));
+        }
+
+        $items = $qb->orderBy('p.published_at', 'DESC')
+            ->orderBy('p.id', 'DESC')
+            ->limit($limit)
+            ->get();
+
+        if ($items === []) {
+            return [];
+        }
+
+        $taxMap = $this->taxonomies->forPosts(array_map(static fn(array $r): int => (int) ($r['id'] ?? 0), $items));
+        foreach ($items as &$item) {
+            $item['taxonomies'] = $taxMap[(int) ($item['id'] ?? 0)] ?? [];
+        }
+        unset($item);
+
+        return $items;
+    }
+
+    /**
      * Published posts for public listings (home), with exactly the fields a post card needs.
      *
      * @return array{items: list<array<string, mixed>>, total: int, current_page: int, last_page: int}

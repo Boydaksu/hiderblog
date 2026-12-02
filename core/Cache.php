@@ -673,7 +673,7 @@ final class Cache
             $tags[] = 'series:' . (int) $post['series_id'];
         }
         if ($lang !== '') {
-            $tags[] = 'lang:' . $lang;
+            $tags[] = 'archive:' . $lang;
         }
 
         return $count + $this->purgeTags($tags);

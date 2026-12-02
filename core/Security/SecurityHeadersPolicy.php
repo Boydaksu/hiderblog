@@ -307,11 +307,18 @@ final class SecurityHeadersPolicy
                 }
             }
 
+            $frameSources = [
+                "'self'",
+                'https://www.youtube.com',
+                'https://www.youtube-nocookie.com',
+                'https://player.vimeo.com',
+            ];
             if ($this->hasTurnstileConfigured()) {
                 $scriptSrc[] = 'https://challenges.cloudflare.com';
+                $frameSources[] = 'https://challenges.cloudflare.com';
             }
 
-            $frameSrc = $this->hasTurnstileConfigured() ? "frame-src https://challenges.cloudflare.com" : "frame-src 'self'";
+            $frameSrc = 'frame-src ' . implode(' ', $frameSources);
 
             $directives = [
                 "default-src 'self'",

@@ -206,7 +206,8 @@ final class BackupAdminController
             $tableHtml = '<div class="table-wrap"><table><thead><tr><th>Arşiv Dosyası</th><th>Boyut</th><th>Tarih (UTC)</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
         }
 
-        $content = $this->view->template('backups/index', compact('baseUrl', 'csrf', 'disabledAttr', 'items', 'tableHtml', 'zipBadge'));
+        $stepupBanner = $this->view->stepupBanner($this->auth, $baseUrl, 'Yedek oluşturma, indirme, yükleme, silme ve geri yükleme işlemleri için');
+        $content = $this->view->template('backups/index', compact('baseUrl', 'csrf', 'disabledAttr', 'items', 'stepupBanner', 'tableHtml', 'zipBadge'));
 
         return $this->view->render('Tek Tıkla Yedekleme', $content, $user, [
             'activeNav' => 'backups',

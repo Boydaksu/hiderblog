@@ -20,9 +20,11 @@ declare(strict_types=1);
  * @var mixed $stableSelected
  * @var mixed $statusSub
  * @var mixed $statusText
+ * @var mixed $stepupBanner
  * @var mixed $tokenStatus
  */
 ?>
+<?= $stepupBanner ?? '' ?>
 <section class="stats-grid">
 <div class="stat-card">
 <span class="stat-label">Mevcut Çekirdek Sürümü</span>

@@ -80,6 +80,7 @@ final class MaintenanceMode
         private readonly Cache $cache,
         private readonly ?Auth $auth = null,
         ?SecretVault $vault = null,
+        private readonly ?Session $session = null,
     ) {
         $this->vault = $vault ?? new SecretVault($this->config);
     }
@@ -447,6 +448,9 @@ HTML;
         }
 
         try {
+            $this->session?->start($request);
+            $this->auth->resetCache();
+
             return $this->auth->check();
         } catch (Throwable) {
             return false;

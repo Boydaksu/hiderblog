@@ -109,8 +109,9 @@ final class ApiAdminController
         }
 
         $curlExample = "curl -H \"Authorization: Bearer hb_live_...\" \\\n  {$siteUrl}/api/v1/posts?lang=tr";
+        $stepupBanner = $this->view->stepupBanner($this->auth, $baseUrl, 'API token oluşturma, iptal etme ve silme işlemleri için');
 
-        $content = $this->view->template('api/index', compact('activeCount', 'baseUrl', 'csrf', 'curlExample', 'enabledChecked', 'newTokenBanner', 'publicReadChecked', 'scopeOptions', 'settings', 'tableHtml', 'tokenList'));
+        $content = $this->view->template('api/index', compact('activeCount', 'baseUrl', 'csrf', 'curlExample', 'enabledChecked', 'newTokenBanner', 'publicReadChecked', 'scopeOptions', 'settings', 'stepupBanner', 'tableHtml', 'tokenList'));
 
         return $this->view->render('Headless REST API (/api/v1/)', $content, $user, [
             'activeNav' => 'api',

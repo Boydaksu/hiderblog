@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Core\Admin;
 
 use Core\App;
+use Core\Auth;
 use Core\Auth\User;
 use Core\Config;
 use Core\Event;
@@ -103,6 +104,23 @@ final class AdminView
         };
 
         return $render($file, $data, static fn(mixed $v): string => Response::escape((string) $v), $this);
+    }
+
+    /**
+     * Renders an inline step-up re-authentication form banner when the 10-minute critical-action window has expired.
+     */
+    public function stepupBanner(Auth $auth, string $returnTo, string $actionNote): string
+    {
+        if ($auth->hasRecentStepUp(600)) {
+            return '';
+        }
+
+        return $this->template('partials/stepup-banner', [
+            'adminBase' => $this->config->adminPath,
+            'csrf' => $this->session->csrfToken,
+            'returnTo' => $returnTo,
+            'actionNote' => $actionNote,
+        ]);
     }
 
     /**
@@ -302,7 +320,7 @@ HTML;
 <div>
 <span class="brand-mark">2FA</span>
 <h1 id="tfa-heading">İki Adımlı Doğrulama</h1>
-<p>Google Authenticator uygulamanızdaki 6 haneli kodu girin</p>
+<p>Uygulamanızdaki 6 haneli kodu veya tek kullanımlık kurtarma kodunuzu girin</p>
 </div>
 <button type="button" class="btn btn-ghost" data-theme-toggle aria-pressed="false">Karanlık</button>
 </div>
@@ -312,8 +330,8 @@ HTML;
 <form method="post" action="{$e($adminBase . '/2fa')}" class="auth-form">
 <input type="hidden" name="_csrf" value="{$e($csrfToken)}">
 <div class="field">
-<label for="totp-code">6 Haneli Doğrulama Kodu</label>
-<input id="totp-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" autofocus required style="font-size:1.35rem;letter-spacing:.35em;text-align:center">
+<label for="totp-code">Doğrulama veya Kurtarma Kodu</label>
+<input id="totp-code" name="code" type="text" maxlength="32" autocomplete="one-time-code" placeholder="000000 veya XXXX-XXXX-XXXX" autofocus required style="font-size:1.15rem;letter-spacing:.12em;text-align:center">
 </div>
 <button type="submit" class="btn btn-primary" style="width:100%;padding:.72rem">Doğrula ve Giriş Yap</button>
 </form>
@@ -571,18 +589,26 @@ HTML;
         }
 
         $e = static fn(string $v): string => Response::escape($v);
+        $pluginsEnabled = $this->modules === null || $this->modules->enabled('plugins');
         $html = '';
 
         foreach ($alerts as $slug => $alert) {
+            $dismissForm = $pluginsEnabled
+                ? sprintf(
+                    '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Uyarıyı Kapat</button></form>',
+                    $e($adminBase . '/plugins/' . $slug . '/dismiss-panic'),
+                    $e($csrfToken),
+                )
+                : '';
+
             $html .= sprintf(
                 '<div class="alert alert-err" role="alert">'
                 . '<div><strong>PANIC SHIELD UYARISI:</strong> <code>%s</code> eklentisi kritik hata nedeniyle otomatik devre dışı bırakıldı &mdash; %s</div>'
-                . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Uyarıyı Kapat</button></form>'
+                . '%s'
                 . '</div>',
                 $e($slug),
                 $e((string) ($alert['reason'] ?? 'Bilinmeyen hata')),
-                $e($adminBase . '/plugins/' . $slug . '/dismiss-panic'),
-                $e($csrfToken),
+                $dismissForm,
             );
         }
 

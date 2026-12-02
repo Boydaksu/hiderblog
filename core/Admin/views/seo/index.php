@@ -97,6 +97,7 @@ declare(strict_types=1);
 </article>
 </section>
 
+<?php if (!empty($ogEnabled)): ?>
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Dinamik OG (1200&times;630) Sosyal Medya Görsel Üreticisi</h2>
@@ -145,7 +146,9 @@ declare(strict_types=1);
 </div>
 </div>
 </section>
+<?php endif; ?>
 
+<?php if (!empty($speculationEnabled)): ?>
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Speculation Rules API (0ms Sayfa Geçişi)</h2>
@@ -186,6 +189,7 @@ declare(strict_types=1);
 </div>
 </div>
 </section>
+<?php endif; ?>
 
 <section class="card stack-md">
 <div class="card-header">

@@ -20,6 +20,10 @@ function hb_overlay_frozen_modules(string $repoRoot, string $targetDir): void
         'core/Controllers/Admin/ApiAdminController.php',
         'core/Controllers/Admin/WebhookAdminController.php',
         'core/Controllers/Admin/UpdaterAdminController.php',
+        'core/Admin/views/ai',
+        'core/Admin/views/api',
+        'core/Admin/views/webhooks',
+        'core/Admin/views/updates',
         'plugins/example-plugin',
     ];
 

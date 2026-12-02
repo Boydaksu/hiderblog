@@ -159,6 +159,8 @@ $nextPost = is_array($adjacent['next'] ?? null) ? $adjacent['next'] : null;
 </div>
 </div>
 
+<?= $partial('partials/newsletter-box.php', ['lang' => $lang, 'newsletterFormHtml' => $newsletterFormHtml ?? '']) ?>
+
 <?php if (($relatedPosts ?? []) !== []): ?>
 <section class="related" aria-labelledby="related-title">
 <h2 class="section-title" id="related-title"><?= ($lang ?? 'tr') === 'en' ? 'Read next' : 'Bunları da okuyun' ?></h2>

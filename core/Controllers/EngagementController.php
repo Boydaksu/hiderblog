@@ -68,11 +68,41 @@ final class EngagementController
         }
 
         if ($result['ok']) {
-            $back = $request->referer !== '' ? $request->referer : '/';
+            $back = $this->sanitizeRedirectReferer($request->referer, $request->host);
             $sep = str_contains($back, '?') ? '&' : '?';
             return Response::redirect($back . $sep . 'comment=submitted', HttpStatus::SEE_OTHER);
         }
 
         return Response::error($status, (string) ($result['error'] ?? 'Yorum gönderilemedi.'), false);
+    }
+
+    private function sanitizeRedirectReferer(string $referer, string $requestHost): string
+    {
+        $trimmed = trim($referer);
+        if ($trimmed === '' || preg_match('/[\r\n\0]/', $trimmed) === 1) {
+            return '/';
+        }
+
+        if (str_starts_with($trimmed, '/') && !str_starts_with($trimmed, '//')) {
+            return $trimmed;
+        }
+
+        $parsed = parse_url($trimmed);
+        if (!is_array($parsed) || empty($parsed['host'])) {
+            return '/';
+        }
+
+        $refHost = strtolower((string) $parsed['host']);
+        $curHost = strtolower(trim(explode(':', $requestHost)[0]));
+        if ($curHost === '' || $refHost !== $curHost) {
+            return '/';
+        }
+
+        $path = (string) ($parsed['path'] ?? '/');
+        if ($path === '' || !str_starts_with($path, '/') || str_starts_with($path, '//')) {
+            $path = '/';
+        }
+
+        return $path . (!empty($parsed['query']) ? '?' . $parsed['query'] : '');
     }
 }

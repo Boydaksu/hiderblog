@@ -158,6 +158,7 @@ final class AdminRoutes
 
             // Security Shield: 2FA TOTP, Core Integrity Monitor & CSP/HSTS Headers (Admin)
             $r->get('/security', [SecurityAdminController::class, 'index'], 'security.index', $adminOnlyMiddleware);
+            $r->post('/security/step-up', [SecurityAdminController::class, 'confirmStepUp'], 'security.step_up', $authMiddleware);
             $r->post('/security/2fa/enable', [SecurityAdminController::class, 'enableTotp'], 'security.2fa.enable', $adminOnlyMiddleware);
             $r->post('/security/2fa/disable', [SecurityAdminController::class, 'disableTotp'], 'security.2fa.disable', $adminOnlyMiddleware);
             $r->post('/security/2fa/recovery-codes', [SecurityAdminController::class, 'regenerateRecoveryCodes'], 'security.2fa.recovery', $adminOnlyMiddleware);

@@ -35,4 +35,29 @@ final class FilesystemProbe
 
         return true;
     }
+
+    public static function isWritableDir(string $dir): bool
+    {
+        if (!is_dir($dir)) {
+            return false;
+        }
+
+        if (is_writable($dir)) {
+            return true;
+        }
+
+        if (PHP_OS_FAMILY !== 'Windows') {
+            return false;
+        }
+
+        $probe = rtrim(str_replace('\\', '/', $dir), '/') . '/.hb_write_probe_' . bin2hex(random_bytes(4));
+        $handle = @fopen($probe, 'xb');
+        if (!is_resource($handle)) {
+            return false;
+        }
+        fclose($handle);
+        @unlink($probe);
+
+        return true;
+    }
 }

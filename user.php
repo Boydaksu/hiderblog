@@ -7,8 +7,9 @@ declare(strict_types=1);
  *
  *   php user.php list                      users (id, username, role)
  *   php user.php reset-password <username> asks for a new password (hidden input, twice)
+ *   php user.php disable-2fa <username>    disables TOTP 2FA and revokes active sessions
  *
- * Resetting a password also signs the user out everywhere and is written to the audit log.
+ * Resetting a password or disabling 2FA signs the user out everywhere and is written to the audit log.
  * The password is never accepted as a command-line argument (it would end up in shell history).
  */
 
@@ -27,6 +28,7 @@ use Core\App;
 use Core\Auth;
 use Core\Database;
 use Core\Installer;
+use Core\Security;
 
 $args = array_slice($argv ?? [], 1);
 $command = $args[0] ?? 'help';
@@ -41,7 +43,7 @@ $db = $app->make(Database::class);
 
 $askHidden = static function (string $prompt): string {
     fwrite(STDOUT, $prompt);
-    $tty = stream_isatty(STDIN);
+    $tty = stream_isatty(STDIN) && PHP_OS_FAMILY !== 'Windows';
     if ($tty) {
         shell_exec('stty -echo');
     }
@@ -88,7 +90,26 @@ switch ($command) {
         printf("Parola güncellendi: %s. Bu kullanıcının açık oturumları kapatıldı.\n", $user['username']);
         exit(0);
 
+    case 'disable-2fa':
+        $username = (string) ($args[1] ?? '');
+        $user = $username !== '' ? $db->fetchOne('SELECT id, username FROM users WHERE username = ? OR email = ?', [$username, strtolower($username)]) : null;
+        if ($user === null) {
+            fwrite(STDERR, "Kullanıcı bulunamadı. Kullanıcıları görmek için: php user.php list\n");
+            exit(2);
+        }
+
+        $id = (int) $user['id'];
+        /** @var Security $security */
+        $security = $app->make(Security::class);
+        $security->disableUserTotp($id);
+        /** @var Auth $auth */
+        $auth = $app->make(Auth::class);
+        $auth->revokeAllUserSessions($id, '127.0.0.1', 'auth.2fa_disabled_cli');
+
+        printf("2FA devre dışı bırakıldı: %s. Bu kullanıcının açık oturumları kapatıldı.\n", $user['username']);
+        exit(0);
+
     default:
-        echo "Kullanım: php user.php list | php user.php reset-password <kullanıcı adı veya e-posta>\n";
+        echo "Kullanım: php user.php list | php user.php reset-password <kullanıcı> | php user.php disable-2fa <kullanıcı>\n";
         exit($command === 'help' ? 0 : 2);
 }

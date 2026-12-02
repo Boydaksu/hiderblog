@@ -771,6 +771,7 @@ final class NewsletterManager
         $e = static fn(string $v): string => Response::escape($v);
         $title = $lang === 'en' ? 'Subscribe to Newsletter' : 'E-Bültene Abone Olun';
         $placeholder = $lang === 'en' ? 'you@example.com' : 'ornek@eposta.com';
+        $emailLabel = $lang === 'en' ? 'Email address' : 'E-posta';
         $cta = $lang === 'en' ? 'Subscribe' : 'Abone Ol';
 
         return sprintf(
@@ -779,12 +780,13 @@ final class NewsletterManager
             . '<div style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden" aria-hidden="true">'
             . '<input type="text" name="website_url" tabindex="-1" autocomplete="off">'
             . '</div>'
-            . '<input type="email" name="email" placeholder="%s" required autocomplete="email" aria-label="E-posta">'
+            . '<input type="email" name="email" placeholder="%s" required autocomplete="email" aria-label="%s">'
             . '<button type="submit" class="hb-btn">%s</button>'
             . '</form>',
             $e($title),
             $e($returnPath),
             $e($placeholder),
+            $e($emailLabel),
             $e($cta),
         );
     }

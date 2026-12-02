@@ -74,7 +74,7 @@ final class HealthCheck
             'storage/backups' => $this->app->storagePath('backups'),
             'public/uploads' => $config->string('paths.uploads', $public . '/uploads'),
         ] as $label => $dir) {
-            $ok = is_dir($dir) && is_writable($dir);
+            $ok = FilesystemProbe::isWritableDir($dir);
             $this->add('writable_' . str_replace('/', '_', $label), $label . ' yazılabilir', $ok ? self::OK : self::FAIL, $ok ? '' : $dir . ' yok ya da yazılamıyor (klasör izni 755/775).');
         }
         $uploadsGuard = is_file($config->string('paths.uploads', $public . '/uploads') . '/.htaccess');
