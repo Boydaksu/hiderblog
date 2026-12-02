@@ -10,6 +10,7 @@ use Core\Config;
 use Core\Content\ContentDecayRadar;
 use Core\Content\DecayCandidate;
 use Core\Enums\HttpStatus;
+use Core\Modules\ModuleRegistry;
 use Core\Request;
 use Core\Response;
 use Core\Session;
@@ -28,6 +29,7 @@ final class DecayAdminController
         private readonly Config $config,
         private readonly AdminView $view,
         private readonly ContentDecayRadar $radar,
+        private readonly ?ModuleRegistry $modules = null,
     ) {}
 
     public function index(Request $request): Response
@@ -76,7 +78,12 @@ final class DecayAdminController
             $settingsCard = $this->view->template('decay/index-settings-card', compact('baseUrl', 'csrf', 'settings'));
         }
 
-        $content = $this->view->template('decay/index', compact('baseUrl', 'report', 'settings', 'settingsCard', 'summary', 'tableHtml', 'urgentCount'));
+        $analyticsEnabled = $this->modules?->enabled('analytics') ?? true;
+        $analyticsNotice = $analyticsEnabled
+            ? ''
+            : '<div class="alert alert-warn" role="status"><span><strong>Bilgi:</strong> Çerezsiz Analitik modülü kapalı olduğu için trafik düşüşü sinyalleri hesaplanamıyor; tarama yalnızca içerik yaşına göre çalışır.</span></div>';
+
+        $content = $this->view->template('decay/index', compact('analyticsNotice', 'baseUrl', 'report', 'settings', 'settingsCard', 'summary', 'tableHtml', 'urgentCount'));
 
         return $this->view->render('İçerik Tazeliği Radarı', $content, $user, [
             'activeNav' => 'decay',

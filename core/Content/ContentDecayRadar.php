@@ -102,6 +102,7 @@ final class ContentDecayRadar
             : null;
         $onlyDrop = (bool) ($filters['only_traffic_drop'] ?? false);
         $limit = max(1, min(200, (int) ($filters['limit'] ?? 50)));
+        $maxScan = max(50, min(2000, (int) ($filters['max_scan'] ?? 500)));
 
         $qb = $this->db->table('posts', 'p')
             ->select(
@@ -125,7 +126,7 @@ final class ContentDecayRadar
             $qb->where('p.lang', $langFilter);
         }
 
-        $postRows = $qb->get();
+        $postRows = $qb->limit($maxScan)->get();
 
         // Load recent & previous traffic windows from `analytics_daily` in 2 fast prepared queries
         $recentStart = gmdate('Y-m-d', $nowTs - (($windowDays - 1) * 86400));

@@ -15,6 +15,7 @@ declare(strict_types=1);
  * @var mixed $urgentCount
  */
 ?>
+<?= $analyticsNotice ?? '' ?>
 <section class="stats-grid">
 <div class="stat-card">
 <span class="stat-label">Tazelik Riski Taşıyan</span>

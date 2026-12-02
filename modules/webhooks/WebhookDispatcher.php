@@ -9,6 +9,7 @@ use Core\Config;
 use Core\Database;
 use Core\Enums\PostStatus;
 use Core\Event;
+use Core\Jobs\JobQueue;
 use Core\Media\OgImageGenerator;
 use Core\Request;
 use Core\Response;
@@ -35,6 +36,8 @@ final class WebhookDispatcher
         'post.published',
         'post.updated',
         'post.deleted',
+        'comment.created',
+        'contact.submitted',
     ];
 
     private const string SETTING_ENDPOINTS = 'webhooks_endpoints';
@@ -101,6 +104,14 @@ final class WebhookDispatcher
             $this->enqueue('post.deleted', $post);
         }, priority: 20);
 
+        Event::listen('comment.created', function (array $comment): void {
+            $this->enqueue('comment.created', $comment);
+        }, priority: 20);
+
+        Event::listen('contact.submitted', function (array $contact): void {
+            $this->enqueue('contact.submitted', $contact);
+        }, priority: 20);
+
         $app->onTerminate(function (Request $request, Response $response): void {
             $this->flushQueue();
         });
@@ -118,13 +129,82 @@ final class WebhookDispatcher
         }
 
         $id = (int) ($post['id'] ?? 0);
-        $dedupKey = $event . ':' . $id;
+        $dedupKey = $event . ':' . ($id > 0 ? (string) $id : md5(json_encode($post) ?: ''));
         if (isset($this->queuedKeys[$dedupKey])) {
             return;
         }
 
         $this->queuedKeys[$dedupKey] = true;
         $this->pendingQueue[] = ['event' => $event, 'post' => $post];
+    }
+
+    /**
+     * Enqueues durable background webhook delivery jobs (with retry/dead-letter support).
+     *
+     * @param array<string, mixed> $payload
+     * @return list<int>
+     */
+    public function enqueueDurable(JobQueue $jobs, string $event, array $payload): array
+    {
+        if (!in_array($event, self::ALLOWED_EVENTS, true)) {
+            return [];
+        }
+
+        $endpoints = $this->loadRawEndpoints();
+        $jobIds = [];
+
+        foreach ($endpoints as $ep) {
+            if (empty($ep['active'])) {
+                continue;
+            }
+            $events = is_array($ep['events'] ?? null) ? $ep['events'] : [];
+            if (!in_array($event, $events, true)) {
+                continue;
+            }
+
+            $epId = (string) ($ep['id'] ?? '');
+            if ($epId === '') {
+                continue;
+            }
+
+            $jobIds[] = $jobs->enqueue(WebhookDeliveryJob::TYPE, [
+                'event' => $event,
+                'endpoint_id' => $epId,
+                'data' => $payload,
+            ]);
+        }
+
+        return $jobIds;
+    }
+
+    /**
+     * Executes a single queued webhook delivery (called by WebhookDeliveryJob).
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    public function deliverQueued(string $event, array $payload, string $endpointId): array
+    {
+        $ep = $this->findRawEndpoint($endpointId);
+        if ($ep === null) {
+            return ['ok' => false, 'error' => 'Webhook uç noktası bulunamadı.', 'endpoint_id' => $endpointId];
+        }
+
+        if ($this->httpTransport === null && !SafetyFlags::fromConfig($this->config)->outboundDispatchesAllowed()) {
+            return [
+                'ok' => false,
+                'error' => SafetyFlags::fromConfig($this->config)->exceptionFor(
+                    SafetyFlags::ALLOW_OUTBOUND_DISPATCHES,
+                    'Dış ağ bildirimleri güvenlik politikası ile duraklatıldı.',
+                )->getMessage(),
+                'endpoint_id' => $endpointId,
+            ];
+        }
+
+        $res = $this->deliverToEndpoint($ep, $event, $payload, $this->resolvedSiteUrl(), isTest: false);
+        $this->appendLog($res);
+
+        return $res;
     }
 
     /**
@@ -426,9 +506,16 @@ final class WebhookDispatcher
         $provider = WebhookProvider::tryFrom((string) ($endpoint['provider'] ?? 'custom')) ?? WebhookProvider::CUSTOM;
         $lang = (string) ($post['lang'] ?? $this->config->defaultLocale);
         $slug = (string) ($post['slug'] ?? '');
-        $title = (string) ($post['title'] ?? 'Yeni İçerik');
+        $title = match ($event) {
+            'comment.created' => 'Yeni Yorum: ' . (string) ($post['author_name'] ?? 'Ziyaretçi'),
+            'contact.submitted' => 'İletişim Formu: ' . (string) ($post['subject'] ?? ($post['name'] ?? 'Yeni Mesaj')),
+            default => (string) ($post['title'] ?? 'Yeni İçerik'),
+        };
         $postUrl = $slug !== '' ? rtrim($siteUrl, '/') . '/' . $lang . '/' . $slug : rtrim($siteUrl, '/') . '/';
         $summary = trim((string) ($post['tldr_summary'] ?? ($post['excerpt'] ?? '')));
+        if ($summary === '' && $event === 'contact.submitted') {
+            $summary = trim((string) ($post['name'] ?? '') . ' <' . (string) ($post['email'] ?? '') . '>');
+        }
         if ($summary === '') {
             $plain = trim(strip_tags((string) ($post['content'] ?? '')));
             $summary = mb_substr(preg_replace('/\s+/', ' ', $plain) ?? '', 0, 220);
@@ -438,6 +525,8 @@ final class WebhookDispatcher
         $eventLabel = match ($event) {
             'post.updated' => 'Yazı Güncellendi',
             'post.deleted' => 'Yazı Silindi',
+            'comment.created' => 'Yeni Yorum Alındı',
+            'contact.submitted' => 'Yeni İletişim Mesajı',
             default => 'Yeni Yazı Yayınlandı',
         };
 
@@ -552,6 +641,7 @@ final class WebhookDispatcher
                 'name' => $this->config->appName,
                 'url' => rtrim($siteUrl, '/'),
             ],
+            'data' => $post,
             'post' => [
                 'id' => (int) ($post['id'] ?? 0),
                 'type' => (string) ($post['type'] ?? 'post'),

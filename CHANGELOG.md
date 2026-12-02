@@ -1,5 +1,19 @@
 # Değişiklik Günlüğü
 
+## 2.1.0 (2026-12-02)
+
+Dondurulmuş Modüllerin Üretime Hazırlanması (`TIER_FROZEN` varsayılan kapalı davranışı korunarak 9 modül sertleştirildi ve tam test kapsamına alındı).
+
+- **`og_image` (`OgImageGenerator` & `Cron`):** Windows TrueType font adayları (`segoeui`, `arial`, `calibri`) eklendi, `FilesystemProbe::isReadableFile()` ile okunabilirlik desteği sağlandı, `purgeExpired(int $maxAgeDays = 30)` eklendi ve `og_image` açıkken `cleanup_og_cache` cron görevi kaydedildi.
+- **`speculation` (`SpeculationRules`):** `/contact*` yolu spekülatif ön yüklemeden hariç tutuldu ve `saveSettings()` sonrası `speculation_settings.after_save` olayıyla sayfa önbelleğinin otomatik temizlenmesi sağlandı.
+- **`decay` (`ContentDecayRadar` & `DecayAdminController`):** Büyük siteler için `max_scan` (50–2000, varsayılan 500) SQL tarama sınırı eklendi ve `analytics` modülü kapalıyken admin raporunda bilgilendirme uyarısı gösterildi.
+- **`s3` (`S3OffloadJob` & `MediaController`):** `JobQueue` için çok adımlı `S3OffloadJob` (`s3_offload`) eklendi ve `MediaController::offloadLocal()` üzerine `async=1` kuyruk modu desteği eklendi.
+- **`paywall` (`ContentLocker`):** Çerez/form imzalama anahtarı sabit metin yerine `SecretVault::deriveKey('paywall_cookie')` + fail-closed üretim korumasına geçirildi.
+- **`webhooks` (`WebhookDispatcher` & `WebhookDeliveryJob`):** `comment.created` ve `contact.submitted` olayları ile `JobQueue` üzerinden retry/dead-letter destekli `WebhookDeliveryJob` (`webhook_deliver`) eklendi.
+- **`api` (`ApiV1Controller`):** Yorum oluşturma ucuna hız sınırı (`api_comment`, 15/10dk), `parent_id` çapraz yazı doğrulaması, `comment.created` olayı ve onaylı yorumlarda `post:{id}` önbellek temizliği eklendi.
+- **`ai` (`AiAssistant`):** `ai_daily_limit` (varsayılan 100, `0` = sınırsız) kota koruması, `dailyUsage()` ve `consumeDailyQuota()` eklendi.
+- **`updater` (`Updater`):** `DEFAULT_REPO` değeri `Boydaksu/hiderblog` olarak güncellendi, `FilesystemProbe::isReadableFile()` entegrasyonu ve güncelleme sonrası otomatik `Migrator` çalıştırma adımı eklendi.
+
 ## 2.0.0 (2026-12-02)
 
 Faz 4 — Modüller, Plugin SDK v1, Operasyonel Dayanıklılık, Refactoring ve CI/CD: yeni yerleşik `contact` ve `reactions` modülleri, sertleştirilmiş Plugin SDK v1, zamanlanmış/şifreli yedekleme + saklama politikası + streaming indirme, log rotasyonu + panel log görüntüleyici, `SeoEngine` modülerleştirmesi ve GitHub Actions CI.

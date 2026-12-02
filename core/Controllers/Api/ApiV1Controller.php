@@ -8,6 +8,7 @@ use Core\Api\ApiScope;
 use Core\Api\ApiTokenManager;
 use Core\App;
 use Core\Auth\User;
+use Core\Cache;
 use Core\Config;
 use Core\Content\CommentEngine;
 use Core\Content\ContentAccessPolicy;
@@ -24,10 +25,12 @@ use Core\Enums\PostStatus;
 use Core\Enums\PostType;
 use Core\Enums\TaxonomyType;
 use Core\Enums\UserRole;
+use Core\Event;
 use Core\Media\OgImageGenerator;
 use Core\MediaEngine;
 use Core\Request;
 use Core\Response;
+use Core\Security;
 use Core\Security\AuditLogger;
 use Core\Security\AuthorizationException;
 use Core\Security\AuthorizationPolicy;
@@ -50,6 +53,8 @@ final class ApiV1Controller
 
     private readonly AuditLogger $audit;
 
+    private readonly Security $security;
+
     public function __construct(
         private readonly ApiTokenManager $tokens,
         private readonly PostRepository $posts,
@@ -66,11 +71,14 @@ final class ApiV1Controller
         ?PublicationService $publicationService = null,
         ?ContentAccessPolicy $accessPolicy = null,
         ?AuditLogger $audit = null,
+        ?Security $security = null,
+        private readonly ?Cache $cache = null,
     ) {
         $this->policy = $policy ?? new AuthorizationPolicy($this->db);
         $this->publicationService = $publicationService ?? new PublicationService($this->db, $this->posts, $this->policy);
         $this->accessPolicy = $accessPolicy ?? new ContentAccessPolicy($this->locker, $this->policy, $this->config);
         $this->audit = $audit ?? new AuditLogger($this->db, $this->config);
+        $this->security = $security ?? new Security($this->db, $this->config);
     }
 
     public function preflight(Request $request): Response
@@ -495,6 +503,14 @@ final class ApiV1Controller
 
     public function createComment(Request $request): Response
     {
+        $rl = $this->security->consumeWindowLimit('api_comment', $request->ip, 15, 600);
+        if (!$rl['allowed']) {
+            return Response::json([
+                'ok' => false,
+                'error' => 'Çok fazla yorum isteği gönderildi. Lütfen daha sonra tekrar deneyin.',
+            ], HttpStatus::TOO_MANY_REQUESTS);
+        }
+
         $postId = (int) $request->routeParam('id', 0);
         $post = $this->posts->findById($postId);
         if ($post === null) {
@@ -512,9 +528,21 @@ final class ApiV1Controller
         $authorName = trim((string) ($request->input('author_name') ?? ''));
         $authorEmail = strtolower(trim((string) ($request->input('author_email') ?? '')));
         $content = trim((string) ($request->input('content') ?? ''));
-        $parentId = is_numeric($request->input('parent_id')) && (int) $request->input('parent_id') > 0
+        $rawParentId = is_numeric($request->input('parent_id')) && (int) $request->input('parent_id') > 0
             ? (int) $request->input('parent_id')
             : null;
+        $parentId = null;
+        if ($rawParentId !== null) {
+            $parentExists = $this->db->table('comments')
+                ->select('id')
+                ->where('id', $rawParentId)
+                ->where('post_id', $postId)
+                ->first();
+            if ($parentExists !== null) {
+                $parentId = $rawParentId;
+            }
+        }
+
         $autoApprove = ($this->tokens->currentScope()?->allows(ApiScope::ADMIN) ?? false)
             && !empty($request->input('approve'));
 
@@ -529,23 +557,36 @@ final class ApiV1Controller
         }
 
         $salt = $this->config->string('security.app_key', 'hiderblog-api');
+        $commentStatus = $autoApprove ? 'approved' : 'pending';
         $commentId = $this->db->insert('comments', [
             'post_id' => $postId,
             'parent_id' => $parentId,
             'author_name' => $authorName,
             'author_email' => $authorEmail,
             'content' => $content,
-            'status' => $autoApprove ? 'approved' : 'pending',
+            'status' => $commentStatus,
             'ip_hash' => hash_hmac('sha256', $request->ip, $salt),
             'created_at' => gmdate('Y-m-d H:i:s'),
         ]);
+
+        Event::dispatch('comment.created', [
+            'id' => $commentId,
+            'post_id' => $postId,
+            'author_name' => $authorName,
+            'status' => $commentStatus,
+        ]);
+
+        if ($autoApprove && $this->cache !== null) {
+            $this->cache->purgeTags(['post:' . $postId]);
+        }
 
         return Response::json([
             'ok' => true,
             'data' => [
                 'id' => $commentId,
                 'post_id' => $postId,
-                'status' => $autoApprove ? 'approved' : 'pending',
+                'parent_id' => $parentId,
+                'status' => $commentStatus,
             ],
         ], HttpStatus::CREATED);
     }

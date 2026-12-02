@@ -271,6 +271,25 @@ final class Cron
             );
         }
 
+        if ($app->make(\Core\Modules\ModuleRegistry::class)->enabled('og_image')) {
+            $this->registerJob(
+                name: 'cleanup_og_cache',
+                label: 'Dinamik OG Görseli Önbellek Temizliği',
+                description: '30 günden eski dinamik OG PNG önbellek dosyalarını temizler.',
+                intervalSeconds: 86400,
+                handler: static function () use ($app): array {
+                    /** @var \Core\Media\OgImageGenerator $og */
+                    $og = $app->make(\Core\Media\OgImageGenerator::class);
+                    $removed = $og->purgeExpired(30);
+
+                    return [
+                        'summary' => sprintf('%d eski OG görseli önbellekten temizlendi', $removed),
+                        'removed' => $removed,
+                    ];
+                },
+            );
+        }
+
         $this->registerJob(
             name: 'scheduled_backup',
             label: 'Zamanlanmış Otomatik Yedek & Saklama Politikası',

@@ -34,6 +34,7 @@ final class AiAssistant
         'ai_model_claude' => 'claude-3-5-haiku-latest',
         'ai_temperature' => '0.4',
         'ai_timeout' => '45',
+        'ai_daily_limit' => '100',
     ];
 
     /** @var array<string, string>|null */
@@ -56,6 +57,10 @@ final class AiAssistant
 
     public int $timeoutSeconds {
         get => max(10, min(120, (int) $this->setting('ai_timeout', '45')));
+    }
+
+    public int $dailyLimit {
+        get => max(0, min(10000, (int) $this->setting('ai_daily_limit', '100')));
     }
 
     public bool $isConfigured {
@@ -141,9 +146,64 @@ final class AiAssistant
             'ai_provider' => $this->activeProvider->value,
             'ai_temperature' => $this->temperature,
             'ai_timeout' => $this->timeoutSeconds,
+            'ai_daily_limit' => $this->dailyLimit,
+            'daily_usage' => $this->dailyUsage(),
             'is_configured' => $this->isConfigured,
             'providers' => $providers,
         ];
+    }
+
+    /**
+     * Returns UTC daily request usage and configured quota (`limit = 0` means unlimited).
+     *
+     * @return array{date: string, used: int, limit: int, remaining: ?int}
+     */
+    public function dailyUsage(?string $ymd = null): array
+    {
+        $date = $ymd ?? gmdate('Y-m-d');
+        $limit = $this->dailyLimit;
+        $used = 0;
+
+        try {
+            $raw = $this->db->table('settings')
+                ->where('setting_key', 'ai_usage_' . $date)
+                ->value('setting_value');
+            if (is_string($raw) && is_numeric($raw)) {
+                $used = max(0, (int) $raw);
+            }
+        } catch (Throwable) {
+            // Early bootstrap
+        }
+
+        return [
+            'date' => $date,
+            'used' => $used,
+            'limit' => $limit,
+            'remaining' => $limit > 0 ? max(0, $limit - $used) : null,
+        ];
+    }
+
+    public function consumeDailyQuota(?string $ymd = null): void
+    {
+        $usage = $this->dailyUsage($ymd);
+        if ($usage['limit'] > 0 && $usage['used'] >= $usage['limit']) {
+            throw new RuntimeException(sprintf(
+                'Günlük AI kullanım kotası doldu (%d/%d). Yarın tekrar deneyin veya limit ayarını artırın.',
+                $usage['used'],
+                $usage['limit'],
+            ));
+        }
+
+        $nextUsed = $usage['used'] + 1;
+        $this->db->table('settings')->upsert(
+            [
+                'setting_key' => 'ai_usage_' . $usage['date'],
+                'setting_value' => (string) $nextUsed,
+                'autoload' => 0,
+            ],
+            ['setting_key'],
+            ['setting_value', 'autoload'],
+        );
     }
 
     /**
@@ -161,12 +221,14 @@ final class AiAssistant
 
         $temp = max(0.0, min(1.0, (float) ($input['ai_temperature'] ?? 0.4)));
         $timeout = max(10, min(120, (int) ($input['ai_timeout'] ?? 45)));
+        $dailyLimit = max(0, min(10000, (int) ($input['ai_daily_limit'] ?? 100)));
 
         $pairs = [
             'ai_enabled' => $enabled,
             'ai_provider' => $provider->value,
             'ai_temperature' => number_format($temp, 2, '.', ''),
             'ai_timeout' => (string) $timeout,
+            'ai_daily_limit' => (string) $dailyLimit,
         ];
 
         foreach (AiProvider::cases() as $p) {
@@ -225,6 +287,7 @@ final class AiAssistant
             expectJson: false,
             provider: $target,
             maxTokens: 24,
+            consumeQuota: false,
         );
 
         return [
@@ -544,6 +607,7 @@ PROMPT;
         bool $expectJson = false,
         ?AiProvider $provider = null,
         int $maxTokens = 1024,
+        bool $consumeQuota = true,
     ): AiResponse {
         if (!$this->isEnabled) {
             throw new RuntimeException('BYOK AI Asistanı şu anda ayarlardan devre dışı bırakılmış.');
@@ -556,6 +620,10 @@ PROMPT;
                 '%s için API anahtarı tanımlı değil. Lütfen AI Asistanı ayarlarından anahtarınızı girin.',
                 $targetProvider->label(),
             ));
+        }
+
+        if ($consumeQuota) {
+            $this->consumeDailyQuota();
         }
 
         $model = $this->modelFor($targetProvider);

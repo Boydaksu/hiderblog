@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Core;
 
+use Core\Database\Migrator;
 use Core\Security\SafeHttpClient;
 use Core\Security\SafeHttpException;
 use Core\Security\SafetyFlags;
 use Core\Security\SecretVault;
+use Core\Support\FilesystemProbe;
 use Core\Updater\ReleaseInfo;
 use Core\Updater\UpdateResult;
 use FilesystemIterator;
@@ -33,7 +35,7 @@ use ZipArchive;
  */
 final class Updater
 {
-    public const string DEFAULT_REPO = 'hiderblog/hiderblog';
+    public const string DEFAULT_REPO = 'Boydaksu/hiderblog';
 
     public const int CHECK_CACHE_TTL_SECONDS = 21600; // 6 hours
 
@@ -406,7 +408,7 @@ final class Updater
         if (!$this->isZipSupported) {
             return ['valid' => false, 'core_prefix' => '', 'file_count' => 0, 'total_bytes' => 0, 'error' => 'ZipArchive eklentisi eksik.'];
         }
-        if (!is_file($zipPath) || !is_readable($zipPath)) {
+        if (!FilesystemProbe::isReadableFile($zipPath)) {
             return ['valid' => false, 'core_prefix' => '', 'file_count' => 0, 'total_bytes' => 0, 'error' => 'ZIP paketi okunamadı.'];
         }
         $zipSize = (int) filesize($zipPath);
@@ -678,6 +680,16 @@ final class Updater
             $this->security->saveIntegrityBaseline();
             $this->cache->purgeAll();
 
+            $appliedMigrations = 0;
+            if (is_dir($this->coreDir . '/Database/migrations')) {
+                try {
+                    $migReport = (new Migrator($this->db, $this->coreDir . '/Database/migrations'))->migrate();
+                    $appliedMigrations = count((array) ($migReport['applied'] ?? []));
+                } catch (Throwable) {
+                    // Best-effort post-swap migration; CLI migrate.php / Database UI still exposes pending items.
+                }
+            }
+
             $result = new UpdateResult(
                 success: true,
                 previousVersion: $this->currentVersion,
@@ -688,9 +700,10 @@ final class Updater
                 cachePurged: true,
                 rolledBack: false,
                 message: sprintf(
-                    'Çekirdek başarıyla v%s sürümüne güncellendi (%d dosya yenilendi, güvenlik özeti güncellendi).',
+                    'Çekirdek başarıyla v%s sürümüne güncellendi (%d dosya yenilendi, güvenlik özeti güncellendi%s).',
                     $targetRelease->version,
                     $filesUpdated,
+                    $appliedMigrations > 0 ? sprintf(', %d migration uygulandı', $appliedMigrations) : '',
                 ),
                 completedAt: gmdate('c'),
             );

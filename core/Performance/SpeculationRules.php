@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Core\Performance;
 
 use Core\App;
+use Core\Cache;
 use Core\Config;
 use Core\Database;
 use Core\Event;
@@ -95,6 +96,15 @@ final class SpeculationRules
 
             return is_string($injected) ? $injected : $html;
         }, priority: 30);
+
+        Event::listen('speculation_settings.after_save', static function () use ($app): void {
+            if ($app->has(Cache::class)) {
+                $cache = $app->make(Cache::class);
+                if ($cache instanceof Cache) {
+                    $cache->purgeAll();
+                }
+            }
+        }, priority: 10);
     }
 
     /**
@@ -116,6 +126,7 @@ final class SpeculationRules
             '/newsletter/*',
             '/og/*',
             '/comments*',
+            '/contact*',
             '/install.php',
             '/*.md',
             '/*.xml',
@@ -289,6 +300,7 @@ final class SpeculationRules
         }
 
         $this->settingsCache = null;
+        Event::dispatch('speculation_settings.after_save', $this->settingsSummary());
     }
 
     public function resetCache(): void

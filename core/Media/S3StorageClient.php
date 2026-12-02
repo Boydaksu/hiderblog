@@ -11,6 +11,7 @@ use Core\Security\SafeHttpClient;
 use Core\Security\SafeHttpException;
 use Core\Security\SafetyFlags;
 use Core\Security\SecretVault;
+use Core\Support\FilesystemProbe;
 use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
@@ -308,7 +309,7 @@ final class S3StorageClient
      */
     public function putFile(string $localPath, string $objectKey, string $contentType): string
     {
-        if (!is_file($localPath) || !is_readable($localPath)) {
+        if (!FilesystemProbe::isReadableFile($localPath)) {
             throw new RuntimeException(sprintf('Yüklenecek yerel dosya okunamadı: %s', $localPath));
         }
 

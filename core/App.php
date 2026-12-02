@@ -37,6 +37,7 @@ use Core\Enums\HttpStatus;
 use Core\Jobs\JobQueue;
 use Core\Media\OgImageGenerator;
 use Core\Media\OrphanMediaScanner;
+use Core\Media\S3OffloadJob;
 use Core\Media\S3StorageClient;
 use Core\Performance\SpeculationRules;
 use Core\Security\AuditLogger;
@@ -60,6 +61,7 @@ use Modules\Analytics\AnalyticsEngine;
 use Modules\Contact\ContactManager;
 use Modules\Newsletter\NewsletterManager;
 use Modules\Reactions\ReactionManager;
+use Modules\Webhooks\WebhookDeliveryJob;
 use Modules\Webhooks\WebhookDispatcher;
 use Modules\WpImporter\MigrationReport;
 use Modules\WpImporter\WpImportJob;
@@ -72,7 +74,7 @@ use Throwable;
  */
 final class App
 {
-    public const string VERSION = '2.0.0';
+    public const string VERSION = '2.1.0';
 
     public private(set) string $basePath;
 
@@ -903,6 +905,12 @@ final class App
             $jobs = $this->make(JobQueue::class);
             if ($modules->enabled('wp_import')) {
                 $jobs->registerHandler(WpImportJob::TYPE, new WpImportJob($this->make(WpWxrImporter::class)));
+            }
+            if ($modules->enabled('s3')) {
+                $jobs->registerHandler(S3OffloadJob::TYPE, new S3OffloadJob($this->make(MediaEngine::class), $this->make(Cache::class)));
+            }
+            if ($modules->enabled('webhooks')) {
+                $jobs->registerHandler(WebhookDeliveryJob::TYPE, new WebhookDeliveryJob($this->make(WebhookDispatcher::class)));
             }
 
             /** @var Cron $cron */

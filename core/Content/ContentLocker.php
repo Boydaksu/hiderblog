@@ -15,12 +15,14 @@ use Core\Http\Cookie;
 use Core\Request;
 use Core\Response;
 use Core\Security;
+use Core\Security\SecretVault;
 use Core\Session;
 use Dom\Element;
 use Dom\HTMLDocument;
 use DOMDocument;
 use DOMElement;
 use InvalidArgumentException;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -929,7 +931,21 @@ final class ContentLocker
 
     private function signingKey(): string
     {
-        return $this->config->string('security.app_key', 'hiderblog-paywall-key');
+        $vault = new SecretVault($this->config);
+        if ($vault->hasValidMasterKey()) {
+            return $vault->deriveKey('paywall_cookie');
+        }
+
+        $appKey = trim($this->config->string('security.app_key', ''));
+        if ($appKey !== '') {
+            return hash('sha256', $appKey . '|paywall_cookie', true);
+        }
+
+        if ($this->config->loadedFromFile && $this->config->environment === 'production') {
+            throw new RuntimeException('Üretim ortamında güvenlik anahtarı olmadan paywall imzalama anahtarı üretilemez.');
+        }
+
+        return hash('sha256', $this->config->basePath . '|paywall_ephemeral', true);
     }
 
     /**

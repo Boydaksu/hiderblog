@@ -9,8 +9,10 @@ use Core\Auth;
 use Core\Cache;
 use Core\Config;
 use Core\Enums\HttpStatus;
+use Core\Jobs\JobQueue;
 use Core\Media\MediaItem;
 use Core\Media\OrphanMediaScanner;
+use Core\Media\S3OffloadJob;
 use Core\MediaEngine;
 use Core\Modules\ModuleRegistry;
 use Core\Request;
@@ -35,6 +37,7 @@ final class MediaController
         private readonly Cache $cache,
         private readonly OrphanMediaScanner $orphans,
         private readonly ?ModuleRegistry $modules = null,
+        private readonly ?JobQueue $jobs = null,
     ) {}
 
     public function index(Request $request): Response
@@ -329,6 +332,24 @@ final class MediaController
                 $request->wantsJson,
                 'Yerel medyayı buluta aktarma dış ağ koruması nedeniyle duraklatıldı.',
             );
+        }
+
+        if ((string) ($request->input('async') ?? '0') === '1' && $this->jobs !== null) {
+            $batchSize = max(1, min(25, (int) ($request->input('batch_size') ?? 10)));
+            $jobId = $this->jobs->enqueue(
+                S3OffloadJob::TYPE,
+                ['batch_size' => $batchSize],
+                idempotencyKey: 's3_offload_active',
+            );
+            $user = $this->auth->user();
+            $this->auth->recordAudit($user?->id, 'media.storage_offload_queued', 'job', $jobId, ['batch_size' => $batchSize], $request->ip);
+
+            if ($request->wantsJson) {
+                return Response::json(['ok' => true, 'queued' => true, 'job_id' => $jobId], HttpStatus::ACCEPTED);
+            }
+            $this->session->flash('success', sprintf('Uzak medya aktarımı arka plan kuyruğuna eklendi (İş #%d).', $jobId));
+
+            return Response::redirect($this->config->adminPath . '/media', HttpStatus::SEE_OTHER);
         }
 
         try {

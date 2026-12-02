@@ -9,6 +9,7 @@ use Core\Cache;
 use Core\Config;
 use Core\Database;
 use Core\Event;
+use Core\Support\FilesystemProbe;
 use GdImage;
 use InvalidArgumentException;
 use RuntimeException;
@@ -51,6 +52,9 @@ final class OgImageGenerator
         '/System/Library/Fonts/Supplemental/Arial.ttf',
         '/System/Library/Fonts/Supplemental/Verdana Bold.ttf',
         '/Library/Fonts/Arial.ttf',
+        'C:/Windows/Fonts/segoeuib.ttf',
+        'C:/Windows/Fonts/arialbd.ttf',
+        'C:/Windows/Fonts/calibrib.ttf',
     ];
 
     private const array SYSTEM_REGULAR_FONT_CANDIDATES = [
@@ -61,6 +65,9 @@ final class OgImageGenerator
         '/System/Library/Fonts/Supplemental/Arial.ttf',
         '/System/Library/Fonts/Supplemental/Verdana.ttf',
         '/Library/Fonts/Arial.ttf',
+        'C:/Windows/Fonts/segoeui.ttf',
+        'C:/Windows/Fonts/arial.ttf',
+        'C:/Windows/Fonts/calibri.ttf',
     ];
 
     public private(set) string $cacheDir;
@@ -309,6 +316,31 @@ final class OgImageGenerator
         $removed = 0;
         foreach (glob($this->cacheDir . '/*.png') ?: [] as $file) {
             if (@unlink($file)) {
+                $removed++;
+            }
+        }
+
+        return $removed;
+    }
+
+    /**
+     * Purges stale cached OG PNG images older than $maxAgeDays.
+     */
+    public function purgeExpired(int $maxAgeDays = 30, ?int $now = null): int
+    {
+        if ($maxAgeDays <= 0 || !is_dir($this->cacheDir)) {
+            return 0;
+        }
+
+        $cutoff = ($now ?? time()) - ($maxAgeDays * 86400);
+        $removed = 0;
+
+        foreach (glob($this->cacheDir . '/*.png') ?: [] as $file) {
+            if (!is_file($file)) {
+                continue;
+            }
+            $mtime = @filemtime($file);
+            if ($mtime !== false && $mtime < $cutoff && @unlink($file)) {
                 $removed++;
             }
         }
@@ -782,7 +814,7 @@ final class OgImageGenerator
 
         $list = array_merge($customCandidates, $bold ? self::SYSTEM_FONT_CANDIDATES : self::SYSTEM_REGULAR_FONT_CANDIDATES);
         foreach ($list as $path) {
-            if (is_file($path) && is_readable($path)) {
+            if (FilesystemProbe::isReadableFile($path)) {
                 return $path;
             }
         }
@@ -807,7 +839,7 @@ final class OgImageGenerator
             $publicRoot = rtrim(str_replace('\\', '/', $this->config->string('paths.public', $this->config->basePath . '/public')), '/');
             $candidate = $publicRoot . '/' . ltrim($relPath, '/');
 
-            return is_file($candidate) && is_readable($candidate) ? $candidate : null;
+            return FilesystemProbe::isReadableFile($candidate) ? $candidate : null;
         } catch (Throwable) {
             return null;
         }
