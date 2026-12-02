@@ -58,7 +58,6 @@ final class AiAdminController
             return Response::json(['settings' => $summary]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/ai';
         $csrf = $this->session->csrfToken;
 
@@ -73,66 +72,19 @@ final class AiAdminController
             }
         }
 
-        $providerOptions = '';
+        $providerChoices = [];
         $providerCards = '';
         foreach (AiProvider::cases() as $provider) {
             $pKey = $provider->value;
             $info = $summary['providers'][$pKey];
-            $sel = $activeProvider === $pKey ? ' selected' : '';
-            $providerOptions .= sprintf('<option value="%s"%s>%s</option>', $e($pKey), $sel, $e($provider->label()));
-
-            $keyBadge = $info['has_key']
-                ? '<span class="badge badge-ok">Anahtar Kayıtlı (' . $e($info['masked_key']) . ')</span>'
-                : '<span class="badge badge-neutral">Anahtar Yok</span>';
-
+            $providerChoices[$pKey] = $provider->label();
             $suggestions = implode(', ', $info['suggested_models']);
-            $clearCheckbox = $info['has_key']
-                ? '<label class="checkbox-item"><input type="checkbox" name="clear_' . $e($provider->apiKeySettingKey()) . '" value="1"><span>Kayıtlı anahtarı sil</span></label>'
-                : '';
-
-            $providerCards .= $this->view->template('ai/index-provider-cards', compact('clearCheckbox', 'info', 'keyBadge', 'pKey', 'provider', 'suggestions'));
+            $providerCards .= $this->view->template('ai/index-provider-cards', compact('info', 'pKey', 'provider', 'suggestions'));
         }
 
-        $statusBadge = $summary['is_configured']
-            ? '<span class="badge badge-ok">Hazır (' . $e(AiProvider::fromString($activeProvider)->label()) . ')</span>'
-            : '<span class="badge badge-warn">API Anahtarı Bekleniyor</span>';
-
-        $inlineScript = str_replace('<script>', '<script' . $this->view->nonceAttr() . '>', <<<'JS'
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const testBtn = document.getElementById('ai-test-btn');
-    const testResult = document.getElementById('ai-test-result');
-    const providerSel = document.getElementById('ai-provider');
-
-    if (testBtn && testResult && window.HiderAdmin) {
-        testBtn.addEventListener('click', async () => {
-            testBtn.disabled = true;
-            testResult.textContent = 'Bağlantı test ediliyor...';
-            try {
-                const res = await window.HiderAdmin.request(testBtn.dataset.testUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ provider: providerSel ? providerSel.value : '' }),
-                });
-                const data = await res.json();
-                if (!res.ok || !data.ok) {
-                    testResult.textContent = 'Hata: ' + (data.error || 'Bağlantı başarısız.');
-                } else {
-                    testResult.textContent = 'Başarılı! ' + data.provider + ' (' + data.model + ') → "' + data.reply + '" (' + data.latency_ms + ' ms)';
-                }
-            } catch {
-                testResult.textContent = 'İstek sırasında ağ hatası oluştu.';
-            } finally {
-                testBtn.disabled = false;
-            }
-        });
-    }
-});
-</script>
-JS);
 
         $activeProviderLabel = AiProvider::fromString($activeProvider)->label();
-        $content = $this->view->template('ai/index', compact('activeProvider', 'activeProviderLabel', 'baseUrl', 'configuredCount', 'csrf', 'enabledChecked', 'inlineScript', 'providerCards', 'providerOptions', 'statusBadge', 'summary', 'tempVal', 'timeoutVal'));
+        $content = $this->view->template('ai/index', compact('activeProvider', 'activeProviderLabel', 'baseUrl', 'configuredCount', 'csrf', 'enabledChecked', 'providerCards', 'providerChoices', 'summary', 'tempVal', 'timeoutVal'));
 
         return $this->view->render('BYOK AI Asistanı', $content, $user, [
             'activeNav' => 'ai',

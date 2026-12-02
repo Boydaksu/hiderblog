@@ -7,17 +7,18 @@ declare(strict_types=1);
  *
  * @var callable(mixed): string $e
  * @var mixed $baseUrl
- * @var mixed $cancelEditLink
+ * @var bool $editing
  * @var mixed $csrf
- * @var mixed $deviceOptions
+ * @var array<string, string> $deviceChoices
+ * @var string $slotDeviceValue
  * @var mixed $enabledChecked
  * @var mixed $formAction
  * @var mixed $formHeading
- * @var mixed $inlineScript
  * @var mixed $modeLabel
  * @var mixed $onPagesChecked
  * @var mixed $paraHiddenStyle
- * @var mixed $positionOptions
+ * @var array<string, string> $positionChoices
+ * @var string $slotPositionValue
  * @var mixed $responsiveSelected
  * @var mixed $serverSelected
  * @var mixed $settings
@@ -28,7 +29,7 @@ declare(strict_types=1);
  * @var mixed $slots
  * @var mixed $stats
  * @var mixed $submitLabel
- * @var mixed $tableHtml
+ * @var list<array<string, mixed>> $slotRows
  */
 ?>
 <section class="stats-grid">
@@ -58,7 +59,7 @@ declare(strict_types=1);
 <article class="card stack-md">
 <div class="card-header">
 <h2 class="card-title"><?= $e($formHeading) ?></h2>
-<?= $cancelEditLink ?>
+<?php if ($editing): ?><a href="<?= $e($baseUrl) ?>" class="btn btn-ghost btn-sm">Yeni Ekle</a><?php endif ?>
 </div>
 <form method="post" action="<?= $e($formAction) ?>" class="stack-md">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -69,11 +70,11 @@ declare(strict_types=1);
 <div class="grid-2">
 <div class="field">
 <label for="ad-position">Konum</label>
-<select id="ad-position" name="position"><?= $positionOptions ?></select>
+<select id="ad-position" name="position"><?php foreach ($positionChoices as $val => $label): ?><option value="<?= $e($val) ?>"<?= $val === $slotPositionValue ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach ?></select>
 </div>
 <div class="field">
 <label for="ad-device">Hedef Cihaz</label>
-<select id="ad-device" name="device"><?= $deviceOptions ?></select>
+<select id="ad-device" name="device"><?php foreach ($deviceChoices as $val => $label): ?><option value="<?= $e($val) ?>"<?= $val === $slotDeviceValue ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach ?></select>
 </div>
 </div>
 <div class="field" id="ad-paragraph-wrap"<?= $paraHiddenStyle ?>>
@@ -155,7 +156,15 @@ declare(strict_types=1);
 <a href="<?= $e($baseUrl . '?device=mobile') ?>" class="btn btn-ghost btn-sm">Mobil</a>
 </div>
 </div>
-<?= $tableHtml ?>
+<?php if ($slotRows === []): ?>
+<div class="empty-state">Henüz tanımlı reklam slotu yok. Yukarıdaki formdan paragraf içi, içerik öncesi/sonrası veya sidebar reklamı ekleyebilirsiniz.</div>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>Slot Adı &amp; Kod Özeti</th><th>Konum</th><th>Cihaz</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>
+<?php foreach ($slotRows as $slot): ?>
+<tr><td><strong><?= $e($slot['name']) ?></strong><div class="sub-path"><code><?= $e($slot['snippet']) ?></code></div></td><td><span class="badge <?= $e($slot['position_class']) ?>"><?= $e($slot['position_summary']) ?></span></td><td><span class="badge <?= $e($slot['device_class']) ?>"><?= $e($slot['device_label']) ?></span></td><td><?php if ($slot['active']): ?><span class="badge badge-ok">Aktif</span><?php else: ?><span class="badge badge-neutral">Pasif</span><?php endif ?></td><td><div class="row-actions"><a href="<?= $e($baseUrl . '?edit=' . $slot['id']) ?>" class="btn btn-ghost btn-sm">Düzenle</a><form method="post" action="<?= $e($baseUrl . '/' . $slot['id'] . '/toggle') ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-ghost btn-sm"><?= $slot['active'] ? 'Pasifleştir' : 'Aktifleştir' ?></button></form><form method="post" action="<?= $e($baseUrl . '/' . $slot['id'] . '/delete') ?>" style="margin:0" data-confirm="Bu reklam slotunu silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </section>
 
 <section class="card stack-md">
@@ -171,4 +180,52 @@ declare(strict_types=1);
 </div>
 <pre id="ad-preview-output" style="margin:0;padding:1rem;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-family:var(--font-mono);font-size:.82rem;white-space:pre-wrap;overflow-x:auto">Aktif slotlarınızın 4 paragraflı + alıntılı örnek bir yazıya nasıl enjekte edildiğini görmek için "Enjeksiyonu Test Et" butonuna tıklayın.</pre>
 </section>
-<?= $inlineScript ?>
+<script<?= $view->nonceAttr() ?>>
+document.addEventListener('DOMContentLoaded', () => {
+    const posSelect = document.getElementById('ad-position');
+    const paraWrap = document.getElementById('ad-paragraph-wrap');
+    const paraInput = document.getElementById('ad-paragraph-index');
+    const syncPara = () => {
+        if (!posSelect || !paraWrap || !paraInput) return;
+        const isPara = posSelect.value === 'after_paragraph';
+        paraWrap.style.display = isPara ? '' : 'none';
+        paraInput.required = isPara;
+    };
+    if (posSelect) {
+        posSelect.addEventListener('change', syncPara);
+        syncPara();
+    }
+
+    const previewBtn = document.getElementById('ad-preview-btn');
+    const previewDevice = document.getElementById('ad-preview-device');
+    const previewOutput = document.getElementById('ad-preview-output');
+    if (previewBtn && previewDevice && previewOutput && window.HiderAdmin) {
+        previewBtn.addEventListener('click', async () => {
+            previewBtn.disabled = true;
+            previewOutput.textContent = 'Enjeksiyon test ediliyor...';
+            try {
+                const res = await window.HiderAdmin.request(previewBtn.dataset.previewUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ device: previewDevice.value }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    previewOutput.textContent = data.error || 'Önizleme alınamadı.';
+                } else {
+                    previewOutput.textContent =
+                        'Tespit Edilen Üst Düzey Paragraf: ' + data.paragraph_count
+                        + ' | Mod: ' + data.delivery_mode
+                        + ' | Cihaz: ' + data.device
+                        + '\n\n--- İÇERİK HTML ÇIKTISI ---\n' + data.html
+                        + (data.sidebar_html ? '\n\n--- SIDEBAR HTML ÇIKTISI ---\n' + data.sidebar_html : '');
+                }
+            } catch (err) {
+                previewOutput.textContent = 'İstek sırasında hata oluştu.';
+            } finally {
+                previewBtn.disabled = false;
+            }
+        });
+    }
+});
+</script>

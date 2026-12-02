@@ -55,90 +55,29 @@ final class PluginAdminController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/plugins';
         $csrf = $this->session->csrfToken;
 
-        $rowsHtml = '';
-        if ($manifests === []) {
-            $rowsHtml = '<div class="empty-state"><code>plugins/</code> dizininde yüklü eklenti bulunmuyor.</div>';
-        } else {
-            $tbody = '';
-            foreach ($manifests as $slug => $manifest) {
-                $isActive = in_array($slug, $activeSlugs, true);
-                $isQuarantined = isset($panicAlerts[$slug]);
-
-                $statusBadge = match (true) {
-                    $isQuarantined => '<span class="badge badge-err">Panic Shield Karantinasında</span>',
-                    $isActive => '<span class="badge badge-ok">Aktif</span>',
-                    default => '<span class="badge badge-neutral">Pasif</span>',
-                };
-
-                $hooksHtml = $manifest->hooks !== []
-                    ? implode(' ', array_map(static fn(string $h): string => '<code>' . $e($h) . '</code>', $manifest->hooks))
-                    : '<span class="sub-path">-</span>';
-
-                if ($isActive) {
-                    $actionForm = sprintf(
-                        '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Devre Dışı Bırak</button></form>',
-                        $e($baseUrl . '/' . $slug . '/deactivate'),
-                        $e($csrf),
-                    );
-                } elseif ($isQuarantined) {
-                    $actionForm = '<div class="chip-row">'
-                        . sprintf(
-                            '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Karantina Uyarısını Kapat</button></form>',
-                            $e($baseUrl . '/' . $slug . '/dismiss-panic'),
-                            $e($csrf),
-                        )
-                        . sprintf(
-                            '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-primary btn-sm"%s>Yeniden Etkinleştir</button></form>',
-                            $e($baseUrl . '/' . $slug . '/activate'),
-                            $e($csrf),
-                            $manifest->isPhpCompatible() ? '' : ' disabled',
-                        )
-                        . '</div>';
-                } else {
-                    $disabledAttr = $manifest->isPhpCompatible() ? '' : ' disabled';
-                    $actionForm = sprintf(
-                        '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-primary btn-sm"%s>Etkinleştir</button></form>',
-                        $e($baseUrl . '/' . $slug . '/activate'),
-                        $e($csrf),
-                        $disabledAttr,
-                    );
-                }
-
-                $tbody .= sprintf(
-                    '<tr><td><strong>%s</strong> <span class="sub-path">v%s</span><div style="font-size:.82rem;color:var(--fg-muted)">%s</div><div class="sub-path">plugins/%s &bull; Min PHP %s &bull; %s</div></td><td>%s</td><td>%s</td><td>%s</td></tr>',
-                    $e($manifest->name),
-                    $e($manifest->version),
-                    $e($manifest->description),
-                    $e($slug),
-                    $e($manifest->minPhp),
-                    $e($manifest->author),
-                    $hooksHtml,
-                    $statusBadge,
-                    $actionForm,
-                );
-            }
-            $rowsHtml = '<div class="table-wrap"><table><thead><tr><th>Eklenti</th><th>Kancalar</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>' . $tbody . '</tbody></table></div>';
+        $pluginRows = [];
+        foreach ($manifests as $slug => $manifest) {
+            $pluginRows[] = [
+                'slug' => (string) $slug,
+                'name' => $manifest->name,
+                'version' => $manifest->version,
+                'description' => $manifest->description,
+                'min_php' => $manifest->minPhp,
+                'author' => $manifest->author,
+                'hooks' => $manifest->hooks,
+                'php_ok' => $manifest->isPhpCompatible(),
+                'active' => in_array($slug, $activeSlugs, true),
+                'quarantined' => isset($panicAlerts[$slug]),
+            ];
         }
 
         $emergencySafe = $this->plugins->isEmergencySafeModeEnabled();
-        $safeModeBanner = $this->plugins->isSafeModeActive()
-            ? '<div class="alert alert-warn"><strong>Safe Mode Aktif:</strong> Eklentiler <strong>güvenilir PHP kodu</strong> modelinde aynı süreçte çalışır (OS/PHP sandbox değildir). İmzalı eklenti doğrulaması (R07) ve acil durum kilidi devrede olduğundan yürütme kapalıdır.</div>'
-            : '';
+        $safeModeActive = $this->plugins->isSafeModeActive();
 
-        $safeModeBtnLabel = $emergencySafe ? 'Acil Safe Mode Kilidini Kaldır' : 'Acil Safe Mode Başlat';
-        $safeModeToggleForm = sprintf(
-            '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="enabled" value="%s"><button type="submit" class="btn btn-ghost btn-sm">%s</button></form>',
-            $e($baseUrl . '/safe-mode'),
-            $e($csrf),
-            $emergencySafe ? '0' : '1',
-            $e($safeModeBtnLabel),
-        );
-
-        $content = $this->view->template('plugins/index', compact('manifests', 'rowsHtml', 'safeModeBanner', 'safeModeToggleForm'));
+        $content = $this->view->template('plugins/index', compact('baseUrl', 'csrf', 'emergencySafe', 'manifests', 'pluginRows', 'safeModeActive'));
 
         return $this->view->render('Eklentiler & Panic Shield', $content, $user, [
             'activeNav' => 'plugins',

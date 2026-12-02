@@ -7,6 +7,7 @@ declare(strict_types=1);
  *  - her rota işleyicisi var olan bir metoda gider ve Router'ın geçirdiği (Request, App) imzasına uyar
  *    (v1.2.0'da kullanıcı düzenle/güncelle/sil `array $params` beklediği için 500 veriyordu)
  *  - kullanıcı düzenleme, güncelleme ve silme HTTP üzerinden uçtan uca çalışır
+ *  - yorum moderasyonunda durum filtresi sayfalama bağlantılarında korunur
  */
 
 use Core\App;
@@ -153,6 +154,18 @@ try {
     $list = $web->handle(Request::create(HttpMethod::GET, "{$adminPath}/users", cookies: ['hb_session' => $sid], server: $srv));
     $delete = $web->handle(Request::create(HttpMethod::POST, "{$adminPath}/users/{$uid}/delete", cookies: ['hb_session' => $sid], post: ['_csrf' => $extractCsrf($list->body)], server: $srv));
     $assert('user_delete_removes', $delete->statusCode === 303 && $users->findById($uid) === null, 'status=' . $delete->statusCode);
+
+    // 3. Comment moderation keeps the status filter on pagination links (the filter used to be overwritten with '').
+    $postId = (int) $db->insert('posts', ['type' => 'post', 'status' => 'published', 'lang' => 'tr', 'title' => 'Yorumlu', 'slug' => 'yorumlu', 'content' => 'x', 'content_format' => 'markdown', 'author_id' => 1, 'created_at' => gmdate('Y-m-d H:i:s'), 'updated_at' => gmdate('Y-m-d H:i:s')]);
+    for ($i = 0; $i < 30; $i++) {
+        $db->insert('comments', ['post_id' => $postId, 'author_name' => 'Spam ' . $i, 'author_email' => 's@example.test', 'content' => 'spam', 'status' => 'spam', 'ip_hash' => str_repeat('a', 64), 'created_at' => gmdate('Y-m-d H:i:s')]);
+    }
+    $spamList = $web->handle(Request::create(HttpMethod::GET, "{$adminPath}/comments", query: ['status' => 'spam'], cookies: ['hb_session' => $sid], server: $srv));
+    $assert(
+        'comment_filter_kept_in_pagination',
+        $spamList->statusCode === 200 && str_contains($spamList->body, 'status=spam&amp;page=2'),
+        'status=' . $spamList->statusCode,
+    );
 } finally {
     Event::clear();
     $rmDir($siteDir);

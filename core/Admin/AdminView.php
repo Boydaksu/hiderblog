@@ -137,7 +137,7 @@ final class AdminView
     /**
      * Renders a page inside the authenticated Admin Panel layout (sidebar, topbar, flash banners).
      *
-     * @param array<string, mixed> $options Optional: 'activeNav' => string, 'headExtra' => string
+     * @param array<string, mixed> $options Optional: 'activeNav' => string, 'scripts' => list of /assets/… paths (loaded deferred, versioned)
      */
     public function render(
         string $title,
@@ -149,7 +149,7 @@ final class AdminView
         $adminBase = $this->config->adminPath;
         $siteName = $this->config->appName;
         $activeNav = (string) ($options['activeNav'] ?? 'dashboard');
-        $headExtra = (string) ($options['headExtra'] ?? '');
+        $scripts = array_values(array_map(fn(mixed $p): string => $this->asset((string) $p), (array) ($options['scripts'] ?? [])));
         $csrfToken = $this->session->csrfToken;
 
         $menuItems = $this->withoutDisabledModules($this->buildMenuItems($adminBase, $user), $adminBase);
@@ -200,7 +200,7 @@ final class AdminView
             'adminBase' => $adminBase,
             'csrfToken' => $csrfToken,
             'navHtml' => $navHtml,
-            'headExtra' => $headExtra,
+            'scripts' => $scripts,
             'themeInitScript' => $themeInitScript,
             'panicBannerHtml' => $panicBannerHtml,
             'maintenanceBannerHtml' => $maintenanceBannerHtml,

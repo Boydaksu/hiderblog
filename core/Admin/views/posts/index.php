@@ -15,7 +15,8 @@ declare(strict_types=1);
  * @var array{q: string, lang: string, status: string} $filters
  * @var int $total
  * @var list<array<string, mixed>> $rows
- * @var string $paginationHtml
+ * @var array<int, string> $pageLinks
+ * @var int $currentPage
  */
 ?>
 <section class="card">
@@ -101,5 +102,5 @@ declare(strict_types=1);
 </div>
 </div>
 <?php endif; ?>
-<?= $paginationHtml ?>
+<?php if ($pageLinks !== []): ?><div class="pagination"><?php foreach ($pageLinks as $p => $href): ?><a href="<?= $e($href) ?>" class="<?= $p === $currentPage ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm' ?>"><?= (int) $p ?></a><?php endforeach ?></div><?php endif ?>
 </section>

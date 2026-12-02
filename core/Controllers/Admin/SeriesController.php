@@ -41,57 +41,11 @@ final class SeriesController
             return Response::json(['ok' => true, 'series' => $items]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/series';
         $csrf = $this->session->csrfToken;
         $defaultLang = $this->config->defaultLocale;
 
-        $rowsHtml = '';
-        if ($items === []) {
-            $rowsHtml = '<div class="empty-state">Henüz tanımlı yazı serisi yok. Sağdaki formdan ilk eğitim/kılavuz serinizi oluşturabilirsiniz.</div>';
-        } else {
-            $tr = '';
-            foreach ($items as $s) {
-                $id = (int) $s['id'];
-                $slug = (string) $s['slug'];
-                $title = (string) $s['title'];
-                $desc = (string) ($s['description'] ?? '');
-                $pubCount = (int) ($s['published_count'] ?? 0);
-                $totalCount = (int) ($s['post_count'] ?? 0);
-                $publicUrl = '/' . $defaultLang . '/series/' . $slug;
-
-                $tr .= sprintf(
-                    '<tr>'
-                    . '<td><strong>%s</strong><div class="sub-path"><a href="%s" target="_blank" rel="noopener">%s</a></div>'
-                    . '<details style="margin-top:.35rem"><summary class="sub-path" style="cursor:pointer">Düzenle</summary>'
-                    . '<form method="post" action="%s" class="stack-sm" style="margin-top:.5rem">'
-                    . '<input type="hidden" name="_csrf" value="%s">'
-                    . '<input type="text" name="title" value="%s" required>'
-                    . '<input type="text" name="slug" value="%s" placeholder="slug">'
-                    . '<textarea name="description" rows="2" placeholder="Açıklama">%s</textarea>'
-                    . '<button type="submit" class="btn btn-primary btn-sm">Güncelle</button>'
-                    . '</form></details></td>'
-                    . '<td><span class="badge badge-ok">%d yayında</span> <span class="sub-path">(%d toplam)</span></td>'
-                    . '<td><form method="post" action="%s" style="margin:0" data-confirm="Bu yazı serisini silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></td>'
-                    . '</tr>',
-                    $e($title),
-                    $e($publicUrl),
-                    $e($publicUrl),
-                    $e($baseUrl . '/' . $id),
-                    $e($csrf),
-                    $e($title),
-                    $e($slug),
-                    $e($desc),
-                    $pubCount,
-                    $totalCount,
-                    $e($baseUrl . '/' . $id . '/delete'),
-                    $e($csrf),
-                );
-            }
-            $rowsHtml = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Seri / Kılavuz</th><th>Bölümler</th><th>İşlem</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
-        }
-
-        $content = $this->view->template('series/index', compact('baseUrl', 'csrf', 'items', 'rowsHtml'));
+        $content = $this->view->template('series/index', compact('baseUrl', 'csrf', 'defaultLang', 'items'));
 
         return $this->view->render('Yazı Serileri (Kılavuz Modu)', $content, $user, [
             'activeNav' => 'series',

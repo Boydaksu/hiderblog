@@ -148,7 +148,6 @@ final class TaxonomyController
             return Response::json(['items' => $items]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/taxonomies';
         $csrf = $this->session->csrfToken;
 
@@ -168,54 +167,24 @@ final class TaxonomyController
         $selLang = (string) ($editing['lang'] ?? $this->config->defaultLocale);
         $selParent = (int) ($editing['parent_id'] ?? 0);
 
-        $langOptions = '';
-        foreach ($locales as $loc) {
-            $sel = $selLang === $loc ? ' selected' : '';
-            $langOptions .= '<option value="' . $e($loc) . '"' . $sel . '>' . $e(strtoupper($loc)) . '</option>';
-        }
-
-        $parentOptions = '<option value="">Üst Kategori Yok</option>';
+        $parentChoices = [];
         foreach ($categories as $cat) {
             $cid = (int) $cat['id'];
-            if ($isEdit && $cid === (int) $editing['id']) {
-                continue;
+            if (!$isEdit || $cid !== (int) $editing['id']) {
+                $parentChoices[$cid] = (string) $cat['name'] . ' (' . strtoupper((string) $cat['lang']) . ')';
             }
-            $sel = $selParent === $cid ? ' selected' : '';
-            $parentOptions .= '<option value="' . $cid . '"' . $sel . '>' . $e((string) $cat['name']) . ' (' . $e(strtoupper((string) $cat['lang'])) . ')</option>';
         }
 
-        $tableBody = '';
-        if ($items === []) {
-            $tableBody = '<div class="empty-state">Henüz kategori veya etiket eklenmemiş.</div>';
-        } else {
-            $rows = '';
-            foreach ($items as $item) {
-                $id = (int) $item['id'];
-                $t = TaxonomyType::fromString((string) $item['type']);
-                $badgeCls = $t === TaxonomyType::CATEGORY ? 'badge-ok' : 'badge-neutral';
-                $rows .= sprintf(
-                    '<tr><td><strong>%s</strong><div class="sub-path">/%s/%s</div></td><td><span class="badge %s">%s</span></td><td><code>%s</code></td><td>%s</td><td>%d</td><td><div class="row-actions"><a href="%s" class="btn btn-ghost btn-sm">Düzenle</a><form method="post" action="%s" style="margin:0" data-confirm="Bu taksonomiyi silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>',
-                    $e((string) $item['name']),
-                    $e((string) $item['lang']),
-                    $e((string) $item['slug']),
-                    $badgeCls,
-                    $e($t->label()),
-                    $e(strtoupper((string) $item['lang'])),
-                    $e((string) ($item['parent_name'] ?? '-')),
-                    (int) ($item['post_count'] ?? 0),
-                    $e($baseUrl . '?edit=' . $id),
-                    $e($baseUrl . '/' . $id . '/delete'),
-                    $e($csrf),
-                );
-            }
-            $tableBody = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Ad</th><th>Tür</th><th>Dil</th><th>Üst</th><th>Yazı</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+        $rows = [];
+        foreach ($items as $item) {
+            $t = TaxonomyType::fromString((string) $item['type']);
+            $rows[] = [...$item, 'badge' => $t === TaxonomyType::CATEGORY ? 'badge-ok' : 'badge-neutral', 'type_label' => $t->label()];
         }
 
         $catSel = $selType === 'category' ? ' selected' : '';
         $tagSel = $selType === 'tag' ? ' selected' : '';
-        $cancelBtn = $isEdit ? '<a href="' . $e($baseUrl) . '" class="btn btn-ghost btn-sm">İptal</a>' : '';
 
-        $content = $this->view->template('taxonomies/render-page', compact('baseUrl', 'cancelBtn', 'catSel', 'csrf', 'editing', 'formAction', 'formTitle', 'isEdit', 'items', 'langOptions', 'parentOptions', 'tableBody', 'tagSel'));
+        $content = $this->view->template('taxonomies/render-page', compact('baseUrl', 'catSel', 'csrf', 'editing', 'formAction', 'formTitle', 'isEdit', 'items', 'locales', 'parentChoices', 'rows', 'selLang', 'selParent', 'tagSel'));
 
         return $this->view->render('Kategoriler & Etiketler', $content, $user, [
             'activeNav' => 'taxonomies',

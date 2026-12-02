@@ -6,25 +6,22 @@ declare(strict_types=1);
  * Admin view (MediaController::index). Values are prepared by the controller.
  *
  * @var callable(mixed): string $e
- * @var mixed $__x0
- * @var mixed $avifBadge
  * @var mixed $baseUrl
- * @var mixed $cardsHtml
+ * @var bool $canManage
+ * @var array{webp: bool, avif: bool, driver: string} $caps
+ * @var string $driverLabel
+ * @var array<int, string> $pageLinks
+ * @var bool $remoteActive
  * @var mixed $csrf
- * @var mixed $driverBadge
  * @var mixed $listing
- * @var mixed $orphanLinkHtml
- * @var mixed $paginationHtml
  * @var mixed $search
- * @var mixed $storageBadge
  * @var mixed $storagePanelHtml
- * @var mixed $webpBadge
  */
 ?>
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Görsel Yükle (Otomatik WebP / AVIF &amp; srcset)</h2>
-<div class="chip-row"><?= $driverBadge ?><?= $webpBadge ?><?= $avifBadge ?><?= $storageBadge ?><?= $orphanLinkHtml ?></div>
+<div class="chip-row"><span class="badge badge-neutral">Motor: <?= $e(strtoupper($caps['driver'])) ?></span><?php if ($caps['webp']): ?><span class="badge badge-ok">WebP Aktif</span><?php else: ?><span class="badge badge-warn">WebP Yok</span><?php endif ?><?php if ($caps['avif']): ?><span class="badge badge-ok">AVIF Aktif</span><?php else: ?><span class="badge badge-neutral">AVIF Desteksiz</span><?php endif ?><span class="badge <?= $remoteActive ? 'badge-ok' : 'badge-neutral' ?>"><?= $e($driverLabel) ?></span><?php if ($canManage): ?><a href="<?= $e($baseUrl . '/orphans') ?>" class="btn btn-ghost btn-sm">Yetim Medya Temizleyici</a><?php endif ?></div>
 </div>
 
 <form method="post" action="<?= $e($baseUrl . '/upload') ?>" enctype="multipart/form-data" id="media-upload-form" class="dropzone">
@@ -54,13 +51,19 @@ declare(strict_types=1);
 <button type="submit" class="btn btn-ghost btn-sm">Ara</button>
 </form>
 </div>
-<?= $cardsHtml ?>
-<?= $paginationHtml ?>
+<?php if ($listing['items'] === []): ?>
+<div class="empty-state">Medya kütüphanesi boş. Yukarıdan JPG/PNG/WebP görsel yükleyerek otomatik WebP &amp; srcset üretebilirsiniz.</div>
+<?php else: ?>
+<div class="media-grid"><?php foreach ($listing['items'] as $item):
+    $mdSnippet = sprintf('![%s](%s)', $item->altText ?? pathinfo($item->filename, PATHINFO_FILENAME), $item->path);
+    ?><article class="media-card"><div class="media-thumb"><?php if ($item->isImage()): ?><img src="<?= $e($item->path) ?>" alt="<?= $e($item->altText ?? $item->filename) ?>" loading="lazy" decoding="async"><?php else: ?><div class="media-doc-icon">PDF</div><?php endif ?></div><div class="media-meta"><strong class="media-name" title="<?= $e($item->filename) ?>"><?= $e($item->filename) ?></strong><div class="sub-path"><?= $e(($item->width !== null && $item->height !== null) ? $item->width . '×' . $item->height . ' • ' : '') ?><?= $e($item->humanSize()) ?></div><div class="chip-row"><span class="badge <?= $item->storageDriver === 'local' ? 'badge-neutral' : 'badge-ok' ?>"><?= $e(strtoupper($item->storageDriver)) ?></span><?php if (!empty($item->variants['webp'])): ?><span class="badge badge-ok" title="WebP srcset">WebP <?= $e(implode('/', array_keys($item->variants['webp']))) ?>w</span><?php endif ?><?php if (!empty($item->variants['avif'])): ?><span class="badge badge-ok">AVIF</span><?php endif ?></div><form method="post" action="<?= $e($baseUrl . '/' . $item->id) ?>" class="media-alt-form"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="text" name="alt_text" value="<?= $e($item->altText ?? '') ?>" placeholder="SEO alt metni..." aria-label="Alt metni"><button type="submit" class="btn btn-ghost btn-sm">Kaydet</button></form><div class="row-actions"><button type="button" class="btn btn-ghost btn-sm" data-copy-text="<?= $e($item->path) ?>">URL</button><button type="button" class="btn btn-ghost btn-sm" data-copy-text="<?= $e($mdSnippet) ?>">Markdown</button><form method="post" action="<?= $e($baseUrl . '/' . $item->id . '/delete') ?>" style="margin:0;margin-left:auto" data-confirm="Bu medya dosyasını diskten kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></div></article><?php endforeach ?></div>
+<?php endif ?>
+<?php if ($pageLinks !== []): ?><div class="pagination"><?php foreach ($pageLinks as $p => $href): ?><a href="<?= $e($href) ?>" class="<?= $p === $listing['current_page'] ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm' ?>"><?= (int) $p ?></a><?php endforeach ?></div><?php endif ?>
 </section>
 
 <?= $storagePanelHtml ?>
 
-<script<?= $__x0 ?>>
+<script<?= $view->nonceAttr() ?>>
 (() => {
   document.querySelectorAll('[data-copy-text]').forEach((btn) => {
     btn.addEventListener('click', async () => {

@@ -64,7 +64,6 @@ final class DecayAdminController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $adminBase = $this->config->adminPath;
         $baseUrl = $adminBase . '/content-decay';
         $csrf = $this->session->csrfToken;
@@ -73,7 +72,8 @@ final class DecayAdminController
         $settings = $report['settings'];
         $urgentCount = $summary['critical_count'] + $summary['high_count'];
 
-        $tableHtml = $this->renderRadarTable($report['items'], $adminBase, $baseUrl, $csrf, $settings['decay_traffic_window_days']);
+        $items = $report['items'];
+        $windowDays = (int) $settings['decay_traffic_window_days'];
 
         $settingsCard = '';
         if ($this->authz->can($user, 'settings.manage')) {
@@ -81,11 +81,7 @@ final class DecayAdminController
         }
 
         $analyticsEnabled = $this->modules?->enabled('analytics') ?? true;
-        $analyticsNotice = $analyticsEnabled
-            ? ''
-            : '<div class="alert alert-warn" role="status"><span><strong>Bilgi:</strong> Çerezsiz Analitik modülü kapalı olduğu için trafik düşüşü sinyalleri hesaplanamıyor; tarama yalnızca içerik yaşına göre çalışır.</span></div>';
-
-        $content = $this->view->template('decay/index', compact('analyticsNotice', 'baseUrl', 'report', 'settings', 'settingsCard', 'summary', 'tableHtml', 'urgentCount'));
+        $content = $this->view->template('decay/index', compact('adminBase', 'analyticsEnabled', 'baseUrl', 'items', 'report', 'settings', 'settingsCard', 'summary', 'urgentCount', 'windowDays'));
 
         return $this->view->render('İçerik Tazeliği Radarı', $content, $user, [
             'activeNav' => 'decay',
@@ -124,74 +120,5 @@ final class DecayAdminController
         $this->session->flash('success', 'İçerik Tazeliği Radarı eşikleri güncellendi.');
 
         return Response::redirect($this->config->adminPath . '/content-decay', HttpStatus::SEE_OTHER);
-    }
-
-    /**
-     * @param list<DecayCandidate> $items
-     */
-    private function renderRadarTable(
-        array $items,
-        string $adminBase,
-        string $baseUrl,
-        string $csrf,
-        int $windowDays,
-    ): string {
-        if ($items === []) {
-            return '<div class="empty-state">Harika! Seçilen kriterlerde tazelik kaybı veya trafik düşüşü gösteren yazı bulunmuyor.</div>';
-        }
-
-        $e = static fn(string $v): string => Response::escape($v);
-        $rows = '';
-
-        foreach ($items as $item) {
-            $trendBadge = $item->isTrafficDropping
-                ? 'badge-err'
-                : ($item->trafficDeltaPercent !== null && $item->trafficDeltaPercent > 0 ? 'badge-ok' : 'badge-neutral');
-
-            $reasonsHtml = '<ul style="margin:.3rem 0 0;padding-left:1.1rem;font-size:.82rem;color:var(--fg-muted)">';
-            foreach ($item->reasons as $reason) {
-                $reasonsHtml .= '<li>' . $e($reason) . '</li>';
-            }
-            $reasonsHtml .= '</ul>';
-
-            $ageText = $item->monthsSinceUpdate >= 1
-                ? $item->monthsSinceUpdate . ' ay (' . $item->daysSinceUpdate . ' gün)'
-                : $item->daysSinceUpdate . ' gün';
-
-            $rows .= sprintf(
-                '<tr>'
-                . '<td><a href="%s"><strong>%s</strong></a><div class="sub-path"><code>%s</code> &bull; %s</div>%s</td>'
-                . '<td><strong>%s</strong><div class="sub-path">%s</div></td>'
-                . '<td><span class="badge %s">%s</span><div class="sub-path">%d &rarr; %d (%dg)</div></td>'
-                . '<td><span class="badge %s">%d / 100</span><div class="sub-path">%s</div></td>'
-                . '<td><div class="row-actions">'
-                . '<a href="%s" class="btn btn-primary btn-sm">Güncelle</a>'
-                . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-ghost btn-sm">Güncel İşaretle</button></form>'
-                . '</div></td>'
-                . '</tr>',
-                $e($adminBase . '/posts/' . $item->postId . '/edit'),
-                $e($item->title),
-                $e($item->publicPath),
-                $e($item->authorName),
-                $reasonsHtml,
-                $e($ageText),
-                $e(substr($item->updatedAt, 0, 10)),
-                $trendBadge,
-                $e($item->trafficTrendLabel),
-                $item->previousViews,
-                $item->recentViews,
-                $windowDays,
-                $e($item->severity->badgeClass()),
-                $item->decayScore,
-                $e($item->severity->label()),
-                $e($adminBase . '/posts/' . $item->postId . '/edit'),
-                $e($baseUrl . '/' . $item->postId . '/refresh'),
-                $e($csrf),
-            );
-        }
-
-        return '<div class="table-wrap"><table><thead><tr>'
-            . '<th>Yazı &amp; Tespit Nedenleri</th><th>Son Güncelleme</th><th>Trafik Trendi</th><th>Risk Skoru</th><th>İşlemler</th>'
-            . '</tr></thead><tbody>' . $rows . '</tbody></table></div>';
     }
 }

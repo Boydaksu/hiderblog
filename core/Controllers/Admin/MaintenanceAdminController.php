@@ -40,23 +40,12 @@ final class MaintenanceAdminController
             return Response::json(['ok' => true, 'maintenance' => $status]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/maintenance';
         $csrf = $this->session->csrfToken;
 
         $isEnabled = (bool) $status['enabled'];
-        $statusBadge = $isEnabled
-            ? '<span class="badge badge-warn">Bakım Modu Aktif (503)</span>'
-            : '<span class="badge badge-ok">Site Yayında (200)</span>';
         $enabledChecked = $isEnabled ? ' checked' : '';
         $allowAdminsChecked = !empty($status['allow_admins']) ? ' checked' : '';
-
-        $previewStateBadge = match ($status['preview_state']) {
-            'active' => '<span class="badge badge-ok">' . (!empty($status['preview_single_use']) ? 'Tek Kullanımlık Link Hazır' : 'Süreli Link Aktif') . '</span>',
-            'consumed' => '<span class="badge badge-warn">Tek Kullanımlık Link Kullanıldı</span>',
-            'expired' => '<span class="badge badge-err">Önizleme Süresi Doldu</span>',
-            default => '<span class="badge badge-neutral">Aktif Önizleme Linki Yok</span>',
-        };
 
         $previewBoxHtml = '';
         if (!empty($status['preview_active']) && is_string($status['preview_url']) && $status['preview_url'] !== '') {
@@ -64,8 +53,7 @@ final class MaintenanceAdminController
             $previewBoxHtml = $this->view->template('maintenance/index-preview-box-html', compact('expiresText', 'status'));
         }
 
-        $__x0 = $this->view->nonceAttr();
-        $content = $this->view->template('maintenance/index', compact('__x0', 'allowAdminsChecked', 'baseUrl', 'csrf', 'enabledChecked', 'previewBoxHtml', 'previewStateBadge', 'status', 'statusBadge'));
+        $content = $this->view->template('maintenance/index', compact('allowAdminsChecked', 'baseUrl', 'csrf', 'enabledChecked', 'isEnabled', 'previewBoxHtml', 'status'));
 
         return $this->view->render('Bakım Modu (503)', $content, $user, [
             'activeNav' => 'maintenance',

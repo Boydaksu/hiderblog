@@ -56,7 +56,6 @@ final class UserAdminController
         ], $user, [
             'activeNav' => 'users',
             'pageLead' => 'Yönetici, editör ve yazar hesaplarını yönetin; iki adımlı doğrulama durumunu izleyin.',
-            'actions' => '<a href="' . Response::escape($this->config->adminPath . '/users/create') . '" class="btn btn-primary">+ Yeni Kullanıcı</a>',
         ]);
     }
 
@@ -78,7 +77,6 @@ final class UserAdminController
         ], $user, [
             'activeNav' => 'users',
             'pageLead' => 'Yeni yazar, editör veya yönetici hesabı oluşturun.',
-            'actions' => '<a href="' . Response::escape($this->config->adminPath . '/users') . '" class="btn btn-ghost">&larr; Kullanıcılara Dön</a>',
         ]);
     }
 
@@ -142,7 +140,6 @@ final class UserAdminController
         ], $actor, [
             'activeNav' => 'users',
             'pageLead' => '@' . (string) ($item['username'] ?? '') . ' hesabını ve yazar profilini düzenleyin.',
-            'actions' => '<a href="' . Response::escape($this->config->adminPath . '/users') . '" class="btn btn-ghost">&larr; Kullanıcılara Dön</a>',
         ]);
     }
 

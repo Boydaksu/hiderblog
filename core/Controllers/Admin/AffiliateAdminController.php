@@ -75,7 +75,6 @@ final class AffiliateAdminController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/affiliate';
         $csrf = $this->session->csrfToken;
         $prefix = $settings['affiliate_prefix'];
@@ -83,7 +82,7 @@ final class AffiliateAdminController
         $formAction = $editing !== null ? $baseUrl . '/' . $editing->id : $baseUrl;
         $formTitle = $editing !== null ? 'Affiliate Linki Düzenle (#' . $editing->id . ')' : 'Yeni Affiliate Linki Ekle';
         $submitLabel = $editing !== null ? 'Linki Güncelle' : 'Maskelenmiş Link Oluştur';
-        $cancelBtn = $editing !== null ? '<a href="' . $e($baseUrl) . '" class="btn btn-ghost btn-sm">Yeni Ekle</a>' : '';
+        $isEditing = $editing !== null;
 
         $slugVal = $editing?->slug ?? '';
         $targetVal = $editing?->targetUrl ?? '';
@@ -100,59 +99,48 @@ final class AffiliateAdminController
             $ignoreBotsChecked = $settings['affiliate_ignore_bots'] ? ' checked' : '';
             $disclosureChecked = !empty($settings['affiliate_disclosure_enabled']) ? ' checked' : '';
 
-            $codeOptions = '';
+            $codeChoices = [];
             foreach (AffiliateRedirectCode::cases() as $code) {
-                $sel = $code->value === $settings['affiliate_redirect_code'] ? ' selected' : '';
-                $codeOptions .= sprintf('<option value="%d"%s>%s</option>', $code->value, $sel, $e($code->label()));
+                $codeChoices[$code->value] = $code->label();
             }
+            $selectedCode = (int) $settings['affiliate_redirect_code'];
 
-            $settingsCard = $this->view->template('affiliate/index-settings-card', compact('autoCloakChecked', 'baseUrl', 'codeOptions', 'csrf', 'disclosureChecked', 'enabledChecked', 'ignoreBotsChecked', 'newTabChecked', 'prefix', 'settings'));
+            $settingsCard = $this->view->template('affiliate/index-settings-card', compact('autoCloakChecked', 'baseUrl', 'codeChoices', 'csrf', 'disclosureChecked', 'enabledChecked', 'ignoreBotsChecked', 'newTabChecked', 'prefix', 'selectedCode', 'settings'));
         } else {
             $settingsCard = $this->view->template('affiliate/index-settings-card-2', compact('prefix'));
         }
 
-        $tableHtml = $this->renderLinksTable($listing['items'], $baseUrl, $csrf, $siteUrl);
-        $paginationHtml = $this->renderPagination($listing, $baseUrl, $search, $sort);
+        $linkRows = [];
+        foreach ($listing['items'] as $link) {
+            $linkRows[] = [
+                'id' => $link->id,
+                'cloaked_path' => $link->cloakedPath,
+                'full_url' => $link->fullCloakedUrl($siteUrl),
+                'target_url' => $link->targetUrl,
+                'target_host' => $link->targetHost !== '' ? $link->targetHost : 'Harici Bağlantı',
+                'short_target' => mb_strlen($link->targetUrl) > 65 ? mb_substr($link->targetUrl, 0, 65) . '…' : $link->targetUrl,
+                'clicks' => $link->clicks,
+                'created' => substr($link->createdAt, 0, 16),
+            ];
+        }
 
-        $inlineScript = str_replace('<script>', '<script' . $this->view->nonceAttr() . '>', <<<'JS'
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const slugInput = document.getElementById('aff-slug');
-    const previewEl = document.getElementById('aff-slug-preview');
-    if (slugInput && previewEl) {
-        const prefix = previewEl.dataset.prefix || 'go';
-        const sync = () => {
-            const val = slugInput.value.trim().toLowerCase().replace(/\s+/g, '-') || 'urun-adi';
-            previewEl.textContent = '/' + prefix + '/' + val;
-        };
-        slugInput.addEventListener('input', sync);
-        sync();
-    }
-
-    document.querySelectorAll('[data-copy-text]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-            const text = btn.getAttribute('data-copy-text') || '';
-            if (!text) return;
-            try {
-                await navigator.clipboard.writeText(text);
-                const prev = btn.textContent;
-                btn.textContent = 'Kopyalandı!';
-                setTimeout(() => { btn.textContent = prev; }, 1400);
-            } catch (err) {
-                window.prompt('Linki kopyalayın:', text);
+        $pageLinks = [];
+        if ($listing['last_page'] > 1) {
+            for ($p = 1; $p <= $listing['last_page']; $p++) {
+                $pageLinks[$p] = $baseUrl . '?' . http_build_query(array_filter([
+                    'q' => $search !== '' ? $search : null,
+                    'sort' => $sort !== 'clicks' ? $sort : null,
+                    'page' => $p,
+                ], static fn(mixed $v): bool => $v !== null));
             }
-        });
-    });
-});
-</script>
-JS);
+        }
 
         $healthReport = $this->affiliate->lastHealthReport();
         $activeScan = $this->jobs->activeOfType(AffiliateHealthJob::TYPE);
         $healthProgress = $activeScan !== null && is_array($activeScan['progress'] ?? null) ? $activeScan['progress'] : null;
         $healthRunning = $activeScan !== null;
 
-        $content = $this->view->template('affiliate/index', compact('baseUrl', 'cancelBtn', 'healthProgress', 'healthReport', 'healthRunning', 'csrf', 'formAction', 'formTitle', 'inlineScript', 'listing', 'paginationHtml', 'prefix', 'search', 'settings', 'settingsCard', 'slugVal', 'sort', 'stats', 'submitLabel', 'tableHtml', 'targetVal', 'topLinkText'));
+        $content = $this->view->template('affiliate/index', compact('baseUrl', 'csrf', 'formAction', 'formTitle', 'healthProgress', 'healthReport', 'healthRunning', 'isEditing', 'linkRows', 'listing', 'pageLinks', 'prefix', 'search', 'settings', 'settingsCard', 'slugVal', 'sort', 'stats', 'submitLabel', 'targetVal', 'topLinkText'));
 
         return $this->view->render('Affiliate Link Maskeleme', $content, $user, [
             'activeNav' => 'affiliate',
@@ -376,83 +364,5 @@ JS);
         }
 
         return $redirect;
-    }
-
-    /**
-     * @param list<AffiliateLink> $links
-     */
-    private function renderLinksTable(array $links, string $baseUrl, string $csrf, string $siteUrl): string
-    {
-        if ($links === []) {
-            return '<div class="empty-state">Henüz maskelenmiş affiliate link yok. Yukarıdaki formdan ilk <code>/go/</code> linkinizi oluşturabilirsiniz.</div>';
-        }
-
-        $e = static fn(string $v): string => Response::escape($v);
-        $rows = '';
-
-        foreach ($links as $link) {
-            $shortTarget = mb_strlen($link->targetUrl) > 65
-                ? mb_substr($link->targetUrl, 0, 65) . '…'
-                : $link->targetUrl;
-            $fullCloaked = $link->fullCloakedUrl($siteUrl);
-
-            $rows .= sprintf(
-                '<tr>'
-                . '<td><a href="%s" target="_blank" rel="sponsored nofollow noopener"><code>%s</code></a>'
-                . '<div class="sub-path"><button type="button" class="btn btn-ghost btn-sm" data-copy-text="%s" style="margin-top:.3rem;padding:.15rem .5rem;font-size:.75rem">URL Kopyala</button></div></td>'
-                . '<td title="%s"><strong>%s</strong><div class="sub-path">%s</div></td>'
-                . '<td><span class="badge %s">%d</span></td>'
-                . '<td><span class="sub-path">%s</span></td>'
-                . '<td><div class="row-actions">'
-                . '<a href="%s" class="btn btn-ghost btn-sm">Düzenle</a>'
-                . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-ghost btn-sm">Sıfırla</button></form>'
-                . '<form method="post" action="%s" style="margin:0" data-confirm="Bu affiliate bağlantısını silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
-                . '</div></td>'
-                . '</tr>',
-                $e($link->cloakedPath),
-                $e($link->cloakedPath),
-                $e($fullCloaked),
-                $e($link->targetUrl),
-                $e($link->targetHost !== '' ? $link->targetHost : 'Harici Bağlantı'),
-                $e($shortTarget),
-                $link->clicks > 0 ? 'badge-ok' : 'badge-neutral',
-                $link->clicks,
-                $e(substr($link->createdAt, 0, 16)),
-                $e($baseUrl . '?edit=' . $link->id),
-                $e($baseUrl . '/' . $link->id . '/reset'),
-                $e($csrf),
-                $e($baseUrl . '/' . $link->id . '/delete'),
-                $e($csrf),
-            );
-        }
-
-        return '<div class="table-wrap"><table class="table-cards"><thead><tr>'
-            . '<th>Maskelenmiş Link</th><th>Hedef URL</th><th>Tıklama</th><th>Oluşturulma</th><th>İşlemler</th>'
-            . '</tr></thead><tbody>' . $rows . '</tbody></table></div>';
-    }
-
-    /**
-     * @param array{total: int, per_page: int, current_page: int, last_page: int} $listing
-     */
-    private function renderPagination(array $listing, string $baseUrl, string $search, string $sort): string
-    {
-        if ($listing['last_page'] <= 1) {
-            return '';
-        }
-
-        $e = static fn(string $v): string => Response::escape($v);
-        $links = '';
-        for ($p = 1; $p <= $listing['last_page']; $p++) {
-            $query = http_build_query(array_filter([
-                'q' => $search !== '' ? $search : null,
-                'sort' => $sort !== 'clicks' ? $sort : null,
-                'page' => $p,
-            ], static fn(mixed $v): bool => $v !== null));
-
-            $cls = $p === $listing['current_page'] ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm';
-            $links .= sprintf('<a href="%s?%s" class="%s">%d</a>', $e($baseUrl), $e($query), $cls, $p);
-        }
-
-        return '<nav class="chip-row" aria-label="Sayfalama">' . $links . '</nav>';
     }
 }

@@ -7,16 +7,15 @@ declare(strict_types=1);
  *
  * @var callable(mixed): string $e
  * @var mixed $baseUrl
- * @var mixed $brokenBadge
  * @var mixed $brokenCount
- * @var mixed $brokenMeta
- * @var mixed $brokenRows
+ * @var array<string, mixed> $brokenReport
+ * @var list<array{url: string, status_label: string, error: string, edit_url: string, post_title: string, extra_posts: int}> $brokenRows
  * @var mixed $csrf
  * @var mixed $indexNowKey
  * @var mixed $llmsChecked
- * @var mixed $logoOptions
+ * @var array<int, string> $logoChoices
+ * @var int $ogLogoId
  * @var mixed $logs404
- * @var mixed $logs404Rows
  * @var mixed $mdChecked
  * @var mixed $ogAccent
  * @var mixed $ogCacheKb
@@ -28,11 +27,9 @@ declare(strict_types=1);
  * @var mixed $ogThemeLightSel
  * @var mixed $ogThemeMidnightSel
  * @var mixed $ogThemeOceanSel
- * @var mixed $redirectRows
  * @var mixed $redirects
  * @var mixed $siteDesc
  * @var mixed $spec
- * @var mixed $specBadge
  * @var mixed $specEagConservative
  * @var mixed $specEagEager
  * @var mixed $specEagModerate
@@ -118,7 +115,7 @@ declare(strict_types=1);
 </div>
 <div class="field">
 <label for="og-logo">Logo (Medya Kütüphanesi)</label>
-<select id="og-logo" name="og_logo_media_id"><?= $logoOptions ?></select>
+<select id="og-logo" name="og_logo_media_id"><option value="0">Varsayılan Site Monogramı</option><?php foreach ($logoChoices as $mid => $fname): ?><option value="<?= (int) $mid ?>"<?= $ogLogoId === $mid ? ' selected' : '' ?>><?= $e($fname) ?></option><?php endforeach ?></select>
 </div>
 </div>
 <button type="submit" class="btn btn-primary">OG Şablon Ayarlarını Kaydet</button>
@@ -135,7 +132,7 @@ declare(strict_types=1);
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Speculation Rules API (0ms Sayfa Geçişi)</h2>
-<?= $specBadge ?>
+<?php if ($spec['enabled']): ?><span class="badge badge-ok">Aktif (<?= $e($spec['mode'] . ' / ' . $spec['eagerness']) ?>)</span><?php else: ?><span class="badge badge-neutral">Kapalı</span><?php endif ?>
 </div>
 <p style="margin:0;color:var(--fg-muted);font-size:.9rem">Modern tarayıcılarda fare linkin üzerine geldiğinde arka planda anlık ön yükleme/ön oluşturma (<code>&lt;script type="speculationrules"&gt;</code>) yapar. Admin, <code>/go/</code> affiliate ve API yolları otomatik hariç tutulur.</p>
 <div class="grid-2">
@@ -208,7 +205,15 @@ declare(strict_types=1);
 <div class="card-header">
 <h2 class="card-title">Aktif Yönlendirmeler (<?= $e((string) count($redirects)) ?>)</h2>
 </div>
-<?= $redirectRows ?>
+<?php if ($redirects === []): ?>
+<div class="empty-state">Henüz tanımlı 301/410 yönlendirme yok. Yayınlanmış bir yazının slug'ı değiştiğinde otomatik 301 oluşturulur.</div>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>Kaynak Yol</th><th>Hedef URL</th><th>Kod</th><th>Hit</th><th>İşlem</th></tr></thead><tbody>
+<?php foreach ($redirects as $r): ?>
+<tr><td><code><?= $e($r['source_path']) ?></code></td><td><?php if ($r['target_url'] !== null): ?><code><?= $e($r['target_url']) ?></code><?php else: ?><span class="sub-path">Kalıcı Kaldırıldı</span><?php endif ?></td><td><span class="badge <?= (int) $r['status_code'] === 410 ? 'badge-err' : 'badge-ok' ?>"><?= (int) $r['status_code'] ?></span></td><td><?= (int) ($r['hits'] ?? 0) ?></td><td><form method="post" action="<?= $e($baseUrl . '/redirects/' . (int) $r['id'] . '/delete') ?>" style="margin:0" data-confirm="Bu yönlendirmeyi silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </section>
 </div>
 
@@ -217,7 +222,15 @@ declare(strict_types=1);
 <div class="card-header">
 <h2 class="card-title">404 Avcısı (<?= $e((string) count($logs404)) ?>)</h2>
 </div>
-<?= $logs404Rows ?>
+<?php if ($logs404 === []): ?>
+<div class="empty-state">404 Avcısı temiz! Henüz kaydedilmiş kırık URL yok.</div>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>Kırık Yol / Referrer</th><th>Hit</th><th>Son Görülme</th><th>Hızlı 301 Dönüştür</th><th>Sil</th></tr></thead><tbody>
+<?php foreach ($logs404 as $log): ?>
+<tr><td><code><?= $e($log['path']) ?></code><div class="sub-path"><?= $e($log['referrer'] ?? 'Doğrudan') ?></div></td><td><strong><?= (int) ($log['hits'] ?? 0) ?></strong></td><td><?= $e($log['last_seen_at'] ?? '') ?></td><td><form method="post" action="<?= $e($baseUrl . '/404/' . (int) $log['id'] . '/redirect') ?>" class="row-actions" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="text" name="target_url" placeholder="/tr/hedef-yazi" style="width:170px;padding:.3rem .5rem;font-size:.82rem"><button type="submit" class="btn btn-primary btn-sm">301 Yap</button></form></td><td><form method="post" action="<?= $e($baseUrl . '/404/' . (int) $log['id'] . '/delete') ?>" style="margin:0" data-confirm="Bu 404 kaydını silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </section>
 </div>
 
@@ -226,15 +239,23 @@ declare(strict_types=1);
 <div class="card-header">
 <h2 class="card-title">Kırık Dış Link Avcısı (<?= $e((string) $brokenCount) ?>)</h2>
 <div class="chip-row">
-<?= $brokenBadge ?>
+<?php if ($brokenReport['scanned_at'] === null): ?><span class="badge badge-info">Henüz taranmadı</span><?php elseif ($brokenCount > 0): ?><span class="badge badge-danger"><?= (int) $brokenCount ?> kırık link</span><?php else: ?><span class="badge badge-success">Tüm linkler sağlıklı</span><?php endif ?>
 <form method="post" action="<?= $e($baseUrl . '/broken-links/scan') ?>" style="margin:0">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-primary btn-sm">Dış Linkleri Şimdi Tara</button>
 </form>
 </div>
 </div>
-<p style="margin:0;color:var(--fg-muted);font-size:.88rem"><?= $brokenMeta ?></p>
-<?= $brokenRows ?>
+<p style="margin:0;color:var(--fg-muted);font-size:.88rem"><?php if ($brokenReport['scanned_at'] !== null): ?>Son tarama: <?= $e($brokenReport['scanned_at']) ?> — <?= (int) $brokenReport['posts_scanned'] ?> yazı, <?= (int) $brokenReport['unique_urls_checked'] ?>/<?= (int) $brokenReport['unique_urls_total'] ?> benzersiz dış URL denetlendi.<?php else: ?>Yayımlanmış yazılardaki dış bağlantılar HTTP HEAD / Range GET ile taranır (yerel/özel ağ adresleri hariç tutulur).<?php endif ?></p>
+<?php if ($brokenRows === []): ?>
+<p class="empty-state">Kırık dış bağlantı tespit edilmedi.</p>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>Kırık Dış URL</th><th>Durum</th><th>Bulunduğu Yazı</th><th>URL Değiştir</th><th>Yoksay</th></tr></thead><tbody>
+<?php foreach ($brokenRows as $b): ?>
+<tr><td><code style="word-break:break-all"><?= $e($b['url']) ?></code><?php if ($b['error'] !== ''): ?><div class="muted" style="font-size:.76rem"><?= $e($b['error']) ?></div><?php endif ?></td><td><span class="badge badge-danger"><?= $e($b['status_label']) ?></span></td><td><a href="<?= $e($b['edit_url']) ?>"><?= $e($b['post_title']) ?></a><?php if ($b['extra_posts'] > 0): ?> <span class="muted">(+<?= (int) $b['extra_posts'] ?> yazı)</span><?php endif ?></td><td><form method="post" action="<?= $e($baseUrl . '/broken-links/replace') ?>" class="inline-form" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="post_id" value="0"><input type="hidden" name="old_url" value="<?= $e($b['url']) ?>"><input type="url" name="new_url" placeholder="https://yeni-adres..." required style="min-width:190px"><button type="submit" class="btn btn-primary btn-sm">Güncelle</button></form></td><td><form method="post" action="<?= $e($baseUrl . '/broken-links/dismiss') ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="url" value="<?= $e($b['url']) ?>"><button type="submit" class="btn btn-ghost btn-sm">Yoksay</button></form></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </section>
 </div>
 </div>

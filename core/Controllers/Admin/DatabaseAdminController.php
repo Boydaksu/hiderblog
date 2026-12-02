@@ -72,24 +72,14 @@ final class DatabaseAdminController
             return '';
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $st = $this->schema->status();
         $pendingCount = count($st['pending']);
-        $badge = $st['problems'] !== []
-            ? '<span class="badge badge-err">Sorun var</span>'
-            : ($pendingCount > 0 ? '<span class="badge badge-warn">' . $pendingCount . ' bekleyen</span>' : '<span class="badge badge-ok">Güncel</span>');
-        $applied = $e(implode(', ', $st['applied']) ?: ($st['adopt_legacy'] ? 'eski kurulum (kayıt yok)' : '-'));
-        $pending = $e(implode(', ', $st['pending']) ?: '-');
-        $problems = '';
-        foreach ($st['problems'] as $p) {
-            $problems .= '<div class="alert alert-err" role="alert">' . $e($p) . '</div>';
-        }
-        $button = $pendingCount > 0 && $st['problems'] === []
-            ? '<form method="post" action="' . $e($baseUrl . '/migrate') . '"><input type="hidden" name="_csrf" value="' . $e($csrf) . '">'
-                . '<button type="submit" class="btn btn-primary">Yedek al ve güncelle</button></form>'
-            : '';
+        $applied = implode(', ', $st['applied']) ?: ($st['adopt_legacy'] ? 'eski kurulum (kayıt yok)' : '-');
+        $pending = implode(', ', $st['pending']) ?: '-';
+        $problems = $st['problems'];
+        $canMigrate = $pendingCount > 0 && $problems === [];
 
-        return $this->view->template('database/schema-card', compact('applied', 'badge', 'button', 'pending', 'problems'));
+        return $this->view->template('database/schema-card', compact('applied', 'baseUrl', 'canMigrate', 'csrf', 'pending', 'pendingCount', 'problems'));
     }
 
     public function index(Request $request): Response
@@ -105,15 +95,14 @@ final class DatabaseAdminController
             return Response::json($health);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/database';
         $csrf = $this->session->csrfToken;
 
         $stepupBanner = $this->view->stepupBanner($this->auth, $baseUrl, 'Şema güncellemesi (migrate) işlemi için');
 
         if (!$this->sqlite->isSqlite) {
-            $driver = $e(strtoupper($this->db->driver->value));
-            $version = $e((string) ($health['server_version'] ?? ''));
+            $driver = strtoupper($this->db->driver->value);
+            $version = (string) ($health['server_version'] ?? '');
 
             $schemaCard = $this->schemaCard($baseUrl, $csrf);
             $content = $stepupBanner . $this->view->template('database/index', compact('driver', 'schemaCard', 'version'));
@@ -125,26 +114,12 @@ final class DatabaseAdminController
 
         $isWal = (bool) ($health['is_wal'] ?? false);
         $isMemory = (bool) ($health['is_memory'] ?? false);
-        $walBadge = $isWal
-            ? '<span class="badge badge-ok">WAL Modu Aktif</span>'
-            : ($isMemory
-                ? '<span class="badge badge-neutral">Bellek İçi (:memory:)</span>'
-                : '<span class="badge badge-warn">Mod: ' . $e(strtoupper((string) $health['journal_mode'])) . '</span>');
-
-        $writeBadge = !empty($health['directory_writable']) && !empty($health['file_writable'])
-            ? '<span class="badge badge-ok">Okuma / Yazma Hazır</span>'
-            : ($isMemory
-                ? '<span class="badge badge-neutral">Bellek</span>'
-                : '<span class="badge badge-err">Yazma İzni Sorunu</span>');
-
-        $fkBadge = !empty($health['foreign_keys'])
-            ? '<span class="badge badge-ok">ON</span>'
-            : '<span class="badge badge-warn">OFF</span>';
+        $writable = !empty($health['directory_writable']) && !empty($health['file_writable']);
 
         $fragPct = number_format((float) ($health['fragmentation_percent'] ?? 0.0), 2);
         $disableActions = $isMemory ? ' disabled' : '';
 
-        $content = $this->view->template('database/index-2', compact('baseUrl', 'csrf', 'disableActions', 'fkBadge', 'fragPct', 'health', 'walBadge', 'writeBadge'));
+        $content = $this->view->template('database/index-2', compact('baseUrl', 'csrf', 'disableActions', 'fragPct', 'health', 'isMemory', 'isWal', 'writable'));
 
         $content = $stepupBanner . $this->schemaCard($baseUrl, $csrf) . $content;
 

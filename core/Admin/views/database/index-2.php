@@ -9,11 +9,11 @@ declare(strict_types=1);
  * @var mixed $baseUrl
  * @var mixed $csrf
  * @var mixed $disableActions
- * @var mixed $fkBadge
  * @var mixed $fragPct
  * @var mixed $health
- * @var mixed $walBadge
- * @var mixed $writeBadge
+ * @var bool $isWal
+ * @var bool $isMemory
+ * @var bool $writable
  */
 ?>
 <section class="stats-grid" aria-label="SQLite Özet Metrikleri">
@@ -43,7 +43,7 @@ declare(strict_types=1);
 <article class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">SQLite Sıfır-Konfigürasyon &amp; PRAGMA Sağlığı</h2>
-<div class="row-actions"><?= $walBadge ?><?= $writeBadge ?></div>
+<div class="row-actions"><?php if ($isWal): ?><span class="badge badge-ok">WAL Modu Aktif</span><?php elseif ($isMemory): ?><span class="badge badge-neutral">Bellek İçi (:memory:)</span><?php else: ?><span class="badge badge-warn">Mod: <?= $e(strtoupper((string) $health['journal_mode'])) ?></span><?php endif ?><?php if ($writable): ?><span class="badge badge-ok">Okuma / Yazma Hazır</span><?php elseif ($isMemory): ?><span class="badge badge-neutral">Bellek</span><?php else: ?><span class="badge badge-err">Yazma İzni Sorunu</span><?php endif ?></div>
 </div>
 <div class="table-wrap">
 <table>
@@ -52,7 +52,7 @@ declare(strict_types=1);
 <tr><th>Journal Modu</th><td><code><?= $e(strtoupper((string) $health['journal_mode'])) ?></code></td></tr>
 <tr><th>Synchronous</th><td><code><?= $e((string) $health['synchronous']) ?></code></td></tr>
 <tr><th>Busy Timeout</th><td><code><?= $e((string) $health['busy_timeout']) ?> ms</code></td></tr>
-<tr><th>Foreign Keys</th><td><?= $fkBadge ?></td></tr>
+<tr><th>Foreign Keys</th><td><?php if (!empty($health['foreign_keys'])): ?><span class="badge badge-ok">ON</span><?php else: ?><span class="badge badge-warn">OFF</span><?php endif ?></td></tr>
 <tr><th>WAL Autocheckpoint</th><td><code><?= $e((string) $health['wal_autocheckpoint']) ?> sayfa</code></td></tr>
 <tr><th>Bu İstek Sorguları</th><td><code><?= $e((string) $health['query_count']) ?> sorgu (<?= $e(number_format((float) $health['total_query_time_ms'], 2)) ?> ms)</code></td></tr>
 </tbody>

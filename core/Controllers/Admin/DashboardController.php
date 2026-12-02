@@ -108,9 +108,6 @@ final class DashboardController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
-        $adminPath = $e($this->config->adminPath);
-
         $myDrafts = $this->db->table('posts')
             ->select('id', 'title', 'type', 'updated_at')
             ->where('author_id', $user->id)
@@ -156,50 +153,33 @@ final class DashboardController
             ];
         }
 
+        // Dashboard alerts; the template turns each kind into its message.
+        $alerts = [];
         $integrity = $this->security->verifyIntegrity(autoInitIfMissing: true);
-        $integrityBanner = '';
         if ($integrity['status'] === 'alert') {
             $changedCount = count($integrity['modified']) + count($integrity['added']) + count($integrity['removed']);
-            $integrityBanner = sprintf(
-                '<div class="alert alert-err" role="alert"><span><strong>Güvenlik uyarısı:</strong> core/ dizininde %d beklenmeyen dosya değişikliği var.</span><a href="%s/security" class="btn btn-danger-ghost btn-sm">İncele</a></div>',
-                $changedCount,
-                $adminPath,
-            );
+            $alerts[] = ['kind' => 'integrity', 'count' => $changedCount];
         }
 
-        $schemaBanner = '';
         if ($this->schema !== null && $isAdmin) {
             $schemaStatus = $this->schema->status();
             if ($schemaStatus['pending'] !== [] || $schemaStatus['problems'] !== []) {
-                $schemaBanner = sprintf(
-                    '<div class="alert alert-warn" role="status"><span><strong>Veritabanı güncellemesi bekliyor:</strong> %d migration uygulanmadı. <a href="%s">Veritabanı sayfasından</a> yedek alıp güncelleyin.</span></div>',
-                    count($schemaStatus['pending']),
-                    $adminPath . '/database#schema-migrations', // $adminPath zaten escape edilmiş
-                );
+                $alerts[] = ['kind' => 'schema', 'count' => count($schemaStatus['pending'])];
             }
         }
 
-        $mailBanner = '';
         if ($this->mailer !== null && $isAdmin) {
             $mail = $this->mailer->deliveryStatus();
             if ($mail['state'] === 'off' || $mail['state'] === 'none') {
-                $mailBanner = sprintf(
-                    '<div class="alert alert-warn" role="status"><span><strong>E-posta gönderilmiyor:</strong> %s</span></div>',
-                    Response::escape($mail['detail']),
-                );
+                $alerts[] = ['kind' => 'mail', 'detail' => $mail['detail']];
             }
         }
 
-        $decayBanner = '';
         $decayOn = $this->modules?->enabled('decay') ?? true;
         $decaySummary = $decayOn ? $this->decay->scan(['limit' => 5])['summary'] : ['critical_count' => 0, 'high_count' => 0];
         $urgentDecay = $decaySummary['critical_count'] + $decaySummary['high_count'];
         if ($urgentDecay > 0 && $this->authz->can($user, 'content.manage_others')) {
-            $decayBanner = sprintf(
-                '<div class="alert alert-warn" role="status"><span><strong>İçerik tazeliği:</strong> %d yazı güncellenmeyi bekliyor.</span><a href="%s/content-decay" class="btn btn-ghost btn-sm">Aç</a></div>',
-                $urgentDecay,
-                $adminPath,
-            );
+            $alerts[] = ['kind' => 'decay', 'count' => $urgentDecay];
         }
 
         $rawWidgets = Event::apply('admin.dashboard.widgets', [], $user);
@@ -216,7 +196,7 @@ final class DashboardController
         }
 
         return $this->view->page('Kontrol Paneli', 'dashboard', [
-            'banners' => $integrityBanner . $schemaBanner . $mailBanner . $decayBanner,
+            'alerts' => $alerts,
             'widgets' => $widgets,
             'adminBase' => $this->config->adminPath,
             'csrf' => $this->session->csrfToken,

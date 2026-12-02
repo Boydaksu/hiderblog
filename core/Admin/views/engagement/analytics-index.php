@@ -6,10 +6,11 @@ declare(strict_types=1);
  * Admin view (EngagementAdminController::analyticsIndex). Values are prepared by the controller.
  *
  * @var callable(mixed): string $e
- * @var mixed $barsHtml
+ * @var int $maxViews
+ * @var list<array{stat_date: string, views: int, unique_visitors: int}> $series
  * @var mixed $days
  * @var mixed $summary
- * @var mixed $topHtml
+ * @var list<array<string, mixed>> $topPages
  */
 ?>
 <section class="stats-grid">
@@ -35,12 +36,20 @@ declare(strict_types=1);
 <h2 class="card-title">Son 14 Günlük Görüntülenme Trendi (Sıfır JS Grafik)</h2>
 <span class="badge badge-ok">0 Çerez &bull; 0 Harici İzleyici</span>
 </div>
-<?= $barsHtml ?>
+<div class="chart-bars" role="img" aria-label="Günlük görüntülenme grafiği"><?php foreach ($series as $point): ?><div class="chart-col" title="<?= $e($point['stat_date']) ?>: <?= (int) $point['views'] ?> görüntülenme, <?= (int) $point['unique_visitors'] ?> tekil"><div class="chart-track"><div class="chart-fill" style="height:<?= (int) round(($point['views'] / $maxViews) * 100) ?>%"></div></div><span class="chart-label"><?= $e(substr($point['stat_date'], 5)) ?></span></div><?php endforeach ?></div>
 </section>
 
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">En Çok Okunan İçerikler</h2>
 </div>
-<?= $topHtml ?>
+<?php if ($topPages === []): ?>
+<div class="empty-state">Seçilen dönemde henüz okuma verisi yok.</div>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>Sayfa / Yazı</th><th>Görüntülenme</th><th>Tekil</th><th>Ort. Okuma</th></tr></thead><tbody>
+<?php foreach ($topPages as $p): ?>
+<tr><td><strong><?php if ($p['post_title'] !== null): ?><?= $e($p['post_title']) ?><?php else: ?><code><?= $e($p['path']) ?></code><?php endif ?></strong><div class="sub-path"><?= $e($p['path']) ?></div></td><td><strong><?= (int) $p['views'] ?></strong></td><td><?= (int) $p['unique_visitors'] ?></td><td><?= (int) $p['avg_read_seconds'] ?> sn</td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </section>

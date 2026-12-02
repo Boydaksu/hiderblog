@@ -7,7 +7,6 @@ declare(strict_types=1);
  *
  * @var callable(mixed): string $e
  * @var mixed $baseUrl
- * @var mixed $cancelBtn
  * @var mixed $catSel
  * @var mixed $csrf
  * @var mixed $editing
@@ -15,9 +14,11 @@ declare(strict_types=1);
  * @var mixed $formTitle
  * @var mixed $isEdit
  * @var mixed $items
- * @var mixed $langOptions
- * @var mixed $parentOptions
- * @var mixed $tableBody
+ * @var list<string> $locales
+ * @var string $selLang
+ * @var array<int, string> $parentChoices
+ * @var int $selParent
+ * @var list<array<string, mixed>> $rows
  * @var mixed $tagSel
  */
 ?>
@@ -31,13 +32,21 @@ declare(strict_types=1);
 <a href="<?= $e($baseUrl . '?type=tag') ?>" class="btn btn-ghost btn-sm">Etiketler</a>
 </div>
 </div>
-<?= $tableBody ?>
+<?php if ($rows === []): ?>
+<div class="empty-state">Henüz kategori veya etiket eklenmemiş.</div>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>Ad</th><th>Tür</th><th>Dil</th><th>Üst</th><th>Yazı</th><th>İşlemler</th></tr></thead><tbody>
+<?php foreach ($rows as $item): $id = (int) $item['id']; ?>
+<tr><td><strong><?= $e($item['name']) ?></strong><div class="sub-path">/<?= $e($item['lang']) ?>/<?= $e($item['slug']) ?></div></td><td><span class="badge <?= $item['badge'] ?>"><?= $e($item['type_label']) ?></span></td><td><code><?= $e(strtoupper((string) $item['lang'])) ?></code></td><td><?= $e($item['parent_name'] ?? '-') ?></td><td><?= (int) ($item['post_count'] ?? 0) ?></td><td><div class="row-actions"><a href="<?= $e($baseUrl . '?edit=' . $id) ?>" class="btn btn-ghost btn-sm">Düzenle</a><form method="post" action="<?= $e($baseUrl . '/' . $id . '/delete') ?>" style="margin:0" data-confirm="Bu taksonomiyi silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </section>
 
 <aside class="card stack-md">
 <div class="card-header">
 <h3 class="card-title"><?= $e($formTitle) ?></h3>
-<?= $cancelBtn ?>
+<?php if ($isEdit): ?><a href="<?= $e($baseUrl) ?>" class="btn btn-ghost btn-sm">İptal</a><?php endif ?>
 </div>
 
 <form method="post" action="<?= $e($formAction) ?>" class="stack-md">
@@ -51,7 +60,7 @@ declare(strict_types=1);
 </div>
 <div class="field">
 <label for="tax-lang">Dil</label>
-<select id="tax-lang" name="lang"><?= $langOptions ?></select>
+<select id="tax-lang" name="lang"><?php foreach ($locales as $loc): ?><option value="<?= $e($loc) ?>"<?= $selLang === $loc ? ' selected' : '' ?>><?= $e(strtoupper($loc)) ?></option><?php endforeach ?></select>
 </div>
 <div class="field">
 <label for="tax-name">Ad</label>
@@ -63,7 +72,7 @@ declare(strict_types=1);
 </div>
 <div class="field">
 <label for="tax-parent">Üst Kategori</label>
-<select id="tax-parent" name="parent_id"><?= $parentOptions ?></select>
+<select id="tax-parent" name="parent_id"><option value="">Üst Kategori Yok</option><?php foreach ($parentChoices as $cid => $label): ?><option value="<?= (int) $cid ?>"<?= $selParent === $cid ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach ?></select>
 </div>
 <div class="field">
 <label for="tax-desc">Açıklama</label>

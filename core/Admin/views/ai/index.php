@@ -12,10 +12,8 @@ declare(strict_types=1);
  * @var mixed $configuredCount
  * @var mixed $csrf
  * @var mixed $enabledChecked
- * @var mixed $inlineScript
  * @var mixed $providerCards
- * @var mixed $providerOptions
- * @var mixed $statusBadge
+ * @var array<string, string> $providerChoices
  * @var mixed $summary
  * @var mixed $tempVal
  * @var mixed $timeoutVal
@@ -48,7 +46,7 @@ declare(strict_types=1);
 <div class="card-header">
 <h2 class="card-title">BYOK AI Sağlayıcı Ayarları (Gemini / OpenAI / Claude)</h2>
 <div class="row-actions">
-<?= $statusBadge ?>
+<?php if ($summary['is_configured']): ?><span class="badge badge-ok">Hazır (<?= $e($activeProviderLabel) ?>)</span><?php else: ?><span class="badge badge-warn">API Anahtarı Bekleniyor</span><?php endif ?>
 <button type="button" id="ai-test-btn" class="btn btn-ghost btn-sm" data-test-url="<?= $e($baseUrl . '/test') ?>">Bağlantıyı Test Et</button>
 </div>
 </div>
@@ -64,7 +62,7 @@ declare(strict_types=1);
 <div class="grid-2">
 <div class="field">
 <label for="ai-provider">Aktif Sağlayıcı</label>
-<select id="ai-provider" name="ai_provider"><?= $providerOptions ?></select>
+<select id="ai-provider" name="ai_provider"><?php foreach ($providerChoices as $val => $label): ?><option value="<?= $e($val) ?>"<?= $activeProvider === $val ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach ?></select>
 </div>
 <div class="grid-2">
 <div class="field">
@@ -87,4 +85,34 @@ declare(strict_types=1);
 </div>
 </form>
 </section>
-<?= $inlineScript ?>
+<script<?= $view->nonceAttr() ?>>
+document.addEventListener('DOMContentLoaded', () => {
+    const testBtn = document.getElementById('ai-test-btn');
+    const testResult = document.getElementById('ai-test-result');
+    const providerSel = document.getElementById('ai-provider');
+
+    if (testBtn && testResult && window.HiderAdmin) {
+        testBtn.addEventListener('click', async () => {
+            testBtn.disabled = true;
+            testResult.textContent = 'Bağlantı test ediliyor...';
+            try {
+                const res = await window.HiderAdmin.request(testBtn.dataset.testUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ provider: providerSel ? providerSel.value : '' }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    testResult.textContent = 'Hata: ' + (data.error || 'Bağlantı başarısız.');
+                } else {
+                    testResult.textContent = 'Başarılı! ' + data.provider + ' (' + data.model + ') → "' + data.reply + '" (' + data.latency_ms + ' ms)';
+                }
+            } catch {
+                testResult.textContent = 'İstek sırasında ağ hatası oluştu.';
+            } finally {
+                testBtn.disabled = false;
+            }
+        });
+    }
+});
+</script>

@@ -6,22 +6,20 @@ declare(strict_types=1);
  * Admin view (MaintenanceAdminController::index). Values are prepared by the controller.
  *
  * @var callable(mixed): string $e
- * @var mixed $__x0
  * @var mixed $allowAdminsChecked
  * @var mixed $baseUrl
  * @var mixed $csrf
  * @var mixed $enabledChecked
  * @var mixed $previewBoxHtml
- * @var mixed $previewStateBadge
  * @var mixed $status
- * @var mixed $statusBadge
+ * @var bool $isEnabled
  */
 ?>
 <section class="grid-2">
 <article class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">SEO Dostu Bakım Modu (503 Service Unavailable)</h2>
-<?= $statusBadge ?>
+<?php if ($isEnabled): ?><span class="badge badge-warn">Bakım Modu Aktif (503)</span><?php else: ?><span class="badge badge-ok">Site Yayında (200)</span><?php endif ?>
 </div>
 <p style="margin:0;color:var(--fg-muted);font-size:.9rem">Bakım modu açıldığında tüm statik sayfa önbelleği temizlenir; ziyaretçilere ve arama motorlarına <code>HTTP 503</code> + <code>Retry-After</code> + <code>X-Robots-Tag: noindex, nofollow</code> döndürülür.</p>
 
@@ -48,7 +46,12 @@ declare(strict_types=1);
 <article class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Gizli Önizleme Linki</h2>
-<?= $previewStateBadge ?>
+<?php switch ($status['preview_state']):
+    case 'active': ?><span class="badge badge-ok"><?= !empty($status['preview_single_use']) ? 'Tek Kullanımlık Link Hazır' : 'Süreli Link Aktif' ?></span><?php break;
+    case 'consumed': ?><span class="badge badge-warn">Tek Kullanımlık Link Kullanıldı</span><?php break;
+    case 'expired': ?><span class="badge badge-err">Önizleme Süresi Doldu</span><?php break;
+    default: ?><span class="badge badge-neutral">Aktif Önizleme Linki Yok</span><?php
+endswitch ?>
 </div>
 <p style="margin:0;color:var(--fg-muted);font-size:.9rem">Müşterilerinize veya ekip arkadaşlarınıza giriş yapmadan bakımdayken siteyi gösterebilmek için süreli veya tek kullanımlık gizli bir bağlantı üretin.</p>
 
@@ -76,7 +79,7 @@ declare(strict_types=1);
 </article>
 </section>
 
-<script<?= $__x0 ?>>
+<script<?= $view->nonceAttr() ?>>
 (() => {
   const copyBtn = document.querySelector('[data-copy-preview]');
   if (!copyBtn) return;

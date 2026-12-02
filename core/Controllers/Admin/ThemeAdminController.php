@@ -48,44 +48,20 @@ final class ThemeAdminController
             return Response::json(['themes' => $rows, 'active' => $activeSlug]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/themes';
         $csrf = $this->session->csrfToken;
 
-        $cards = '';
+        $themes = [];
         foreach ($discovered as $slug => $manifest) {
-            $isActive = $slug === $activeSlug;
-            $badge = $isActive
-                ? '<span class="badge badge-ok">Aktif Tema</span>'
-                : ($manifest->isChild() ? '<span class="badge badge-neutral">Alt Tema (Child)</span>' : '<span class="badge badge-neutral">Ana Tema</span>');
-
-            $parentInfo = $manifest->parent !== null
-                ? '<div class="sub-path">Ebeveyn Tema: <code>' . $e($manifest->parent) . '</code></div>'
-                : '';
-
-            $action = $isActive
-                ? '<span class="sub-path">Şu anda yayında</span>'
-                : sprintf(
-                    '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-primary btn-sm">Etkinleştir</button></form>',
-                    $e($baseUrl . '/' . $slug . '/activate'),
-                    $e($csrf),
-                );
-
-            $cards .= sprintf(
-                '<article class="card stack-sm">'
-                . '<div class="card-header"><h3 class="card-title">%s <span class="sub-path">v%s</span></h3>%s</div>'
-                . '<p style="margin:0;color:var(--fg-muted);font-size:.88rem">%s</p>'
-                . '%s'
-                . '<div class="row-actions" style="justify-content:space-between;margin-top:.5rem"><span class="sub-path">themes/%s</span>%s</div>'
-                . '</article>',
-                $e($manifest->name),
-                $e($manifest->version),
-                $badge,
-                $e($manifest->description),
-                $parentInfo,
-                $e($slug),
-                $action,
-            );
+            $themes[] = [
+                'slug' => (string) $slug,
+                'name' => $manifest->name,
+                'version' => $manifest->version,
+                'description' => $manifest->description,
+                'parent' => $manifest->parent,
+                'is_child' => $manifest->isChild(),
+                'active' => $slug === $activeSlug,
+            ];
         }
 
         $appearance = $this->themes->appearance();
@@ -99,7 +75,7 @@ final class ThemeAdminController
             static fn(array $l): string => $l['label'] . ' | ' . $l['href'],
             $appearance['footer_links'],
         ));
-        $content = $this->view->template('themes/index', compact('appearance', 'cards', 'discovered', 'colorMode', 'colorModes', 'footerLinksText', 'baseUrl', 'csrf'));
+        $content = $this->view->template('themes/index', compact('appearance', 'baseUrl', 'colorMode', 'colorModes', 'csrf', 'discovered', 'footerLinksText', 'themes'));
 
         return $this->view->render('Temalar', $content, $user, [
             'activeNav' => 'themes',

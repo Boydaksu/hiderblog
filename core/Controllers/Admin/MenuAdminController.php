@@ -41,30 +41,13 @@ final class MenuAdminController
             return Response::json(['items' => $items]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $locales = $this->locales();
-        $rows = '';
         $padded = array_merge($items, array_fill(0, max(3, 6 - count($items)), ['label' => '', 'url' => '', 'lang' => '']));
-        foreach (array_slice($padded, 0, SiteMenu::MAX_ITEMS) as $i => $item) {
-            $langOptions = '<option value="">Tüm diller</option>';
-            foreach ($locales as $loc) {
-                $langOptions .= '<option value="' . $e($loc) . '"' . ($item['lang'] === $loc ? ' selected' : '') . '>' . $e(strtoupper($loc)) . '</option>';
-            }
-            $rows .= sprintf(
-                '<tr><td>%d</td>'
-                . '<td><input name="items[%d][label]" value="%s" maxlength="60" aria-label="Ad %d"></td>'
-                . '<td><input name="items[%d][url]" value="%s" placeholder="/tr/category/php veya https://…" aria-label="Bağlantı %d"></td>'
-                . '<td><select name="items[%d][lang]" aria-label="Dil %d">%s</select></td></tr>',
-                $i + 1,
-                $i, $e($item['label']), $i + 1,
-                $i, $e($item['url']), $i + 1,
-                $i, $i + 1, $langOptions,
-            );
-        }
+        $rows = array_slice($padded, 0, SiteMenu::MAX_ITEMS);
 
         $csrf = $this->session->csrfToken;
         $action = $this->config->adminPath . '/menus';
-        $content = $this->view->template('menus/index', compact('action', 'csrf', 'items', 'rows'));
+        $content = $this->view->template('menus/index', compact('action', 'csrf', 'items', 'locales', 'rows'));
 
         return $this->view->render('Menü', $content, $user, ['activeNav' => 'menus']);
     }

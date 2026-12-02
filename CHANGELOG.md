@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## Yayımlanmamış
+
+- **Admin HTML'i tamamen şablonlarda:** 28 controller'daki satır içi HTML (tablolar, rozetler, seçenek listeleri, sayfalama, satır içi script'ler) `core/Admin/views/` şablonlarına taşındı; controller'lar yalnızca veri hazırlıyor. Her ekranın çıktısı taşıma öncesiyle birebir karşılaştırıldı (`tools/admin_snapshot.php`, 59 ekran). Kural testi: `tests/admin/no_inline_html_test.php`.
+- **Yorum moderasyonu:** durum filtresi (ör. spam) sayfalama bağlantılarında kayboluyordu; düzeltildi ve test eklendi.
+- Admin layout'unda `headExtra` (ham HTML) yerine `scripts` seçeneği (sürümlü, `defer`); kullanılmayan `actions` seçeneği kaldırıldı.
+- Bülten onay/çıkış sonuç sayfası `Response::notice()` içine taşındı (çıktı aynı).
+- `tools/admin_snapshot.php` artık sorgu parametreli ekranları (düzenleme modu, filtreler, içe aktarma işi) ve tablo satırlarını da örnek veriyle kapsıyor; boşluk, saat ve rastgele kimlik farklarını yok sayıyor.
+
 ## 2.3.2 (2026-12-02)
 
 Düzeltme sürümü.

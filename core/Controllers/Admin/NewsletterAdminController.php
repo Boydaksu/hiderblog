@@ -59,18 +59,26 @@ final class NewsletterAdminController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/newsletter';
         $csrf = $this->session->csrfToken;
 
         $driverEnum = MailDriver::fromString((string) $settings['nl_driver']);
-        $subTableHtml = $this->renderSubscribersTable($subscribers['items'], $baseUrl, $csrf);
-        $queueTableHtml = $this->renderQueueTable($queue);
+        $subscriberRows = [];
+        foreach ($subscribers['items'] as $sub) {
+            $st = SubscriberStatus::fromString((string) ($sub['status'] ?? 'pending'));
+            $subscriberRows[] = [
+                'id' => (int) $sub['id'],
+                'email' => (string) $sub['email'],
+                'badge' => $st->badgeClass(),
+                'label' => $st->label(),
+                'created' => substr((string) ($sub['created_at'] ?? ''), 0, 16),
+            ];
+        }
         $settingsCard = $this->authz->can($user, 'settings.manage')
-            ? $this->renderSettingsCard($settings, $baseUrl, $csrf)
+            ? $this->settingsCard($settings, $baseUrl, $csrf)
             : '';
 
-        $content = $this->view->template('newsletter/index', compact('baseUrl', 'csrf', 'driverEnum', 'queueTableHtml', 'search', 'settings', 'settingsCard', 'stats', 'subStatus', 'subTableHtml', 'subscribers', 'user'));
+        $content = $this->view->template('newsletter/index', compact('baseUrl', 'csrf', 'driverEnum', 'queue', 'search', 'settings', 'settingsCard', 'stats', 'subStatus', 'subscriberRows', 'subscribers', 'user'));
 
         return $this->view->render('E-Bülten & Partili SMTP Kuyruğu', $content, $user, [
             'activeNav' => 'newsletter',
@@ -287,98 +295,20 @@ final class NewsletterAdminController
     }
 
     /**
-     * @param list<array<string, mixed>> $items
-     */
-    private function renderSubscribersTable(array $items, string $baseUrl, string $csrf): string
-    {
-        if ($items === []) {
-            return '<div class="empty-state">Bu filtrede abone bulunmuyor.</div>';
-        }
-
-        $e = static fn(string $v): string => Response::escape($v);
-        $rows = '';
-
-        foreach ($items as $sub) {
-            $id = (int) $sub['id'];
-            $st = SubscriberStatus::fromString((string) ($sub['status'] ?? 'pending'));
-            $rows .= sprintf(
-                '<tr><td><strong>%s</strong></td><td><span class="badge %s">%s</span></td><td><span class="sub-path">%s</span></td>'
-                . '<td><div class="row-actions">'
-                . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="status" value="active"><button type="submit" class="btn btn-ghost btn-sm">Aktifleştir</button></form>'
-                . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="status" value="unsubscribed"><button type="submit" class="btn btn-ghost btn-sm">Çıkar</button></form>'
-                . '<form method="post" action="%s" style="margin:0" data-confirm="Bu aboneyi kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
-                . '</div></td></tr>',
-                $e((string) $sub['email']),
-                $e($st->badgeClass()),
-                $e($st->label()),
-                $e(substr((string) ($sub['created_at'] ?? ''), 0, 16)),
-                $e($baseUrl . '/subscribers/' . $id . '/status'),
-                $e($csrf),
-                $e($baseUrl . '/subscribers/' . $id . '/status'),
-                $e($csrf),
-                $e($baseUrl . '/subscribers/' . $id . '/delete'),
-                $e($csrf),
-            );
-        }
-
-        return '<div class="table-wrap"><table class="table-cards"><thead><tr><th>E-Posta</th><th>Durum</th><th>Kayıt Tarihi</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
-    }
-
-    /**
-     * @param list<array<string, mixed>> $queue
-     */
-    private function renderQueueTable(array $queue): string
-    {
-        if ($queue === []) {
-            return '<div class="empty-state">Kuyrukta henüz e-posta kaydı yok.</div>';
-        }
-
-        $e = static fn(string $v): string => Response::escape($v);
-        $rows = '';
-        foreach ($queue as $row) {
-            $st = (string) ($row['status'] ?? 'pending');
-            $cls = match ($st) {
-                'sent' => 'badge-ok',
-                'failed' => 'badge-err',
-                default => 'badge-warn',
-            };
-            $rows .= sprintf(
-                '<tr><td><code>%s</code></td><td>%s</td><td><span class="badge %s">%s</span></td><td>%d</td><td><span class="sub-path">%s</span></td><td><span class="sub-path">%s</span></td></tr>',
-                $e((string) $row['to_email']),
-                $e((string) $row['subject']),
-                $cls,
-                $e($st),
-                (int) ($row['attempts'] ?? 0),
-                $e((string) ($row['scheduled_at'] ?? '')),
-                $e((string) ($row['sent_at'] ?? '—')),
-            );
-        }
-
-        return '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Alıcı</th><th>Konu</th><th>Durum</th><th>Deneme</th><th>Planlanan (UTC)</th><th>Gönderim</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
-    }
-
-    /**
      * @param array<string, mixed> $s
      */
-    private function renderSettingsCard(array $s, string $baseUrl, string $csrf): string
+    private function settingsCard(array $s, string $baseUrl, string $csrf): string
     {
-        $e = static fn(string $v): string => Response::escape($v);
         $enabledChecked = !empty($s['nl_enabled']) ? ' checked' : '';
         $optInChecked = !empty($s['nl_double_optin']) ? ' checked' : '';
         $digestChecked = !empty($s['nl_digest_enabled']) ? ' checked' : '';
 
-        $driverOptions = '';
+        $driverChoices = [];
         foreach (MailDriver::cases() as $drv) {
-            $sel = $s['nl_driver'] === $drv->value ? ' selected' : '';
-            $driverOptions .= sprintf('<option value="%s"%s>%s</option>', $e($drv->value), $sel, $e($drv->label()));
+            $driverChoices[$drv->value] = $drv->label();
         }
+        $encChoices = ['tls' => 'STARTTLS (Port 587)', 'ssl' => 'SSL/TLS (Port 465)', 'none' => 'Şifresiz (Port 25)'];
 
-        $encOptions = '';
-        foreach (['tls' => 'STARTTLS (Port 587)', 'ssl' => 'SSL/TLS (Port 465)', 'none' => 'Şifresiz (Port 25)'] as $ek => $el) {
-            $sel = $s['nl_smtp_encryption'] === $ek ? ' selected' : '';
-            $encOptions .= sprintf('<option value="%s"%s>%s</option>', $e($ek), $sel, $e($el));
-        }
-
-        return $this->view->template('newsletter/render-settings-card', compact('baseUrl', 'csrf', 'digestChecked', 'driverOptions', 'enabledChecked', 'encOptions', 'optInChecked', 's'));
+        return $this->view->template('newsletter/render-settings-card', compact('baseUrl', 'csrf', 'digestChecked', 'driverChoices', 'enabledChecked', 'encChoices', 'optInChecked', 's'));
     }
 }

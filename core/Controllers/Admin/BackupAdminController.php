@@ -158,74 +158,14 @@ final class BackupAdminController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/backups';
         $csrf = $this->session->csrfToken;
-
-        $zipBadge = $this->backups->isZipSupported
-            ? '<span class="badge badge-ok">ZipArchive Aktif</span>'
-            : '<span class="badge badge-err">ZipArchive Eksik</span>';
-
-        $disabledAttr = $this->backups->isZipSupported ? '' : ' disabled';
-
-        $tableHtml = '';
-        if ($items === []) {
-            $tableHtml = '<div class="empty-state">Henüz oluşturulmuş yedek arşivi bulunmuyor.</div>';
-        } else {
-            $rows = '';
-            foreach ($items as $item) {
-                if ($item->encrypted) {
-                    $metaText = '<span class="badge badge-info">Şifreli (.hbenc)</span>';
-                    $actionsHtml = sprintf(
-                        '<div class="row-actions">'
-                        . '<a href="%s" class="btn btn-primary btn-sm">İndir (.hbenc)</a>'
-                        . '<form method="post" action="%s" style="margin:0" data-confirm="Bu şifreli yedeği silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
-                        . '</div>',
-                        $e($baseUrl . '/' . $item->filename . '/download'),
-                        $e($baseUrl . '/' . $item->filename . '/delete'),
-                        $e($csrf),
-                    );
-                } else {
-                    $metaText = sprintf('%d tablo &bull; %d medya dosyası', $item->tableCount, $item->uploadFilesCount);
-                    $actionsHtml = sprintf(
-                        '<div class="row-actions">'
-                        . '<a href="%s" class="btn btn-primary btn-sm">İndir (.zip)</a>'
-                        . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-ghost btn-sm">Doğrula</button></form>'
-                        . '<form method="post" action="%s" style="margin:0" data-confirm="Bu yedek arşivini kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
-                        . '</div>'
-                        . '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:.85rem">Bu yedeğe geri dön…</summary>'
-                        . '<form method="post" action="%s" class="stack-sm" style="margin-top:.4rem"><input type="hidden" name="_csrf" value="%s">'
-                        . '<p style="margin:0;font-size:.82rem;color:var(--fg-muted)">Veritabanının tamamı bu yedekle değiştirilir. Önce mevcut durumun yedeği otomatik alınır.</p>'
-                        . '<label class="checkbox-item"><input type="checkbox" name="with_uploads" value="1" checked><span>Medya dosyalarını da geri yükle (mevcut dosyalar silinmez)</span></label>'
-                        . '<input name="confirm" placeholder="Onay için: GERİ YÜKLE" autocomplete="off" aria-label="Onay ifadesi">'
-                        . '<button type="submit" class="btn btn-danger-ghost btn-sm">Geri yükle</button></form></details>',
-                        $e($baseUrl . '/' . $item->filename . '/download'),
-                        $e($baseUrl . '/' . $item->filename . '/verify'),
-                        $e($csrf),
-                        $e($baseUrl . '/' . $item->filename . '/delete'),
-                        $e($csrf),
-                        $e($baseUrl . '/' . $item->filename . '/restore'),
-                        $e($csrf),
-                    );
-                }
-
-                $rows .= sprintf(
-                    '<tr><td><code>%s</code><div class="sub-path">%s</div></td>'
-                    . '<td>%s</td><td>%s</td>'
-                    . '<td>%s</td></tr>',
-                    $e($item->filename),
-                    $metaText,
-                    $e($item->humanSize()),
-                    $e(substr($item->createdAt, 0, 19)),
-                    $actionsHtml,
-                );
-            }
-            $tableHtml = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Arşiv Dosyası</th><th>Boyut</th><th>Tarih (UTC)</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
-        }
+        $zipSupported = $this->backups->isZipSupported;
+        $disabledAttr = $zipSupported ? '' : ' disabled';
 
         $schedule = $this->backups->scheduleSettings();
         $stepupBanner = $this->view->stepupBanner($this->auth, $baseUrl, 'Yedek oluşturma, indirme, yükleme, silme ve geri yükleme işlemleri için');
-        $content = $this->view->template('backups/index', compact('baseUrl', 'csrf', 'disabledAttr', 'items', 'schedule', 'stepupBanner', 'tableHtml', 'zipBadge'));
+        $content = $this->view->template('backups/index', compact('baseUrl', 'csrf', 'disabledAttr', 'items', 'schedule', 'stepupBanner', 'zipSupported'));
 
         return $this->view->render('Tek Tıkla Yedekleme', $content, $user, [
             'activeNav' => 'backups',

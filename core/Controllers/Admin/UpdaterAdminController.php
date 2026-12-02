@@ -51,7 +51,6 @@ final class UpdaterAdminController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/updates';
         $backupsUrl = $this->config->adminPath . '/backups';
         $csrf = $this->session->csrfToken;
@@ -64,102 +63,21 @@ final class UpdaterAdminController
             ? 'Son kontrol: ' . substr($release->checkedAt, 0, 19) . ' UTC'
             : 'GitHub Releases sorgusu henüz çalıştırılmadı';
 
-        $envBadges = sprintf(
-            '<div class="row-actions">'
-            . '<span class="badge %s">ZipArchive</span>'
-            . '<span class="badge %s">cURL</span>'
-            . '<span class="badge %s">core/ Yazılabilir</span>'
-            . '</div>',
-            $settings['zip_supported'] ? 'badge-ok' : 'badge-err',
-            $settings['curl_supported'] ? 'badge-ok' : 'badge-err',
-            $settings['core_writable'] ? 'badge-ok' : 'badge-err',
-        );
-
         $releaseCardHtml = '';
-        if ($release === null) {
-            $releaseCardHtml = '<div class="empty-state">Henüz sürüm kontrolü yapılmadı. Güncel GitHub Releases sürümünü sorgulamak için <strong>Şimdi Kontrol Et</strong> butonuna tıklayın.</div>';
-        } else {
-            $releaseBadge = $updateAvailable
-                ? '<span class="badge badge-warn">Güncelleme Mevcut</span>'
-                : '<span class="badge badge-ok">En Güncel Sürüm</span>';
-            $shaBadge = $release->sha256 !== null
-                ? '<span class="badge badge-ok">SHA-256 Doğrulamalı</span>'
-                : '<span class="badge badge-neutral">SHA-256 İsteğe Bağlı</span>';
-            $preBadge = $release->prerelease
-                ? '<span class="badge badge-warn">Ön Sürüm (Pre-release)</span>'
-                : '';
-
-            $notesPreview = trim($release->body) !== ''
-                ? '<pre style="margin:0;padding:.85rem;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-size:.84rem;white-space:pre-wrap;max-height:240px;overflow:auto">' . $e($release->body) . '</pre>'
-                : '<p style="margin:0;color:var(--fg-muted);font-size:.88rem">Bu sürüm için sürüm notu girilmemiş.</p>';
-
-            $releaseLink = $release->htmlUrl !== ''
-                ? sprintf('<a href="%s" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">GitHub Sürüm Sayfası &rarr;</a>', $e($release->htmlUrl))
-                : '';
-
+        if ($release !== null) {
             $applyDisabled = (!$ready || !$updateAvailable) ? ' disabled' : '';
-            $applyForm = sprintf(
-                '<form id="updater-apply-form" method="post" action="%s" style="margin:0">'
-                . '<input type="hidden" name="_csrf" value="%s">'
-                . '<button type="submit" class="btn btn-primary"%s>Yedekle ve v%s Sürümüne Güncelle</button>'
-                . '</form>'
-                . '<script%s>document.getElementById("updater-apply-form")?.addEventListener("submit",function(e){if(!window.confirm("Önce otomatik tam yedek alınacak ve yalnızca core/ dizini güncellenecek. Devam edilsin mi?")){e.preventDefault();}});</script>',
-                $e($baseUrl . '/apply'),
-                $e($csrf),
-                $applyDisabled,
-                $e($release->version),
-                $this->view->nonceAttr(),
-            );
-
-            $releaseCardHtml = $this->view->template('updates/index-release-card-html', compact('applyForm', 'notesPreview', 'preBadge', 'release', 'releaseBadge', 'releaseLink', 'shaBadge'));
+            $releaseCardHtml = $this->view->template('updates/index-release-card-html', compact('applyDisabled', 'baseUrl', 'csrf', 'release', 'updateAvailable'));
         }
 
         $stableSelected = $settings['channel'] === 'stable' ? ' selected' : '';
         $preSelected = $settings['channel'] === 'prerelease' ? ' selected' : '';
         $autoChecked = $settings['auto_check'] ? ' checked' : '';
-        $tokenStatus = $settings['has_token']
-            ? '<span class="badge badge-ok">Kayıtlı (AES-256-GCM Şifreli)</span>'
-            : '<span class="badge badge-neutral">Tanımlı Değil (Anonim 60 istek/saat)</span>';
-        $clearTokenHtml = $settings['has_token']
-            ? '<label class="checkbox-item"><input type="checkbox" name="clear_github_token" value="1"><span>Kayıtlı GitHub erişim anahtarını temizle</span></label>'
-            : '';
-
-        $historyHtml = '';
-        if ($history === []) {
-            $historyHtml = '<div class="empty-state">Henüz kaydedilmiş bir güncelleme geçmişi bulunmuyor.</div>';
-        } else {
-            $rows = '';
-            foreach ($history as $item) {
-                $ok = !empty($item['success']);
-                $rolledBack = !empty($item['rolled_back']);
-                $badge = $ok
-                    ? '<span class="badge badge-ok">Başarılı</span>'
-                    : ($rolledBack ? '<span class="badge badge-warn">Geri Alındı</span>' : '<span class="badge badge-err">Hata</span>');
-                $backupFile = is_string($item['backup_filename'] ?? null) ? $item['backup_filename'] : '';
-                $backupCell = $backupFile !== ''
-                    ? sprintf('<a href="%s"><code>%s</code></a>', $e($backupsUrl . '/' . $backupFile . '/download'), $e($backupFile))
-                    : '&mdash;';
-                $rows .= sprintf(
-                    '<tr><td><code>v%s</code> &rarr; <code>v%s</code></td><td>%s</td><td>%d dosya</td><td>%s</td><td>%s</td></tr>',
-                    $e((string) ($item['previous_version'] ?? '')),
-                    $e((string) ($item['target_version'] ?? '')),
-                    $badge,
-                    (int) ($item['files_updated'] ?? 0),
-                    $backupCell,
-                    $e(substr((string) ($item['completed_at'] ?? ''), 0, 19)),
-                );
-            }
-            $historyHtml = '<div class="table-wrap"><table><thead><tr><th>Sürüm Geçişi</th><th>Durum</th><th>Güncellenen</th><th>Ön Yedek</th><th>Tarih (UTC)</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
-        }
-
         $safety = SafetyFlags::fromConfig($this->config);
-        $safetyBanner = (!$safety->unsignedUpdatesAllowed() || !$safety->outboundHttpAllowed())
-            ? '<div class="alert alert-warn"><strong>Güvenlik Kısıtı (R00.03):</strong> İmzasız tek tık çekirdek güncellemesi (<code>R02.04 / SEC-08</code> Ed25519 imza doğrulaması eklenene kadar) ve dış ağ sürüm kontrolü (<code>R02.01 / SEC-12</code>) geçici olarak kapalıdır. Geçmiş ve depo ayarları korunmaktadır.</div>'
-            : '';
+        $safetyLocked = !$safety->unsignedUpdatesAllowed() || !$safety->outboundHttpAllowed();
 
         $stepupBanner = $this->view->stepupBanner($this->auth, $baseUrl, 'Çekirdek güncelleme uygulaması için');
 
-        $content = $this->view->template('updates/index', compact('autoChecked', 'baseUrl', 'clearTokenHtml', 'csrf', 'envBadges', 'historyHtml', 'preSelected', 'ready', 'releaseCardHtml', 'safetyBanner', 'settings', 'stableSelected', 'statusSub', 'statusText', 'stepupBanner', 'tokenStatus'));
+        $content = $this->view->template('updates/index', compact('autoChecked', 'backupsUrl', 'baseUrl', 'csrf', 'history', 'preSelected', 'ready', 'releaseCardHtml', 'safetyLocked', 'settings', 'stableSelected', 'statusSub', 'statusText', 'stepupBanner'));
 
         return $this->view->render('Tek Tık Güncelleyici', $content, $user, [
             'activeNav' => 'updates',

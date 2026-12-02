@@ -8,7 +8,8 @@ declare(strict_types=1);
  * @var callable(mixed): string $e
  * @var mixed $autoCloakChecked
  * @var mixed $baseUrl
- * @var mixed $codeOptions
+ * @var array<int, string> $codeChoices
+ * @var int $selectedCode
  * @var mixed $csrf
  * @var mixed $disclosureChecked
  * @var mixed $enabledChecked
@@ -36,7 +37,7 @@ declare(strict_types=1);
 </div>
 <div class="field">
 <label for="aff-code">HTTP Yönlendirme Kodu</label>
-<select id="aff-code" name="affiliate_redirect_code"><?= $codeOptions ?></select>
+<select id="aff-code" name="affiliate_redirect_code"><?php foreach ($codeChoices as $val => $label): ?><option value="<?= (int) $val ?>"<?= $val === $selectedCode ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach ?></select>
 </div>
 </div>
 <label class="checkbox-item">

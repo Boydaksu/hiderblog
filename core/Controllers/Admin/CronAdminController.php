@@ -50,52 +50,39 @@ final class CronAdminController
         return Response::redirect($this->config->adminPath . '/cron#jobs', HttpStatus::SEE_OTHER);
     }
 
-    private function jobsCard(string $csrf): string
+    /**
+     * @return ?array{stats: array<string, int>, recent: list<array<string, mixed>>}
+     */
+    private function queueSummary(): ?array
     {
         if ($this->jobs === null || $this->db === null || !$this->db->tableExists('jobs')) {
-            return '';
+            return null;
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
-        $st = $this->jobs->stats();
-        $rows = '';
+        $recent = [];
         foreach ($this->jobs->recent(null, 15) as $job) {
             $status = (string) $job['status'];
-            $badge = match ($status) {
-                JobQueue::DONE => 'badge-ok',
-                JobQueue::DEAD => 'badge-err',
-                JobQueue::RUNNING => 'badge-warn',
-                default => 'badge-neutral',
-            };
-            $retry = $status === JobQueue::DEAD
-                ? '<form method="post" action="' . $e($this->config->adminPath . '/cron/jobs/' . (int) $job['id'] . '/retry') . '" style="margin:0"><input type="hidden" name="_csrf" value="' . $e($csrf) . '"><button type="submit" class="btn btn-ghost btn-sm">Tekrar dene</button></form>'
-                : '';
-            $rows .= sprintf(
-                '<tr><td>#%d</td><td><code>%s</code></td><td><span class="badge %s">%s</span></td><td>%d/%d</td><td>%s</td><td style="max-width:28ch;overflow:hidden;text-overflow:ellipsis">%s</td><td>%s</td></tr>',
-                (int) $job['id'],
-                $e((string) $job['type']),
-                $badge,
-                $e($status),
-                (int) $job['attempts'],
-                (int) $job['max_attempts'],
-                $e(substr((string) $job['created_at'], 0, 16)),
-                $e((string) ($job['last_error'] ?? '')),
-                $retry,
-            );
+            $recent[] = [
+                ...$job,
+                'badge' => match ($status) {
+                    JobQueue::DONE => 'badge-ok',
+                    JobQueue::DEAD => 'badge-err',
+                    JobQueue::RUNNING => 'badge-warn',
+                    default => 'badge-neutral',
+                },
+                'retryable' => $status === JobQueue::DEAD,
+            ];
         }
-        $table = $rows === ''
-            ? '<div class="empty-state">Kuyrukta iş yok.</div>'
-            : '<div class="table-wrap"><table class="table-cards"><thead><tr><th>#</th><th>Tür</th><th>Durum</th><th>Deneme</th><th>Oluşturma (UTC)</th><th>Son hata</th><th></th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+        $stats = $this->jobs->stats();
 
-        return sprintf(
-            '<section class="card stack-md" id="jobs"><div class="card-header"><h2 class="card-title">Arka Plan İşleri</h2>'
-            . '<div class="chip-row"><span class="badge badge-neutral">%d bekliyor</span><span class="badge badge-warn">%d çalışıyor</span><span class="badge badge-err">%d kalıcı hata</span></div></div>'
-            . '<p style="margin:0;color:var(--fg-muted);font-size:.88rem">İşler <code>process_jobs</code> cron görevi ile çalışır. Gerçek bir CLI cron tanımlıysa büyük işler çok daha hızlı biter.</p>%s</section>',
-            $st[JobQueue::QUEUED] ?? 0,
-            $st[JobQueue::RUNNING] ?? 0,
-            $st[JobQueue::DEAD] ?? 0,
-            $table,
-        );
+        return [
+            'stats' => [
+                'queued' => (int) ($stats[JobQueue::QUEUED] ?? 0),
+                'running' => (int) ($stats[JobQueue::RUNNING] ?? 0),
+                'dead' => (int) ($stats[JobQueue::DEAD] ?? 0),
+            ],
+            'recent' => $recent,
+        ];
     }
 
     /**
@@ -134,7 +121,6 @@ final class CronAdminController
             return Response::json($status);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/cron';
         $csrf = $this->session->csrfToken;
 
@@ -142,9 +128,6 @@ final class CronAdminController
             ? gmdate('Y-m-d H:i:s', $status['last_tick_at']) . ' UTC'
             : 'Henüz çalışmadı';
         $pseudoChecked = $status['pseudo_enabled'] ? ' checked' : '';
-        $pseudoBadge = $status['pseudo_enabled']
-            ? '<span class="badge badge-ok">Aktif (' . (int) $status['pseudo_interval'] . ' sn)</span>'
-            : '<span class="badge badge-neutral">Kapalı (Sadece CLI/Webhook)</span>';
 
         $cliCommand = sprintf('* * * * * %s %s/cron.php >/dev/null 2>&1', PHP_BINARY ?: '/usr/bin/php', $this->config->basePath);
         $siteUrl = rtrim($this->config->string('app.url', ''), '/');
@@ -152,61 +135,27 @@ final class CronAdminController
 
         $health = is_array($status['health'] ?? null) ? $status['health'] : ['status' => 'healthy', 'warnings' => []];
         $healthWarnings = is_array($health['warnings'] ?? null) ? $health['warnings'] : [];
-        $healthBannerHtml = '';
-        if ($healthWarnings !== []) {
-            $itemsHtml = implode('', array_map(static fn(string $w): string => '<li>' . $e($w) . '</li>', $healthWarnings));
-            $healthBannerHtml = '<div class="alert alert-warn" role="status"><div><strong>Cron Sağlık Uyarısı (Trafiksiz Garanti Yok):</strong><ul style="margin:.35rem 0 0;padding-left:1.2rem">' . $itemsHtml . '</ul></div></div>';
-        } else {
-            $healthBannerHtml = '<div class="alert alert-ok" role="status"><strong>Cron Sağlık Durumu Sağlıklı:</strong> Gerçek CLI / Webhook cron aktif çalışıyor.</div>';
-        }
 
-        $jobRows = '';
+        $jobs = [];
         foreach ($status['jobs'] as $job) {
             $st = (string) $job['last_status'];
-            $badgeCls = match ($st) {
-                'ok' => 'badge-ok',
-                'error' => 'badge-err',
-                default => 'badge-neutral',
-            };
-            $lastRun = $job['last_run_at'] > 0 ? gmdate('Y-m-d H:i:s', (int) $job['last_run_at']) : '—';
-            $intervalLabel = $job['interval'] >= 3600
-                ? sprintf('%d saat', intdiv((int) $job['interval'], 3600))
-                : sprintf('%d dk', max(1, intdiv((int) $job['interval'], 60)));
-
-            $detail = $job['last_error'] !== null
-                ? '<span style="color:var(--err)">' . $e((string) $job['last_error']) . '</span>'
-                : $e((string) $job['last_summary']);
-
-            $jobRows .= sprintf(
-                '<tr>'
-                . '<td><strong>%s</strong><div class="sub-path"><code>%s</code> &bull; %s</div></td>'
-                . '<td>%s</td>'
-                . '<td><span class="badge %s">%s</span><div class="sub-path">%s (%.1f ms)</div></td>'
-                . '<td>%s</td>'
-                . '<td><form method="post" action="%s" style="margin:0">'
-                . '<input type="hidden" name="_csrf" value="%s">'
-                . '<input type="hidden" name="job" value="%s">'
-                . '<input type="hidden" name="force" value="1">'
-                . '<button type="submit" class="btn btn-ghost btn-sm">Çalıştır</button>'
-                . '</form></td></tr>',
-                $e((string) $job['label']),
-                $e((string) $job['name']),
-                $e((string) $job['description']),
-                $e($intervalLabel),
-                $badgeCls,
-                $e($st),
-                $e($lastRun),
-                (float) $job['last_duration_ms'],
-                $detail,
-                $e($baseUrl . '/run'),
-                $e($csrf),
-                $e((string) $job['name']),
-            );
+            $jobs[] = [
+                ...$job,
+                'badge' => match ($st) {
+                    'ok' => 'badge-ok',
+                    'error' => 'badge-err',
+                    default => 'badge-neutral',
+                },
+                'last_run' => $job['last_run_at'] > 0 ? gmdate('Y-m-d H:i:s', (int) $job['last_run_at']) : '—',
+                'interval_label' => $job['interval'] >= 3600
+                    ? sprintf('%d saat', intdiv((int) $job['interval'], 3600))
+                    : sprintf('%d dk', max(1, intdiv((int) $job['interval'], 60))),
+            ];
         }
 
-        $content = $this->view->template('cron/index', compact('baseUrl', 'cliCommand', 'csrf', 'healthBannerHtml', 'jobRows', 'lastTickText', 'pseudoBadge', 'pseudoChecked', 'status', 'webhookUrl'));
+        $queue = $this->queueSummary();
 
-        $content .= $this->jobsCard($this->session->csrfToken);
+        $content = $this->view->template('cron/index', compact('baseUrl', 'cliCommand', 'csrf', 'healthWarnings', 'jobs', 'lastTickText', 'pseudoChecked', 'queue', 'status', 'webhookUrl'));
 
         return $this->view->render('Hibrit Cron Sistemi', $content, $user, [
             'activeNav' => 'cron',

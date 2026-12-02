@@ -50,33 +50,9 @@ final class AuditAdminController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/audit-logs';
         $csrf = $this->session->csrfToken;
         $summary = $result['summary'];
-
-        $actionOptions = '<option value="">Tüm Aksiyonlar</option>';
-        foreach ($result['distinct_actions'] as $act) {
-            $sel = $filters['action'] === $act ? ' selected' : '';
-            $actionOptions .= '<option value="' . $e($act) . '"' . $sel . '>' . $e($act) . '</option>';
-        }
-
-        $entityOptions = '<option value="">Tüm Varlıklar</option>';
-        foreach ($result['distinct_entities'] as $ent) {
-            $sel = $filters['entity_type'] === $ent ? ' selected' : '';
-            $entityOptions .= '<option value="' . $e($ent) . '"' . $sel . '>' . $e($ent) . '</option>';
-        }
-
-        $userOptions = '<option value="">Tüm Kullanıcılar</option>';
-        $sysSel = $filters['user_id'] === 'system' ? ' selected' : '';
-        $userOptions .= '<option value="system"' . $sysSel . '>Sistem / Misafir / API</option>';
-        foreach ($result['users'] as $actor) {
-            $uidStr = (string) $actor['id'];
-            $sel = $filters['user_id'] === $uidStr ? ' selected' : '';
-            $userOptions .= '<option value="' . $e($uidStr) . '"' . $sel . '>'
-                . $e($actor['display_name'] . ' (@' . $actor['username'] . ')')
-                . '</option>';
-        }
 
         $prefixChoices = [
             '' => 'Tüm Kategoriler',
@@ -89,96 +65,34 @@ final class AuditAdminController
             'ai,newsletter,webhook,api_token,api' => 'Otomasyon & API',
             'sqlite,backup,migration' => 'Veritabanı & Yedek',
         ];
-        $prefixOptions = '';
-        foreach ($prefixChoices as $val => $label) {
-            $sel = $filters['prefix'] === $val ? ' selected' : '';
-            $prefixOptions .= '<option value="' . $e($val) . '"' . $sel . '>' . $e($label) . '</option>';
-        }
 
-        $rowsHtml = '<div class="empty-state">Seçilen kriterlere uygun denetim kaydı bulunamadı.</div>';
-        if ($result['items'] !== []) {
-            $tr = '';
-            foreach ($result['items'] as $item) {
-                $sevClass = match ($item['severity']) {
+        $items = [];
+        foreach ($result['items'] as $item) {
+            $detailsJson = (string) $item['details_json'];
+            $items[] = [
+                ...$item,
+                'sev_class' => match ($item['severity']) {
                     'critical' => 'badge-err',
                     'warning' => 'badge-warn',
                     default => 'badge-neutral',
-                };
-                $sevLabel = match ($item['severity']) {
+                },
+                'sev_label' => match ($item['severity']) {
                     'critical' => 'Kritik',
                     'warning' => 'Uyarı',
                     default => 'Bilgi',
-                };
-
-                $actorHtml = $item['actor_display_name'] !== null
-                    ? '<strong>' . $e((string) $item['actor_display_name']) . '</strong><div class="muted" style="font-size:.76rem">@' . $e((string) $item['actor_username']) . ' &bull; ' . $e((string) ($item['actor_role'] ?? '')) . '</div>'
-                    : ($item['user_id'] !== null
-                        ? '<span>Kullanıcı #' . (int) $item['user_id'] . '</span>'
-                        : '<span class="muted">Sistem / API / Misafir</span>');
-
-                $entityHtml = $item['entity_type'] !== null && $item['entity_type'] !== ''
-                    ? '<code>' . $e((string) $item['entity_type']) . ($item['entity_id'] !== null ? ' #' . (int) $item['entity_id'] : '') . '</code>'
-                    : '<span class="muted">&mdash;</span>';
-
-                $detailsJson = (string) $item['details_json'];
-                $corrId = trim((string) ($item['correlation_id'] ?? ''));
-                $corrBadge = $corrId !== ''
-                    ? '<div class="muted" style="font-size:.73rem;margin-top:.15rem">CID: <code>' . $e($corrId) . '</code></div>'
-                    : '';
-                $detailsHtml = $detailsJson === '{}' || $detailsJson === '[]'
-                    ? '<span class="muted">&mdash;</span>' . $corrBadge
-                    : '<details><summary style="cursor:pointer;font-size:.82rem">Detay (' . mb_strlen($detailsJson) . ' B)</summary><pre style="margin:.35rem 0 0;padding:.45rem;font-size:.74rem;max-width:340px;overflow:auto;background:var(--bg);border:1px solid var(--border);border-radius:6px">' . $e($detailsJson) . '</pre></details>' . $corrBadge;
-
-                $tr .= sprintf(
-                    '<tr>'
-                    . '<td style="white-space:nowrap;font-size:.82rem">%s</td>'
-                    . '<td>%s</td>'
-                    . '<td><div class="chip-row" style="gap:.35rem"><span class="badge %s">%s</span><span class="badge badge-neutral">%s</span></div><div style="margin-top:.2rem"><strong>%s</strong> <code style="font-size:.75rem">%s</code></div></td>'
-                    . '<td>%s</td>'
-                    . '<td>%s</td>'
-                    . '<td style="white-space:nowrap"><code>%s</code></td>'
-                    . '</tr>',
-                    $e((string) $item['created_at']),
-                    $actorHtml,
-                    $sevClass,
-                    $sevLabel,
-                    $e((string) $item['category']),
-                    $e((string) $item['label']),
-                    $e((string) $item['action']),
-                    $entityHtml,
-                    $detailsHtml,
-                    $e((string) $item['ip_address']),
-                );
-            }
-
-            $rowsHtml = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Tarih (UTC)</th><th>Yapan</th><th>Kategori &amp; İşlem</th><th>Varlık</th><th>Detaylar</th><th>IP Adresi</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
+                },
+                'details' => $detailsJson === '{}' || $detailsJson === '[]' ? '' : $detailsJson,
+                'correlation' => trim((string) ($item['correlation_id'] ?? '')),
+            ];
         }
 
-        // Export & Pagination query params
         $activeQuery = array_filter($filters, static fn(string $v): bool => $v !== '');
         $exportCsvHref = $baseUrl . '/export?' . http_build_query([...$activeQuery, 'format' => 'csv']);
         $exportJsonHref = $baseUrl . '/export?' . http_build_query([...$activeQuery, 'format' => 'json']);
+        $prevHref = $result['page'] > 1 ? $baseUrl . '?' . http_build_query([...$activeQuery, 'page' => $result['page'] - 1]) : null;
+        $nextHref = $result['page'] < $result['total_pages'] ? $baseUrl . '?' . http_build_query([...$activeQuery, 'page' => $result['page'] + 1]) : null;
 
-        $paginationHtml = '';
-        if ($result['total_pages'] > 1) {
-            $prevPage = max(1, $result['page'] - 1);
-            $nextPage = min($result['total_pages'], $result['page'] + 1);
-            $prevHref = $baseUrl . '?' . http_build_query([...$activeQuery, 'page' => $prevPage]);
-            $nextHref = $baseUrl . '?' . http_build_query([...$activeQuery, 'page' => $nextPage]);
-            $paginationHtml = '<div class="chip-row" style="justify-content:space-between;align-items:center">'
-                . '<span class="muted">Sayfa ' . $result['page'] . ' / ' . $result['total_pages'] . ' (Toplam ' . $result['total'] . ' kayıt)</span>'
-                . '<div class="chip-row">'
-                . ($result['page'] > 1 ? '<a href="' . $e($prevHref) . '" class="btn btn-ghost btn-sm">&larr; Önceki</a>' : '')
-                . ($result['page'] < $result['total_pages'] ? '<a href="' . $e($nextHref) . '" class="btn btn-ghost btn-sm">Sonraki &rarr;</a>' : '')
-                . '</div></div>';
-        }
-
-        $policyNoteHtml = '<div class="alert alert-warn" role="status">'
-            . '<strong>Append-Only Politika (WORM Değildir):</strong> '
-            . $e($policy['statement'])
-            . '</div>';
-
-        $content = $this->view->template('audit/index', compact('actionOptions', 'baseUrl', 'csrf', 'entityOptions', 'exportCsvHref', 'exportJsonHref', 'filters', 'paginationHtml', 'policyNoteHtml', 'prefixOptions', 'result', 'retentionDays', 'rowsHtml', 'summary', 'userOptions'));
+        $content = $this->view->template('audit/index', compact('baseUrl', 'csrf', 'exportCsvHref', 'exportJsonHref', 'filters', 'items', 'nextHref', 'policy', 'prefixChoices', 'prevHref', 'result', 'retentionDays', 'summary'));
 
         return $this->view->render('Denetim Günlüğü (Audit Log)', $content, $user, [
             'activeNav' => 'audit',

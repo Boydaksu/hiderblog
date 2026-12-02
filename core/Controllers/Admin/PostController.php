@@ -795,7 +795,8 @@ final class PostController
             'filters' => ['q' => $searchFilter, 'lang' => $langFilter, 'status' => $statusFilter],
             'total' => (int) $listing['total'],
             'rows' => $rows,
-            'paginationHtml' => $this->renderPagination($baseUrl, $listing, ['status' => $statusFilter, 'lang' => $langFilter, 'q' => $searchFilter]),
+            'pageLinks' => $this->pageLinks($baseUrl, $listing, ['status' => $statusFilter, 'lang' => $langFilter, 'q' => $searchFilter]),
+            'currentPage' => (int) $listing['current_page'],
         ], $user, ['activeNav' => $segment]);
     }
 
@@ -819,7 +820,6 @@ final class PostController
         $baseUrl = $this->config->adminPath . '/' . $segment;
         $csrf = $this->session->csrfToken;
         $locales = $this->configuredLocales();
-        $e = static fn(string $v): string => Response::escape($v);
 
         // Translation pairing context when creating a sibling translation (?translate_from=ID&lang=en)
         $translateFromId = (int) ($request->queryParam('translate_from') ?? ($post['translate_from'] ?? 0));
@@ -872,13 +872,7 @@ final class PostController
         $formAction = $isEdit ? $baseUrl . '/' . $postId : $baseUrl;
         $heading = $isEdit ? $type->label() . ' Düzenle' : 'Yeni ' . $type->label();
 
-        $langOptions = '';
-        foreach ($locales as $loc) {
-            $sel = $defaultLang === $loc ? ' selected' : '';
-            $langOptions .= '<option value="' . $e($loc) . '"' . $sel . '>' . $e(strtoupper($loc)) . '</option>';
-        }
-
-        $statusOptions = '';
+        $statusChoices = [];
         foreach (PostStatus::cases() as $st) {
             if ($st === PostStatus::TRASH && !$isEdit) {
                 continue;
@@ -886,225 +880,75 @@ final class PostController
             if (!$this->policy->can($user, 'post.publish') && in_array($st, [PostStatus::PUBLISHED, PostStatus::SCHEDULED, PostStatus::TRASH], true)) {
                 continue;
             }
-            $sel = $statusVal === $st->value ? ' selected' : '';
-            $statusOptions .= '<option value="' . $e($st->value) . '"' . $sel . '>' . $e($st->label()) . '</option>';
-        }
-
-        $formatOptions = '';
-        foreach (['markdown' => 'Markdown', 'html' => 'Saf HTML', 'blocks' => 'Bloklar'] as $fk => $fl) {
-            $sel = $formatVal === $fk ? ' selected' : '';
-            $formatOptions .= '<option value="' . $e($fk) . '"' . $sel . '>' . $e($fl) . '</option>';
-        }
-
-        $schemaOptions = '';
-        foreach (['Article', 'HowTo', 'FAQPage', 'NewsArticle'] as $sc) {
-            $sel = $schemaVal === $sc ? ' selected' : '';
-            $schemaOptions .= '<option value="' . $e($sc) . '"' . $sel . '>' . $e($sc) . '</option>';
+            $statusChoices[$st->value] = $st->label();
         }
 
         $noindexChecked = (int) ($post['robots_noindex'] ?? 0) === 1 ? ' checked' : '';
-        $lockOptions = '';
+        $lockChoices = [];
         foreach (LockType::cases() as $lt) {
-            $sel = $lockTypeVal === $lt->value ? ' selected' : '';
-            $lockOptions .= '<option value="' . $e($lt->value) . '"' . $sel . '>' . $e($lt->label()) . '</option>';
+            $lockChoices[$lt->value] = $lt->label();
         }
-
         // Paywall module frozen: hide lock controls. Existing locks stay enforced (ContentAccessPolicy)
         // and are preserved on save because lock_type is simply not posted.
         $paywallOn = $this->modules?->enabled('paywall') ?? true;
-        if ($paywallOn) {
-            $paywallToolbarBtn = '<button type="button" data-md-action="paywall" title="İçerik kilidi kesim noktası ([paywall])">Kilit Kesimi</button>';
-            $lockCardHtml = '<div class="card stack-md">'
-                . '<h3 class="card-title">İçerik Kilidi (Lead &amp; Paywall)</h3>'
-                . '<div class="field"><label for="post-lock-type">Erişim Kuralı</label>'
-                . '<select id="post-lock-type" name="lock_type">' . $lockOptions . '</select></div>'
-                . '<p style="margin:0;font-size:.82rem;color:var(--fg-muted)">İçerikte <code>[paywall]</code> satırı kullanarak kilidin başlayacağı noktayı belirleyebilir veya boş bırakarak otomatik paragraf kesimini kullanabilirsiniz.</p>'
-                . '</div>';
-        } else {
-            $paywallToolbarBtn = '';
-            $lockCardHtml = $lockTypeVal === LockType::NONE->value
-                ? ''
-                : '<div class="card stack-sm"><h3 class="card-title">İçerik Kilidi</h3>'
-                    . '<p style="margin:0;font-size:.82rem;color:var(--fg-muted)">Bu içerikte bir erişim kilidi tanımlı (' . $e(LockType::fromString($lockTypeVal)->label()) . '). İçerik Kilidi modülü kapalı olduğu için buradan değiştirilemez; kilit korunmaya devam eder.</p></div>';
-        }
+        $lockLabel = LockType::fromString($lockTypeVal)->label();
+        $hasLock = $lockTypeVal !== LockType::NONE->value;
 
-        // Category & Tag checkboxes
-        $allCategories = $this->taxonomies->list(TaxonomyType::CATEGORY);
-        $allTags = $this->taxonomies->list(TaxonomyType::TAG);
-
-        $catCheckboxes = $this->renderTaxonomyCheckboxes($allCategories, $selectedTaxIds, 'Henüz kategori yok.');
-        $tagCheckboxes = $this->renderTaxonomyCheckboxes($allTags, $selectedTaxIds, 'Henüz etiket yok.');
-
-        // Translation Banner / Panel
-        $i18nCardHtml = '';
-        if ($sourcePost !== null) {
-            $i18nCardHtml = '<div class="card"><div class="card-header"><h3 class="card-title">Çoklu Dil Çeviri Bağlantısı</h3></div>'
-                . '<p style="margin:0;font-size:.88rem;color:var(--fg-muted)">Bu ' . $e(mb_strtolower($type->label()))
-                . ', <strong>' . $e((string) $sourcePost['title']) . '</strong> (<code>' . $e(strtoupper((string) $sourcePost['lang'])) . '</code>) içeriğinin çevirisi olarak eşleştirilecek.</p>'
-                . '<input type="hidden" name="translate_from" value="' . (int) $sourcePost['id'] . '"></div>';
-        } elseif ($isEdit) {
-            $translations = $this->filterVisibleTranslations($user, $post['translations'] ?? []);
-            $transList = '<div class="stack-sm">';
-            foreach ($locales as $loc) {
-                if (isset($translations[$loc])) {
-                    $t = $translations[$loc];
-                    $tId = (int) $t['id'];
-                    $label = $tId === $postId ? ' (Mevcut)' : '';
-                    $transList .= '<div class="rev-item"><span><strong>' . $e(strtoupper($loc)) . '</strong> &mdash; ' . $e((string) $t['title']) . $label . '</span>'
-                        . '<a href="' . $e($baseUrl . '/' . $tId . '/edit') . '" class="btn btn-ghost btn-sm">Aç</a></div>';
-                } else {
-                    $transList .= '<div class="rev-item"><span><strong>' . $e(strtoupper($loc)) . '</strong> &mdash; Çeviri yok</span>'
-                        . '<a href="' . $e($baseUrl . '/create?translate_from=' . $postId . '&lang=' . rawurlencode($loc)) . '" class="btn btn-primary btn-sm">+ Ekle</a></div>';
-                }
-            }
-            $transList .= '</div>';
-            $i18nCardHtml = '<div class="card"><div class="card-header"><h3 class="card-title">Çeviriler (i18n)</h3></div>' . $transList . '</div>';
-        }
-
-        // Revisions card (rendered outside main <form> to avoid nested <form> HTML error!)
-        $revisionsHtml = '';
-        if ($isEdit) {
-            $revs = $this->posts->revisions($postId, 30);
-            if ($revs === []) {
-                $revsBody = '<div class="empty-state">Henüz revizyon yok. Her kayıtta önceki sürüm burada saklanır.</div>';
-            } else {
-                $revsBody = '<div class="stack-sm">';
-                foreach ($revs as $rev) {
-                    $revId = (int) $rev['id'];
-                    $reasonLabel = match ((string) ($rev['reason'] ?? '')) {
-                        'before_restore' => ' &bull; geri yüklemeden önceki hal',
-                        default => '',
-                    };
-                    $revsBody .= sprintf(
-                        '<div class="rev-item"><div><strong>%s</strong><div class="sub-path">%s &bull; %s' . $reasonLabel . '</div></div>'
-                        . '<div class="row-actions">'
-                        . '<button type="button" class="btn btn-ghost btn-sm" data-rev-diff-url="%s">Farkı Gör</button>'
-                        . '<form method="post" action="%s" style="margin:0" data-confirm="Bu revizyonu geri yüklemek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s">'
-                        . '<button type="submit" class="btn btn-ghost btn-sm">Geri Yükle</button></form>'
-                        . '</div></div>',
-                        $e((string) $rev['title']),
-                        $e((string) ($rev['author_name'] ?? 'Sistem')),
-                        $e((string) ($rev['created_at'] ?? '')),
-                        $e($baseUrl . '/' . $postId . '/revisions/' . $revId . '/diff'),
-                        $e($baseUrl . '/' . $postId . '/revisions/' . $revId . '/restore'),
-                        $e($csrf),
-                    );
-                }
-                $revsBody .= '</div>';
-            }
-
-            $revisionsHtml = '<section class="card"><div class="card-header"><h2 class="card-title">Revizyon Geçmişi</h2><span class="badge badge-neutral">' . count($revs) . '</span></div>' . $revsBody . '</section>';
-        }
+        $translations = ($sourcePost === null && $isEdit) ? $this->filterVisibleTranslations($user, $post['translations'] ?? []) : [];
+        // Revisions card is rendered outside the main <form> (no nested forms).
+        $revisions = $isEdit ? $this->posts->revisions($postId, 30) : null;
 
         // Optimistic locking + autosave wiring for the editor form
-        $versionField = $isEdit && array_key_exists('lock_version', $post)
-            ? '<input type="hidden" name="expected_version" value="' . (int) $post['lock_version'] . '">'
-            : '';
-        $autosaveAttrs = $isEdit
-            ? ' data-autosave-url="' . $e($baseUrl . '/' . $postId . '/autosave') . '" data-autosave-key="hb-draft-' . $postId . '"'
-            : ' data-autosave-key="hb-draft-new-' . $e($segment) . '"';
-        $autosaveBanner = '';
+        $expectedVersion = $isEdit && array_key_exists('lock_version', $post) ? (int) $post['lock_version'] : null;
+        $autosaveDraft = null;
         if ($isEdit) {
             $draft = $this->posts->findAutosave($postId, $user->id);
             if ($draft !== null && (string) $draft['updated_at'] > (string) ($post['updated_at'] ?? '')) {
-                $autosaveBanner = '<div class="alert alert-warn" role="status" data-autosave-restore=\'' . $e((string) json_encode($draft['payload'], JSON_UNESCAPED_UNICODE)) . '\'>'
-                    . '<span><strong>Kaydedilmemiş değişiklikler bulundu</strong> (' . $e((string) $draft['updated_at']) . ' UTC). '
-                    . '<button type="button" class="btn btn-ghost btn-sm" data-autosave-apply>Geri yükle</button> '
-                    . '<button type="button" class="btn btn-ghost btn-sm" data-autosave-discard>Yok say</button></span></div>';
+                $autosaveDraft = $draft;
             }
         }
 
-        $taxonomyCards = '';
-        if ($type === PostType::POST) {
-            $selectedSeriesId = (int) ($post['series_id'] ?? 0);
-            $seriesOrderVal = max(0, (int) ($post['series_order'] ?? 0));
-            $seriesOptions = '<option value="">Seriye Dahil Değil</option>';
+        $showTaxonomies = $type === PostType::POST;
+        $categories = $showTaxonomies ? $this->taxonomies->list(TaxonomyType::CATEGORY) : [];
+        $tags = $showTaxonomies ? $this->taxonomies->list(TaxonomyType::TAG) : [];
+        $seriesChoices = [];
+        if ($showTaxonomies) {
             foreach ($this->series->list() as $sRow) {
-                $sid = (int) $sRow['id'];
-                $sel = $selectedSeriesId === $sid ? ' selected' : '';
-                $seriesOptions .= '<option value="' . $sid . '"' . $sel . '>' . $e((string) $sRow['title']) . '</option>';
+                $seriesChoices[(int) $sRow['id']] = (string) $sRow['title'];
             }
-
-            $seriesCardHtml = '<div class="card stack-sm">'
-                . '<div class="card-header"><h3 class="card-title">Yazı Serisi (Kılavuz)</h3>'
-                . '<a href="' . $e($this->config->adminPath . '/series') . '" class="btn btn-ghost btn-sm">Yönet</a></div>'
-                . '<div class="field"><label for="post-series">Seri Seçimi</label>'
-                . '<select id="post-series" name="series_id">' . $seriesOptions . '</select></div>'
-                . '<div class="field"><label for="post-series-order">Bölüm Sırası (1, 2, 3...)</label>'
-                . '<input id="post-series-order" name="series_order" type="number" min="0" value="' . $seriesOrderVal . '"></div>'
-                . '</div>';
-
-            $taxonomyCards = $seriesCardHtml
-                . '<div class="card"><div class="card-header"><h3 class="card-title">Kategoriler</h3></div>' . $catCheckboxes . '</div>'
-                . '<div class="card"><div class="card-header"><h3 class="card-title">Etiketler</h3></div>' . $tagCheckboxes . '</div>';
         }
+        $selectedSeriesId = (int) ($post['series_id'] ?? 0);
+        $seriesOrderVal = max(0, (int) ($post['series_order'] ?? 0));
 
         $featuredId = (int) ($post['featured_image_id'] ?? 0);
-        $recentMedia = $this->media->list(1, 50)['items'];
-        $mediaOptions = '<option value="" data-path="">Öne Çıkan Görsel Yok</option>';
+        $mediaChoices = [];
         $selectedMedia = null;
-        $seenFeatured = false;
-        foreach ($recentMedia as $m) {
-            if (!$m->isImage()) {
-                continue;
-            }
-            $sel = '';
-            if ($featuredId === $m->id) {
-                $sel = ' selected';
-                $seenFeatured = true;
-                $selectedMedia = $m;
-            }
-            $mediaOptions .= '<option value="' . $m->id . '" data-path="' . $e($m->path) . '"' . $sel . '>' . $e($m->filename) . '</option>';
-        }
-        if ($featuredId > 0 && !$seenFeatured) {
-            $extraMedia = $this->media->findById($featuredId);
-            if ($extraMedia !== null) {
-                $selectedMedia = $extraMedia;
-                $mediaOptions .= '<option value="' . $extraMedia->id . '" data-path="' . $e($extraMedia->path) . '" selected>' . $e($extraMedia->filename) . '</option>';
+        foreach ($this->media->list(1, 50)['items'] as $m) {
+            if ($m->isImage()) {
+                $mediaChoices[] = $m;
+                if ($featuredId === $m->id) {
+                    $selectedMedia = $m;
+                }
             }
         }
-        $previewHtml = $selectedMedia !== null
-            ? '<img src="' . $e($selectedMedia->path) . '" alt="' . $e((string) ($selectedMedia->altText ?? $selectedMedia->filename)) . '">'
-            : '<span class="sub-path">Öne çıkan görsel seçilmedi</span>';
-        $featuredCardHtml = '<div class="card stack-sm"><div class="card-header"><h3 class="card-title">Öne Çıkan Görsel</h3><div class="chip-row"><button type="button" class="btn btn-ghost btn-sm" data-open-media-picker="featured">Medya Seç</button><a href="' . $e($this->config->adminPath . '/media') . '" class="btn btn-ghost btn-sm">Kütüphane</a></div></div>'
-            . '<div id="featured-preview" class="featured-preview">' . $previewHtml . '</div>'
-            . '<div class="field"><select id="featured-image-select" name="featured_image_id" aria-label="Öne çıkan görsel">' . $mediaOptions . '</select></div></div>';
+        if ($featuredId > 0 && $selectedMedia === null) {
+            $selectedMedia = $this->media->findById($featuredId);
+            if ($selectedMedia !== null) {
+                $mediaChoices[] = $selectedMedia;
+            }
+        }
 
-        $internalLinkCardHtml = '<div class="card stack-sm" id="internal-links-widget" data-links-url="' . $e($this->config->adminPath . '/editor/internal-links') . '" data-post-id="' . $postId . '">'
-            . '<div class="card-header"><h3 class="card-title">Akıllı İç Link Asistanı</h3>'
-            . '<button type="button" class="btn btn-ghost btn-sm" id="fetch-internal-links">Öneri Getir</button></div>'
-            . '<div id="internal-links-list" class="stack-sm"><span class="sub-path">Yazınızdaki anahtar kelimelere göre ilgili eski yazılar önerilir.</span></div>'
-            . '</div>';
-
-        $targetLangOpts = '';
-        foreach ($locales as $loc) {
-            $sel = $loc !== $defaultLang ? ' selected' : '';
-            $targetLangOpts .= '<option value="' . $e($loc) . '"' . $sel . '>' . $e(strtoupper($loc)) . '</option>';
-        }
-        $aiCardHtml = ($this->modules?->enabled('ai') ?? true) === false ? '' : '<div class="card stack-sm" id="ai-assistant-widget" data-ai-url="' . $e($this->config->adminPath . '/ai/generate') . '" data-post-id="' . $postId . '" data-post-type="' . $e($type->value) . '">'
-            . '<div class="card-header"><h3 class="card-title">BYOK AI Asistanı</h3>'
-            . '<a href="' . $e($this->config->adminPath . '/ai') . '" class="btn btn-ghost btn-sm">Ayarlar</a></div>'
-            . '<div class="stack-sm">'
-            . '<button type="button" class="btn btn-ghost btn-sm" data-ai-action="seo" style="width:100%;justify-content:center">SEO Başlık &amp; Meta Üret</button>'
-            . '<button type="button" class="btn btn-ghost btn-sm" data-ai-action="tldr" style="width:100%;justify-content:center">30 sn Özet (TL;DR) Üret</button>'
-            . '<button type="button" class="btn btn-ghost btn-sm" data-ai-action="faq" style="width:100%;justify-content:center">SSS (FAQ) JSON-LD Üret</button>'
-            . '<div class="row-actions">'
-            . '<select id="ai-target-lang" aria-label="Çeviri dili" style="padding:.3rem .45rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg)">' . $targetLangOpts . '</select>'
-            . '<button type="button" class="btn btn-primary btn-sm" data-ai-action="translate_create" style="flex:1">Çevir &amp; Taslak Aç</button>'
-            . '</div>'
-            . '</div>'
-            . '<div id="ai-assistant-status" class="sub-path">Gemini, OpenAI veya Claude API anahtarınızla tek tıkla üretin.</div>'
-            . '</div>';
+        $aiEnabled = $this->modules?->enabled('ai') ?? true;
 
         $adminBase = $this->config->adminPath;
         $previewUrl = $adminBase . '/editor/preview';
         $seoSiteUrl = $this->seo?->siteUrl ?? rtrim($this->config->baseUrl, '/');
         $seoSiteName = $this->seo?->siteName ?? $this->config->appName;
-        $content = $this->view->template('posts/form', compact('adminBase', 'seoSiteUrl', 'seoSiteName', 'aiCardHtml', 'autosaveAttrs', 'autosaveBanner', 'baseUrl', 'canonicalVal', 'contentVal', 'csrf', 'editorialNoteVal', 'excerptVal', 'featuredCardHtml', 'formAction', 'formatOptions', 'heading', 'i18nCardHtml', 'internalLinkCardHtml', 'isEdit', 'langOptions', 'lockCardHtml', 'noindexChecked', 'paywallToolbarBtn', 'previewUrl', 'publishedAtVal', 'revisionsHtml', 'schemaDataVal', 'schemaOptions', 'seoDescVal', 'seoTitleVal', 'slugVal', 'statusOptions', 'taxonomyCards', 'titleVal', 'tldrVal', 'type', 'versionField'));
+        $content = $this->view->template('posts/form', compact('adminBase', 'aiEnabled', 'autosaveDraft', 'baseUrl', 'canonicalVal', 'categories', 'contentVal', 'csrf', 'defaultLang', 'editorialNoteVal', 'excerptVal', 'expectedVersion', 'featuredId', 'formAction', 'formatVal', 'hasLock', 'heading', 'isEdit', 'locales', 'lockChoices', 'lockLabel', 'lockTypeVal', 'mediaChoices', 'noindexChecked', 'paywallOn', 'postId', 'previewUrl', 'publishedAtVal', 'revisions', 'schemaDataVal', 'schemaVal', 'segment', 'selectedMedia', 'selectedSeriesId', 'selectedTaxIds', 'seoDescVal', 'seoSiteName', 'seoSiteUrl', 'seoTitleVal', 'seriesChoices', 'seriesOrderVal', 'showTaxonomies', 'slugVal', 'sourcePost', 'statusChoices', 'statusVal', 'tags', 'titleVal', 'tldrVal', 'translations', 'type'));
 
         return $this->view->render($heading, $content, $user, [
             'activeNav' => $segment,
-            'headExtra' => '<script src="' . Response::escape($this->view->asset('/assets/editor.js')) . '" defer></script><script src="' . Response::escape($this->view->asset('/assets/autosave.js')) . '" defer></script><script src="' . Response::escape($this->view->asset('/assets/seo-panel.js')) . '" defer></script>',
+            'scripts' => ['/assets/editor.js', '/assets/autosave.js', '/assets/seo-panel.js'],
         ])->withStatus($status);
     }
 
@@ -1151,52 +995,18 @@ final class PostController
     }
 
     /**
-     * @param list<array<string, mixed>> $items
-     * @param list<int> $selectedIds
-     */
-    private function renderTaxonomyCheckboxes(array $items, array $selectedIds, string $emptyText): string
-    {
-        if ($items === []) {
-            return '<div class="empty-state" style="padding:.75rem">' . Response::escape($emptyText) . '</div>';
-        }
-
-        $e = static fn(string $v): string => Response::escape($v);
-        $html = '<div class="checkbox-list">';
-        foreach ($items as $item) {
-            $id = (int) $item['id'];
-            $checked = in_array($id, $selectedIds, true) ? ' checked' : '';
-            $html .= sprintf(
-                '<label class="checkbox-item"><input type="checkbox" name="taxonomy_ids[]" value="%d"%s><span>%s <small style="color:var(--fg-muted)">(%s)</small></span></label>',
-                $id,
-                $checked,
-                $e((string) $item['name']),
-                $e(strtoupper((string) $item['lang'])),
-            );
-        }
-        $html .= '</div>';
-
-        return $html;
-    }
-
-    /**
      * @param array{total: int, per_page: int, current_page: int, last_page: int} $listing
      * @param array<string, string> $query
+     * @return array<int, string> page number => URL (empty when there is a single page)
      */
-    private function renderPagination(string $baseUrl, array $listing, array $query): string
+    private function pageLinks(string $baseUrl, array $listing, array $query): array
     {
-        if ($listing['last_page'] <= 1) {
-            return '';
+        $links = [];
+        for ($p = 1; $listing['last_page'] > 1 && $p <= $listing['last_page']; $p++) {
+            $links[$p] = $baseUrl . '?' . http_build_query(array_filter(array_merge($query, ['page' => (string) $p]), static fn(string $v): bool => $v !== ''));
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
-        $links = '';
-        for ($p = 1; $p <= $listing['last_page']; $p++) {
-            $qs = http_build_query(array_filter(array_merge($query, ['page' => (string) $p]), static fn(string $v): bool => $v !== ''));
-            $cls = $p === $listing['current_page'] ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm';
-            $links .= '<a href="' . $e($baseUrl . '?' . $qs) . '" class="' . $cls . '">' . $p . '</a>';
-        }
-
-        return '<div class="pagination">' . $links . '</div>';
+        return $links;
     }
 
     private function formatDateTimeLocal(mixed $value): string

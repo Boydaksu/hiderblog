@@ -65,7 +65,6 @@ final class SecurityAdminController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/security';
         $csrf = $this->session->csrfToken;
 
@@ -73,40 +72,13 @@ final class SecurityAdminController
         if ($user->totpEnabled) {
             $recoveryCount = $this->security->recoveryCodesRemainingCount($user->id);
             $newCodes = $this->session->getFlash('new_recovery_codes');
-            $recoveryBanner = '';
-            if (is_array($newCodes) && $newCodes !== []) {
-                $codeItems = array_map(static fn(string $c): string => '<code>' . $e($c) . '</code>', $newCodes);
-                $recoveryBanner = '<div class="alert alert-ok" style="flex-direction:column;align-items:stretch;gap:.5rem">'
-                    . '<strong>Tek Kullanımlık Kurtarma Kodlarınız (Yalnızca Bir Kez Gösterilir — Güvenle Saklayın):</strong>'
-                    . '<div style="display:flex;flex-wrap:wrap;gap:.5rem">' . implode(' ', $codeItems) . '</div></div>';
-            }
+            $newCodes = is_array($newCodes) ? array_values(array_map('strval', $newCodes)) : [];
 
-            $totpHtml = $this->view->template('security/index-totp-html', compact('baseUrl', 'csrf', 'recoveryBanner', 'recoveryCount'));
+            $totpHtml = $this->view->template('security/index-totp-html', compact('baseUrl', 'csrf', 'newCodes', 'recoveryCount'));
         } else {
             $qrSvg = $totpSetup['qr_svg'] ?? '';
-            $secret = $e((string) ($totpSetup['secret'] ?? ''));
+            $secret = (string) ($totpSetup['secret'] ?? '');
             $totpHtml = $this->view->template('security/index-totp-html-2', compact('baseUrl', 'csrf', 'qrSvg', 'secret'));
-        }
-
-        // 2. Integrity Monitor Card HTML
-        $integrityAlertHtml = '';
-        if ($integrity['status'] === 'alert') {
-            $details = [];
-            foreach ($integrity['modified'] as $f) {
-                $details[] = '<li><strong>Değiştirilmiş:</strong> <code>' . $e($f) . '</code></li>';
-            }
-            foreach ($integrity['added'] as $f) {
-                $details[] = '<li><strong>Yeni Eklenmiş:</strong> <code>' . $e($f) . '</code></li>';
-            }
-            foreach ($integrity['removed'] as $f) {
-                $details[] = '<li><strong>Silinmiş:</strong> <code>' . $e($f) . '</code></li>';
-            }
-            $integrityAlertHtml = '<div class="alert alert-err" role="alert"><div><strong>KIRMIZI ALARM: core/ dizininde yetkisiz dosya değişikliği tespit edildi!</strong><ul style="margin:.45rem 0 0;padding-left:1.2rem">' . implode('', $details) . '</ul></div></div>';
-        } else {
-            $integrityAlertHtml = sprintf(
-                '<div class="alert alert-ok"><span>Tüm çekirdek PHP dosyaları (%d dosya) SHA-256 referans listesiyle birebir eşleşiyor.</span></div>',
-                $integrity['total_files'],
-            );
         }
 
         // 3. Headers Form HTML
@@ -119,8 +91,8 @@ final class SecurityAdminController
         $hstsSubChecked = $headers['hsts_include_subdomains'] ? ' checked' : '';
         $rlBackend = $this->security->usesApcu ? 'APCu RAM (Ultra Hızlı)' : 'Dosya Tabanlı (storage/cache/ratelimit/)';
 
-        $__x0 = $this->config->adminPath;
-        $content = $this->view->template('security/index', compact('__x0', 'baseUrl', 'cspEnforceSel', 'cspOffSel', 'cspReportSel', 'csrf', 'denySel', 'headers', 'hstsChecked', 'hstsSubChecked', 'integrity', 'integrityAlertHtml', 'rlBackend', 'sameSel', 'totpHtml', 'user'));
+        $adminPath = $this->config->adminPath;
+        $content = $this->view->template('security/index', compact('adminPath', 'baseUrl', 'cspEnforceSel', 'cspOffSel', 'cspReportSel', 'csrf', 'denySel', 'headers', 'hstsChecked', 'hstsSubChecked', 'integrity', 'rlBackend', 'sameSel', 'totpHtml', 'user'));
 
         return $this->view->render('Güvenlik Kalkanı & 2FA', $content, $user, [
             'activeNav' => 'security',

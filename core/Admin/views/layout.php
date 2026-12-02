@@ -12,7 +12,7 @@ declare(strict_types=1);
  * @var string $adminBase
  * @var string $csrfToken
  * @var string $navHtml
- * @var string $headExtra
+ * @var list<string> $scripts versioned script URLs
  * @var string $themeInitScript
  * @var string $panicBannerHtml
  * @var string $maintenanceBannerHtml
@@ -33,7 +33,7 @@ use Core\App;
 <title><?= $e($title) ?> &mdash; <?= $e($siteName) ?></title>
 <?= $themeInitScript ?>
 <link rel="stylesheet" href="<?= $e($view->asset('/assets/admin.css')) ?>">
-<?= $headExtra ?>
+<?php foreach ($scripts as $src): ?><script src="<?= $e($src) ?>" defer></script><?php endforeach ?>
 </head>
 <body>
 <div class="admin-shell">

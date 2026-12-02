@@ -65,7 +65,6 @@ final class AdsAdminController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/ads';
         $csrf = $this->session->csrfToken;
 
@@ -83,17 +82,16 @@ final class AdsAdminController
         $slotActiveChecked = ($editingSlot === null || $editingSlot->isActive) ? ' checked' : '';
         $paraHiddenStyle = $slotPosition->requiresParagraphIndex() ? '' : ' style="display:none"';
 
-        $positionOptions = '';
+        $positionChoices = [];
         foreach (AdPosition::cases() as $pos) {
-            $sel = $pos === $slotPosition ? ' selected' : '';
-            $positionOptions .= sprintf('<option value="%s"%s>%s</option>', $e($pos->value), $sel, $e($pos->label()));
+            $positionChoices[$pos->value] = $pos->label();
         }
-
-        $deviceOptions = '';
+        $deviceChoices = [];
         foreach (AdDevice::cases() as $dev) {
-            $sel = $dev === $slotDevice ? ' selected' : '';
-            $deviceOptions .= sprintf('<option value="%s"%s>%s</option>', $e($dev->value), $sel, $e($dev->label()));
+            $deviceChoices[$dev->value] = $dev->label();
         }
+        $slotPositionValue = $slotPosition->value;
+        $slotDeviceValue = $slotDevice->value;
 
         $enabledChecked = $settings['ads_enabled'] ? ' checked' : '';
         $onPagesChecked = $settings['ads_on_pages'] ? ' checked' : '';
@@ -101,67 +99,25 @@ final class AdsAdminController
         $responsiveSelected = $settings['ads_delivery_mode'] === AdManager::DELIVERY_RESPONSIVE ? ' selected' : '';
         $modeLabel = $settings['ads_delivery_mode'] === AdManager::DELIVERY_SERVER ? 'Sunucu (UA)' : 'CSS (Önbellek)';
 
-        $cancelEditLink = $editingSlot !== null
-            ? '<a href="' . $e($baseUrl) . '" class="btn btn-ghost btn-sm">Yeni Ekle</a>'
-            : '';
-
-        $tableHtml = $this->renderSlotsTable($slots, $baseUrl, $csrf);
-
-        $inlineScript = str_replace('<script>', '<script' . $this->view->nonceAttr() . '>', <<<'JS'
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const posSelect = document.getElementById('ad-position');
-    const paraWrap = document.getElementById('ad-paragraph-wrap');
-    const paraInput = document.getElementById('ad-paragraph-index');
-    const syncPara = () => {
-        if (!posSelect || !paraWrap || !paraInput) return;
-        const isPara = posSelect.value === 'after_paragraph';
-        paraWrap.style.display = isPara ? '' : 'none';
-        paraInput.required = isPara;
-    };
-    if (posSelect) {
-        posSelect.addEventListener('change', syncPara);
-        syncPara();
-    }
-
-    const previewBtn = document.getElementById('ad-preview-btn');
-    const previewDevice = document.getElementById('ad-preview-device');
-    const previewOutput = document.getElementById('ad-preview-output');
-    if (previewBtn && previewDevice && previewOutput && window.HiderAdmin) {
-        previewBtn.addEventListener('click', async () => {
-            previewBtn.disabled = true;
-            previewOutput.textContent = 'Enjeksiyon test ediliyor...';
-            try {
-                const res = await window.HiderAdmin.request(previewBtn.dataset.previewUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ device: previewDevice.value }),
-                });
-                const data = await res.json();
-                if (!res.ok || !data.ok) {
-                    previewOutput.textContent = data.error || 'Önizleme alınamadı.';
-                } else {
-                    previewOutput.textContent =
-                        'Tespit Edilen Üst Düzey Paragraf: ' + data.paragraph_count
-                        + ' | Mod: ' + data.delivery_mode
-                        + ' | Cihaz: ' + data.device
-                        + '\n\n--- İÇERİK HTML ÇIKTISI ---\n' + data.html
-                        + (data.sidebar_html ? '\n\n--- SIDEBAR HTML ÇIKTISI ---\n' + data.sidebar_html : '');
-                }
-            } catch (err) {
-                previewOutput.textContent = 'İstek sırasında hata oluştu.';
-            } finally {
-                previewBtn.disabled = false;
-            }
-        });
-    }
-});
-</script>
-JS);
+        $editing = $editingSlot !== null;
+        $slotRows = [];
+        foreach ($slots as $slot) {
+            $snippet = preg_replace('/\s+/', ' ', trim($slot->htmlCode)) ?? '';
+            $slotRows[] = [
+                'id' => $slot->id,
+                'name' => $slot->name,
+                'snippet' => mb_strlen($snippet) > 90 ? mb_substr($snippet, 0, 90) . '…' : $snippet,
+                'position_class' => $slot->position->badgeClass(),
+                'position_summary' => $slot->positionSummary,
+                'device_class' => $slot->device->badgeClass(),
+                'device_label' => $slot->device->label(),
+                'active' => $slot->isActive,
+            ];
+        }
 
         $customCsp = $this->headers->resolveSettings()['csp'] !== '';
 
-        $content = $this->view->template('ads/index', compact('baseUrl', 'customCsp', 'cancelEditLink', 'csrf', 'deviceOptions', 'enabledChecked', 'formAction', 'formHeading', 'inlineScript', 'modeLabel', 'onPagesChecked', 'paraHiddenStyle', 'positionOptions', 'responsiveSelected', 'serverSelected', 'settings', 'slotActiveChecked', 'slotHtml', 'slotName', 'slotParaIdx', 'slots', 'stats', 'submitLabel', 'tableHtml'));
+        $content = $this->view->template('ads/index', compact('baseUrl', 'customCsp', 'csrf', 'deviceChoices', 'editing', 'enabledChecked', 'formAction', 'formHeading', 'modeLabel', 'onPagesChecked', 'paraHiddenStyle', 'positionChoices', 'responsiveSelected', 'serverSelected', 'settings', 'slotActiveChecked', 'slotDeviceValue', 'slotHtml', 'slotName', 'slotParaIdx', 'slotPositionValue', 'slotRows', 'slots', 'stats', 'submitLabel'));
 
         return $this->view->render('Akıllı Reklam Yöneticisi', $content, $user, [
             'activeNav' => 'ads',
@@ -338,61 +294,5 @@ JS);
             'html' => $injectedHtml,
             'sidebar_html' => $sidebarHtml,
         ]);
-    }
-
-    /**
-     * @param list<AdSlot> $slots
-     */
-    private function renderSlotsTable(array $slots, string $baseUrl, string $csrf): string
-    {
-        if ($slots === []) {
-            return '<div class="empty-state">Henüz tanımlı reklam slotu yok. Yukarıdaki formdan paragraf içi, içerik öncesi/sonrası veya sidebar reklamı ekleyebilirsiniz.</div>';
-        }
-
-        $e = static fn(string $v): string => Response::escape($v);
-        $rows = '';
-
-        foreach ($slots as $slot) {
-            $snippet = preg_replace('/\s+/', ' ', trim($slot->htmlCode)) ?? '';
-            if (mb_strlen($snippet) > 90) {
-                $snippet = mb_substr($snippet, 0, 90) . '…';
-            }
-
-            $statusBadge = $slot->isActive
-                ? '<span class="badge badge-ok">Aktif</span>'
-                : '<span class="badge badge-neutral">Pasif</span>';
-            $toggleLabel = $slot->isActive ? 'Pasifleştir' : 'Aktifleştir';
-
-            $rows .= sprintf(
-                '<tr>'
-                . '<td><strong>%s</strong><div class="sub-path"><code>%s</code></div></td>'
-                . '<td><span class="badge %s">%s</span></td>'
-                . '<td><span class="badge %s">%s</span></td>'
-                . '<td>%s</td>'
-                . '<td><div class="row-actions">'
-                . '<a href="%s" class="btn btn-ghost btn-sm">Düzenle</a>'
-                . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-ghost btn-sm">%s</button></form>'
-                . '<form method="post" action="%s" style="margin:0" data-confirm="Bu reklam slotunu silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
-                . '</div></td>'
-                . '</tr>',
-                $e($slot->name),
-                $e($snippet),
-                $e($slot->position->badgeClass()),
-                $e($slot->positionSummary),
-                $e($slot->device->badgeClass()),
-                $e($slot->device->label()),
-                $statusBadge,
-                $e($baseUrl . '?edit=' . $slot->id),
-                $e($baseUrl . '/' . $slot->id . '/toggle'),
-                $e($csrf),
-                $e($toggleLabel),
-                $e($baseUrl . '/' . $slot->id . '/delete'),
-                $e($csrf),
-            );
-        }
-
-        return '<div class="table-wrap"><table class="table-cards"><thead><tr>'
-            . '<th>Slot Adı &amp; Kod Özeti</th><th>Konum</th><th>Cihaz</th><th>Durum</th><th>İşlemler</th>'
-            . '</tr></thead><tbody>' . $rows . '</tbody></table></div>';
     }
 }

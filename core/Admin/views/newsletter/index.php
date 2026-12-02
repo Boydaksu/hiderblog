@@ -9,11 +9,11 @@ declare(strict_types=1);
  * @var mixed $baseUrl
  * @var mixed $csrf
  * @var mixed $driverEnum
- * @var mixed $queueTableHtml
+ * @var list<array<string, mixed>> $queue
  * @var mixed $settings
  * @var mixed $settingsCard
  * @var mixed $stats
- * @var mixed $subTableHtml
+ * @var list<array<string, mixed>> $subscriberRows
  * @var mixed $subscribers
  * @var mixed $user
  */
@@ -131,7 +131,15 @@ declare(strict_types=1);
 <a href="<?= $e($baseUrl . '?status=unsubscribed' . ($qParam !== '' ? '&' . $qParam : '')) ?>" class="btn btn-ghost btn-sm">Çıkmış</a>
 </div>
 </div>
-<?= $subTableHtml ?>
+<?php if ($subscriberRows === []): ?>
+<div class="empty-state">Bu filtrede abone bulunmuyor.</div>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>E-Posta</th><th>Durum</th><th>Kayıt Tarihi</th><th>İşlemler</th></tr></thead><tbody>
+<?php foreach ($subscriberRows as $sub): $subUrl = $baseUrl . '/subscribers/' . $sub['id']; ?>
+<tr><td><strong><?= $e($sub['email']) ?></strong></td><td><span class="badge <?= $e($sub['badge']) ?>"><?= $e($sub['label']) ?></span></td><td><span class="sub-path"><?= $e($sub['created']) ?></span></td><td><div class="row-actions"><form method="post" action="<?= $e($subUrl . '/status') ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="active"><button type="submit" class="btn btn-ghost btn-sm">Aktifleştir</button></form><form method="post" action="<?= $e($subUrl . '/status') ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="unsubscribed"><button type="submit" class="btn btn-ghost btn-sm">Çıkar</button></form><form method="post" action="<?= $e($subUrl . '/delete') ?>" style="margin:0" data-confirm="Bu aboneyi kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 <?php
 $curSubPage = (int) ($subscribers['current_page'] ?? 1);
 $lastSubPage = (int) ($subscribers['last_page'] ?? 1);
@@ -163,7 +171,15 @@ if ($lastSubPage > 1):
 <div class="card-header">
 <h2 class="card-title">Partili E-Posta Kuyruğu (Son 40 Kayıt)</h2>
 </div>
-<?= $queueTableHtml ?>
+<?php if ($queue === []): ?>
+<div class="empty-state">Kuyrukta henüz e-posta kaydı yok.</div>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>Alıcı</th><th>Konu</th><th>Durum</th><th>Deneme</th><th>Planlanan (UTC)</th><th>Gönderim</th></tr></thead><tbody>
+<?php foreach ($queue as $row): $st = (string) ($row['status'] ?? 'pending'); ?>
+<tr><td><code><?= $e($row['to_email']) ?></code></td><td><?= $e($row['subject']) ?></td><td><span class="badge <?= match ($st) { 'sent' => 'badge-ok', 'failed' => 'badge-err', default => 'badge-warn' } ?>"><?= $e($st) ?></span></td><td><?= (int) ($row['attempts'] ?? 0) ?></td><td><span class="sub-path"><?= $e($row['scheduled_at'] ?? '') ?></span></td><td><span class="sub-path"><?= $e($row['sent_at'] ?? '—') ?></span></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </section>
 
 <?= $settingsCard ?>

@@ -9,7 +9,7 @@ declare(strict_types=1);
  * @var mixed $baseUrl
  * @var mixed $csrf
  * @var mixed $items
- * @var mixed $rowsHtml
+ * @var string $defaultLang
  */
 ?>
 <section class="grid-2">
@@ -18,7 +18,15 @@ declare(strict_types=1);
 <h2 class="card-title">Yazı Serileri / Kılavuzlar (<?= $e((string) count($items)) ?>)</h2>
 </div>
 <p style="margin:0;color:var(--fg-muted);font-size:.9rem">Çok bölümlü eğitim ve rehber yazılarını tek seride toplayın. Üye yazılarda otomatik üst bölüm listesi ve alt Önceki/Sonraki bölüm navigasyonu gösterilir.</p>
-<?= $rowsHtml ?>
+<?php if ($items === []): ?>
+<div class="empty-state">Henüz tanımlı yazı serisi yok. Sağdaki formdan ilk eğitim/kılavuz serinizi oluşturabilirsiniz.</div>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>Seri / Kılavuz</th><th>Bölümler</th><th>İşlem</th></tr></thead><tbody>
+<?php foreach ($items as $s): $id = (int) $s['id']; $publicUrl = '/' . $defaultLang . '/series/' . $s['slug']; ?>
+<tr><td><strong><?= $e($s['title']) ?></strong><div class="sub-path"><a href="<?= $e($publicUrl) ?>" target="_blank" rel="noopener"><?= $e($publicUrl) ?></a></div><details style="margin-top:.35rem"><summary class="sub-path" style="cursor:pointer">Düzenle</summary><form method="post" action="<?= $e($baseUrl . '/' . $id) ?>" class="stack-sm" style="margin-top:.5rem"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="text" name="title" value="<?= $e($s['title']) ?>" required><input type="text" name="slug" value="<?= $e($s['slug']) ?>" placeholder="slug"><textarea name="description" rows="2" placeholder="Açıklama"><?= $e($s['description'] ?? '') ?></textarea><button type="submit" class="btn btn-primary btn-sm">Güncelle</button></form></details></td><td><span class="badge badge-ok"><?= (int) ($s['published_count'] ?? 0) ?> yayında</span> <span class="sub-path">(<?= (int) ($s['post_count'] ?? 0) ?> toplam)</span></td><td><form method="post" action="<?= $e($baseUrl . '/' . $id . '/delete') ?>" style="margin:0" data-confirm="Bu yazı serisini silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </article>
 
 <article class="card stack-md">

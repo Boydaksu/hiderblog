@@ -11,8 +11,7 @@ declare(strict_types=1);
  * @var mixed $csrf
  * @var mixed $enabledChecked
  * @var mixed $leads
- * @var mixed $leadsHtml
- * @var mixed $lockedHtml
+ * @var list<array<string, string>> $lockedRows
  * @var mixed $lockedPosts
  * @var mixed $previewPara
  * @var mixed $settings
@@ -110,13 +109,29 @@ declare(strict_types=1);
 <div class="card-header">
 <h2 class="card-title">Kilitli Yazılar &amp; Sayfalar (<?= $e((string) count($lockedPosts)) ?>)</h2>
 </div>
-<?= $lockedHtml ?>
+<?php if ($lockedRows === []): ?>
+<div class="empty-state">Henüz kilitli yazı veya sayfa yok. Herhangi bir yazıyı düzenlerken sağ panelden <strong>E-Posta Kilidi</strong> veya <strong>Üyelik Duvarı</strong> seçebilirsiniz.</div>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>Başlık</th><th>Kilit Türü</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>
+<?php foreach ($lockedRows as $lp): ?>
+<tr><td><strong><?= $e($lp['title']) ?></strong><div class="sub-path"><code><?= $e($lp['public_url']) ?></code></div></td><td><span class="badge <?= $e($lp['lock_class']) ?>"><?= $e($lp['lock_label']) ?></span></td><td><span class="badge badge-neutral"><?= $e($lp['status']) ?></span></td><td><div class="row-actions"><a href="<?= $e($lp['edit_url']) ?>" class="btn btn-ghost btn-sm">Düzenle</a><a href="<?= $e($lp['public_url']) ?>" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Görüntüle</a></div></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </article>
 
 <article class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Kazanılan E-Posta Lead'leri (<?= $e((string) count($leads)) ?>)</h2>
 </div>
-<?= $leadsHtml ?>
+<?php if ($leads === []): ?>
+<div class="empty-state">Henüz kilit açarak kayıt olan e-posta adresi bulunmuyor.</div>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>E-Posta</th><th>Durum</th><th>Kayıt Tarihi</th><th>İşlem</th></tr></thead><tbody>
+<?php foreach ($leads as $lead): $leadStatus = (string) ($lead['status'] ?? 'active'); ?>
+<tr><td><strong><?= $e($lead['email']) ?></strong></td><td><span class="badge <?= match ($leadStatus) { 'active' => 'badge-ok', 'unsubscribed' => 'badge-err', default => 'badge-warn' } ?>"><?= $e($leadStatus) ?></span></td><td><span class="sub-path"><?= $e(substr((string) ($lead['created_at'] ?? ''), 0, 16)) ?></span></td><td><form method="post" action="<?= $e($baseUrl . '/leads/' . (int) $lead['id'] . '/delete') ?>" style="margin:0" data-confirm="Bu lead kaydını silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </article>
 </section>

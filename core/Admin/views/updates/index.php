@@ -8,20 +8,18 @@ declare(strict_types=1);
  * @var callable(mixed): string $e
  * @var mixed $autoChecked
  * @var mixed $baseUrl
- * @var mixed $clearTokenHtml
  * @var mixed $csrf
- * @var mixed $envBadges
- * @var mixed $historyHtml
+ * @var string $backupsUrl
+ * @var list<array<string, mixed>> $history
  * @var mixed $preSelected
  * @var mixed $ready
  * @var mixed $releaseCardHtml
- * @var mixed $safetyBanner
+ * @var bool $safetyLocked
  * @var mixed $settings
  * @var mixed $stableSelected
  * @var mixed $statusSub
  * @var mixed $statusText
  * @var mixed $stepupBanner
- * @var mixed $tokenStatus
  */
 ?>
 <?= $stepupBanner ?? '' ?>
@@ -48,27 +46,27 @@ declare(strict_types=1);
 </div>
 </section>
 
-<?= $safetyBanner ?>
+<?php if ($safetyLocked): ?><div class="alert alert-warn"><strong>Güvenlik Kısıtı (R00.03):</strong> İmzasız tek tık çekirdek güncellemesi (<code>R02.04 / SEC-08</code> Ed25519 imza doğrulaması eklenene kadar) ve dış ağ sürüm kontrolü (<code>R02.01 / SEC-12</code>) geçici olarak kapalıdır. Geçmiş ve depo ayarları korunmaktadır.</div><?php endif ?>
 
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">GitHub Releases Sürüm Kontrolü &amp; Tek Tık Güncelleme</h2>
 <div class="row-actions">
-<?= $envBadges ?>
+<div class="row-actions"><span class="badge <?= $settings['zip_supported'] ? 'badge-ok' : 'badge-err' ?>">ZipArchive</span><span class="badge <?= $settings['curl_supported'] ? 'badge-ok' : 'badge-err' ?>">cURL</span><span class="badge <?= $settings['core_writable'] ? 'badge-ok' : 'badge-err' ?>">core/ Yazılabilir</span></div>
 <form method="post" action="<?= $e($baseUrl . '/check') ?>" style="margin:0">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-ghost btn-sm">Şimdi Kontrol Et</button>
 </form>
 </div>
 </div>
-<?= $releaseCardHtml ?>
+<?php if ($releaseCardHtml === ''): ?><div class="empty-state">Henüz sürüm kontrolü yapılmadı. Güncel GitHub Releases sürümünü sorgulamak için <strong>Şimdi Kontrol Et</strong> butonuna tıklayın.</div><?php else: ?><?= $releaseCardHtml ?><?php endif ?>
 </section>
 
 <section class="grid-2">
 <article class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">GitHub Releases Ayarları</h2>
-<?= $tokenStatus ?>
+<?php if ($settings['has_token']): ?><span class="badge badge-ok">Kayıtlı (AES-256-GCM Şifreli)</span><?php else: ?><span class="badge badge-neutral">Tanımlı Değil (Anonim 60 istek/saat)</span><?php endif ?>
 </div>
 <form method="post" action="<?= $e($baseUrl . '/settings') ?>" class="stack-md">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -87,7 +85,7 @@ declare(strict_types=1);
 <label for="upd-token">GitHub Personal Access Token (İsteğe Bağlı &mdash; Özel Depo / Yüksek API Limiti)</label>
 <input id="upd-token" name="updater_github_token" type="password" autocomplete="new-password" placeholder="github_pat_... (boş bırakılırsa mevcut korunur)">
 </div>
-<?= $clearTokenHtml ?>
+<?php if ($settings['has_token']): ?><label class="checkbox-item"><input type="checkbox" name="clear_github_token" value="1"><span>Kayıtlı GitHub erişim anahtarını temizle</span></label><?php endif ?>
 <label class="checkbox-item"><input type="checkbox" name="updater_auto_check" value="1"<?= $autoChecked ?>><span>Periyodik sürüm kontrol önbelleğini etkinleştir</span></label>
 <button type="submit" class="btn btn-primary">Güncelleyici Ayarlarını Kaydet</button>
 </form>
@@ -95,6 +93,14 @@ declare(strict_types=1);
 
 <article class="card stack-md">
 <div class="card-header"><h2 class="card-title">Güncelleme Geçmişi</h2></div>
-<?= $historyHtml ?>
+<?php if ($history === []): ?>
+<div class="empty-state">Henüz kaydedilmiş bir güncelleme geçmişi bulunmuyor.</div>
+<?php else: ?>
+<div class="table-wrap"><table><thead><tr><th>Sürüm Geçişi</th><th>Durum</th><th>Güncellenen</th><th>Ön Yedek</th><th>Tarih (UTC)</th></tr></thead><tbody>
+<?php foreach ($history as $item): $backupFile = is_string($item['backup_filename'] ?? null) ? $item['backup_filename'] : ''; ?>
+<tr><td><code>v<?= $e($item['previous_version'] ?? '') ?></code> &rarr; <code>v<?= $e($item['target_version'] ?? '') ?></code></td><td><?php if (!empty($item['success'])): ?><span class="badge badge-ok">Başarılı</span><?php elseif (!empty($item['rolled_back'])): ?><span class="badge badge-warn">Geri Alındı</span><?php else: ?><span class="badge badge-err">Hata</span><?php endif ?></td><td><?= (int) ($item['files_updated'] ?? 0) ?> dosya</td><td><?php if ($backupFile !== ''): ?><a href="<?= $e($backupsUrl . '/' . $backupFile . '/download') ?>"><code><?= $e($backupFile) ?></code></a><?php else: ?>&mdash;<?php endif ?></td><td><?= $e(substr((string) ($item['completed_at'] ?? ''), 0, 19)) ?></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </article>
 </section>

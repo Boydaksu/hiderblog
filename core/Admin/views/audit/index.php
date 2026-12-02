@@ -6,24 +6,44 @@ declare(strict_types=1);
  * Admin view (AuditAdminController::index). Values are prepared by the controller.
  *
  * @var callable(mixed): string $e
- * @var mixed $actionOptions
- * @var mixed $baseUrl
- * @var mixed $csrf
- * @var mixed $entityOptions
- * @var mixed $exportCsvHref
- * @var mixed $exportJsonHref
- * @var mixed $filters
- * @var mixed $paginationHtml
- * @var mixed $policyNoteHtml
- * @var mixed $prefixOptions
- * @var mixed $result
- * @var mixed $retentionDays
- * @var mixed $rowsHtml
- * @var mixed $summary
- * @var mixed $userOptions
+ * @var string $baseUrl
+ * @var string $csrf
+ * @var string $exportCsvHref
+ * @var string $exportJsonHref
+ * @var array<string, string> $filters
+ * @var list<array<string, mixed>> $items
+ * @var ?string $nextHref
+ * @var array{statement: string} $policy
+ * @var array<string, string> $prefixChoices
+ * @var ?string $prevHref
+ * @var array<string, mixed> $result
+ * @var int $retentionDays
+ * @var array<string, int> $summary
  */
+
+$options = static function (array $choices, string $selected, bool $markEmpty = false) use ($e): string {
+    $html = '';
+    foreach ($choices as $value => $label) {
+        $isSelected = $selected === (string) $value && ($markEmpty || (string) $value !== '');
+        $html .= '<option value="' . $e((string) $value) . '"' . ($isSelected ? ' selected' : '') . '>' . $e($label) . '</option>';
+    }
+
+    return $html;
+};
+$actionChoices = ['' => 'Tüm Aksiyonlar'];
+foreach ($result['distinct_actions'] as $act) {
+    $actionChoices[$act] = $act;
+}
+$entityChoices = ['' => 'Tüm Varlıklar'];
+foreach ($result['distinct_entities'] as $ent) {
+    $entityChoices[$ent] = $ent;
+}
+$userChoices = ['' => 'Tüm Kullanıcılar', 'system' => 'Sistem / Misafir / API'];
+foreach ($result['users'] as $actor) {
+    $userChoices[(string) $actor['id']] = $actor['display_name'] . ' (@' . $actor['username'] . ')';
+}
 ?>
-<?= $policyNoteHtml ?>
+<div class="alert alert-warn" role="status"><strong>Append-Only Politika (WORM Değildir):</strong> <?= $e($policy['statement']) ?></div>
 <section class="stats-grid">
 <article class="card stat-card"><span class="stat-label">Toplam Denetim Kaydı</span><strong class="stat-value"><?= $e((string) $summary['total_all']) ?></strong></article>
 <article class="card stat-card"><span class="stat-label">Son 24 Saat</span><strong class="stat-value"><?= $e((string) $summary['last_24h']) ?></strong></article>
@@ -47,21 +67,21 @@ declare(strict_types=1);
 </div>
 <div class="field">
 <label for="audit-prefix">Kategori</label>
-<select id="audit-prefix" name="prefix"><?= $prefixOptions ?></select>
+<select id="audit-prefix" name="prefix"><?= $options($prefixChoices, $filters['prefix'], true) ?></select>
 </div>
 <div class="field">
 <label for="audit-action">Tam Aksiyon</label>
-<select id="audit-action" name="action"><?= $actionOptions ?></select>
+<select id="audit-action" name="action"><?= $options($actionChoices, $filters['action']) ?></select>
 </div>
 </div>
 <div class="stats-grid">
 <div class="field">
 <label for="audit-user">Kullanıcı</label>
-<select id="audit-user" name="user_id"><?= $userOptions ?></select>
+<select id="audit-user" name="user_id"><?= $options($userChoices, $filters['user_id']) ?></select>
 </div>
 <div class="field">
 <label for="audit-entity">Varlık Türü</label>
-<select id="audit-entity" name="entity_type"><?= $entityOptions ?></select>
+<select id="audit-entity" name="entity_type"><?= $options($entityChoices, $filters['entity_type']) ?></select>
 </div>
 <div class="field">
 <label for="audit-cid">Correlation ID</label>
@@ -87,8 +107,25 @@ declare(strict_types=1);
 <div class="card-header">
 <h2 class="card-title">Kayıtlı Yönetici &amp; Sistem İşlemleri (<?= $e((string) $result['total']) ?>)</h2>
 </div>
-<?= $rowsHtml ?>
-<?= $paginationHtml ?>
+<?php if ($items === []): ?>
+<div class="empty-state">Seçilen kriterlere uygun denetim kaydı bulunamadı.</div>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>Tarih (UTC)</th><th>Yapan</th><th>Kategori &amp; İşlem</th><th>Varlık</th><th>Detaylar</th><th>IP Adresi</th></tr></thead><tbody>
+<?php foreach ($items as $item): ?>
+<tr>
+<td style="white-space:nowrap;font-size:.82rem"><?= $e($item['created_at']) ?></td>
+<td><?php if ($item['actor_display_name'] !== null): ?><strong><?= $e($item['actor_display_name']) ?></strong><div class="muted" style="font-size:.76rem">@<?= $e($item['actor_username']) ?> &bull; <?= $e($item['actor_role'] ?? '') ?></div><?php elseif ($item['user_id'] !== null): ?><span>Kullanıcı #<?= (int) $item['user_id'] ?></span><?php else: ?><span class="muted">Sistem / API / Misafir</span><?php endif ?></td>
+<td><div class="chip-row" style="gap:.35rem"><span class="badge <?= $item['sev_class'] ?>"><?= $item['sev_label'] ?></span><span class="badge badge-neutral"><?= $e($item['category']) ?></span></div><div style="margin-top:.2rem"><strong><?= $e($item['label']) ?></strong> <code style="font-size:.75rem"><?= $e($item['action']) ?></code></div></td>
+<td><?php if ($item['entity_type'] !== null && $item['entity_type'] !== ''): ?><code><?= $e($item['entity_type']) ?><?= $item['entity_id'] !== null ? ' #' . (int) $item['entity_id'] : '' ?></code><?php else: ?><span class="muted">&mdash;</span><?php endif ?></td>
+<td><?php if ($item['details'] === ''): ?><span class="muted">&mdash;</span><?php else: ?><details><summary style="cursor:pointer;font-size:.82rem">Detay (<?= mb_strlen($item['details']) ?> B)</summary><pre style="margin:.35rem 0 0;padding:.45rem;font-size:.74rem;max-width:340px;overflow:auto;background:var(--bg);border:1px solid var(--border);border-radius:6px"><?= $e($item['details']) ?></pre></details><?php endif ?><?php if ($item['correlation'] !== ''): ?><div class="muted" style="font-size:.73rem;margin-top:.15rem">CID: <code><?= $e($item['correlation']) ?></code></div><?php endif ?></td>
+<td style="white-space:nowrap"><code><?= $e($item['ip_address']) ?></code></td>
+</tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
+<?php if ($result['total_pages'] > 1): ?>
+<div class="chip-row" style="justify-content:space-between;align-items:center"><span class="muted">Sayfa <?= (int) $result['page'] ?> / <?= (int) $result['total_pages'] ?> (Toplam <?= (int) $result['total'] ?> kayıt)</span><div class="chip-row"><?php if ($prevHref !== null): ?><a href="<?= $e($prevHref) ?>" class="btn btn-ghost btn-sm">&larr; Önceki</a><?php endif ?><?php if ($nextHref !== null): ?><a href="<?= $e($nextHref) ?>" class="btn btn-ghost btn-sm">Sonraki &rarr;</a><?php endif ?></div></div>
+<?php endif ?>
 </section>
 
 <section class="grid-2">

@@ -8,7 +8,7 @@ declare(strict_types=1);
  * @var callable(mixed): string $e
  * @var \Core\Admin\AdminView $view
  * @var \Core\Auth\User $user
- * @var string $banners pre-rendered alert HTML
+ * @var list<array{kind: string, count?: int, detail?: string}> $alerts
  * @var string $adminBase
  * @var string $csrf
  * @var array{published: int, drafts: int, pages: int, taxonomies: int, media: int, pending_comments: int} $stats
@@ -21,7 +21,17 @@ declare(strict_types=1);
  * @var array{maintenance: bool, php: string, db: string, cache_pages: int, cache_kb: string, last_login: string}|null $system
  */
 ?>
-<?= $banners ?>
+<?php foreach ($alerts as $alert): ?>
+<?php if ($alert['kind'] === 'integrity'): ?>
+<div class="alert alert-err" role="alert"><span><strong>Güvenlik uyarısı:</strong> core/ dizininde <?= (int) $alert['count'] ?> beklenmeyen dosya değişikliği var.</span><a href="<?= $e($adminBase) ?>/security" class="btn btn-danger-ghost btn-sm">İncele</a></div>
+<?php elseif ($alert['kind'] === 'schema'): ?>
+<div class="alert alert-warn" role="status"><span><strong>Veritabanı güncellemesi bekliyor:</strong> <?= (int) $alert['count'] ?> migration uygulanmadı. <a href="<?= $e($adminBase) ?>/database#schema-migrations">Veritabanı sayfasından</a> yedek alıp güncelleyin.</span></div>
+<?php elseif ($alert['kind'] === 'mail'): ?>
+<div class="alert alert-warn" role="status"><span><strong>E-posta gönderilmiyor:</strong> <?= $e($alert['detail'] ?? '') ?></span></div>
+<?php elseif ($alert['kind'] === 'decay'): ?>
+<div class="alert alert-warn" role="status"><span><strong>İçerik tazeliği:</strong> <?= (int) $alert['count'] ?> yazı güncellenmeyi bekliyor.</span><a href="<?= $e($adminBase) ?>/content-decay" class="btn btn-ghost btn-sm">Aç</a></div>
+<?php endif ?>
+<?php endforeach ?>
 
 <section class="quick-actions" aria-label="Hızlı işlemler">
 <a href="<?= $e($adminBase . '/posts/create') ?>" class="btn btn-primary">+ Yeni yazı</a>

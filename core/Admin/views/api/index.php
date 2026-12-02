@@ -11,17 +11,17 @@ declare(strict_types=1);
  * @var mixed $csrf
  * @var mixed $curlExample
  * @var mixed $enabledChecked
- * @var mixed $newTokenBanner
+ * @var string $newToken
  * @var mixed $publicReadChecked
- * @var mixed $scopeOptions
+ * @var array<string, string> $scopeChoices
  * @var mixed $settings
  * @var mixed $stepupBanner
- * @var mixed $tableHtml
+ * @var list<array<string, mixed>> $tokenRows
  * @var mixed $tokenList
  */
 ?>
 <?= $stepupBanner ?? '' ?>
-<?= $newTokenBanner ?>
+<?php if ($newToken !== ''): ?><div class="alert alert-ok" role="alert" style="flex-direction:column;align-items:stretch;gap:.5rem"><strong>Yeni Bearer Token Oluşturuldu (Yalnızca Bir Kez Gösterilir — Güvenle Kopyalayın!):</strong><pre style="margin:0;padding:.6rem .8rem;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-size:.86rem;user-select:all"><code><?= $e($newToken) ?></code></pre></div><?php endif ?>
 <section class="stats-grid">
 <div class="stat-card">
 <span class="stat-label">API Durumu</span>
@@ -57,7 +57,7 @@ declare(strict_types=1);
 <div class="grid-2">
 <div class="field">
 <label for="tok-scope">Yetki Kapsamı (Scope)</label>
-<select id="tok-scope" name="scope"><?= $scopeOptions ?></select>
+<select id="tok-scope" name="scope"><?php foreach ($scopeChoices as $val => $label): ?><option value="<?= $e($val) ?>"><?= $e($label) ?></option><?php endforeach ?></select>
 </div>
 <div class="field">
 <label for="tok-exp">Geçerlilik Süresi</label>
@@ -90,7 +90,15 @@ declare(strict_types=1);
 
 <section class="card stack-md">
 <div class="card-header"><h2 class="card-title">API Bearer Token'ları</h2></div>
-<?= $tableHtml ?>
+<?php if ($tokenRows === []): ?>
+<div class="empty-state">Henüz oluşturulmuş Bearer Token yok. Mobil uygulama veya harici entegrasyonlar için yukarıdan ilk token'ı üretebilirsiniz.</div>
+<?php else: ?>
+<div class="table-wrap"><table><thead><tr><th>Token Adı &amp; Önek</th><th>Yetki</th><th>Durum</th><th>Kullanım &amp; Bitiş</th><th>İşlemler</th></tr></thead><tbody>
+<?php foreach ($tokenRows as $tok): $tokUrl = $baseUrl . '/' . ($tok['id'] ?? ''); $active = !empty($tok['is_active']); ?>
+<tr><td><strong><?= $e($tok['name'] ?? '') ?></strong><div class="sub-path"><code><?= $e($tok['prefix'] ?? 'hb_live_') ?>…</code></div></td><td><span class="badge <?= $e($tok['scope_class']) ?>"><?= $e($tok['scope_value']) ?></span></td><td><?php if ($active): ?><span class="badge badge-ok">Aktif</span><?php else: ?><span class="badge badge-err">İptal Edildi</span><?php endif ?></td><td><div class="sub-path">Son: <?= $e($tok['last_used_at'] ?? 'Hiç kullanılmadı') ?></div><div class="sub-path">Bitiş: <?= $e($tok['expires_at'] ?? 'Süresiz') ?></div></td><td><div class="row-actions"><?php if ($active): ?><form method="post" action="<?= $e($tokUrl . '/revoke') ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-ghost btn-sm">İptal Et</button></form><?php endif ?><form method="post" action="<?= $e($tokUrl . '/delete') ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </section>
 
 <section class="card stack-md">

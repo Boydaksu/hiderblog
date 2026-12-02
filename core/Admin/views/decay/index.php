@@ -11,11 +11,14 @@ declare(strict_types=1);
  * @var mixed $settings
  * @var mixed $settingsCard
  * @var mixed $summary
- * @var mixed $tableHtml
+ * @var string $adminBase
+ * @var bool $analyticsEnabled
+ * @var list<object> $items
+ * @var int $windowDays
  * @var mixed $urgentCount
  */
 ?>
-<?= $analyticsNotice ?? '' ?>
+<?php if (!$analyticsEnabled): ?><div class="alert alert-warn" role="status"><span><strong>Bilgi:</strong> Çerezsiz Analitik modülü kapalı olduğu için trafik düşüşü sinyalleri hesaplanamıyor; tarama yalnızca içerik yaşına göre çalışır.</span></div><?php endif ?>
 <section class="stats-grid">
 <div class="stat-card">
 <span class="stat-label">Tazelik Riski Taşıyan</span>
@@ -51,7 +54,18 @@ declare(strict_types=1);
 <a href="<?= $e($baseUrl . '?min_months=' . $settings['decay_critical_months']) ?>" class="btn btn-ghost btn-sm"><?= $settings['decay_critical_months'] ?>+ Ay</a>
 </div>
 </div>
-<?= $tableHtml ?>
+<?php if ($items === []): ?>
+<div class="empty-state">Harika! Seçilen kriterlerde tazelik kaybı veya trafik düşüşü gösteren yazı bulunmuyor.</div>
+<?php else: ?>
+<div class="table-wrap"><table><thead><tr><th>Yazı &amp; Tespit Nedenleri</th><th>Son Güncelleme</th><th>Trafik Trendi</th><th>Risk Skoru</th><th>İşlemler</th></tr></thead><tbody>
+<?php foreach ($items as $item):
+    $editUrl = $adminBase . '/posts/' . $item->postId . '/edit';
+    $trendBadge = $item->isTrafficDropping ? 'badge-err' : ($item->trafficDeltaPercent !== null && $item->trafficDeltaPercent > 0 ? 'badge-ok' : 'badge-neutral');
+    ?>
+<tr><td><a href="<?= $e($editUrl) ?>"><strong><?= $e($item->title) ?></strong></a><div class="sub-path"><code><?= $e($item->publicPath) ?></code> &bull; <?= $e($item->authorName) ?></div><ul style="margin:.3rem 0 0;padding-left:1.1rem;font-size:.82rem;color:var(--fg-muted)"><?php foreach ($item->reasons as $reason): ?><li><?= $e($reason) ?></li><?php endforeach ?></ul></td><td><strong><?= $e($item->monthsSinceUpdate >= 1 ? $item->monthsSinceUpdate . ' ay (' . $item->daysSinceUpdate . ' gün)' : $item->daysSinceUpdate . ' gün') ?></strong><div class="sub-path"><?= $e(substr($item->updatedAt, 0, 10)) ?></div></td><td><span class="badge <?= $trendBadge ?>"><?= $e($item->trafficTrendLabel) ?></span><div class="sub-path"><?= (int) $item->previousViews ?> &rarr; <?= (int) $item->recentViews ?> (<?= $windowDays ?>g)</div></td><td><span class="badge <?= $e($item->severity->badgeClass()) ?>"><?= (int) $item->decayScore ?> / 100</span><div class="sub-path"><?= $e($item->severity->label()) ?></div></td><td><div class="row-actions"><a href="<?= $e($editUrl) ?>" class="btn btn-primary btn-sm">Güncelle</a><form method="post" action="<?= $e($baseUrl . '/' . $item->postId . '/refresh') ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-ghost btn-sm">Güncel İşaretle</button></form></div></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </section>
 
 <?= $settingsCard ?>

@@ -3,51 +3,66 @@
 declare(strict_types=1);
 
 /**
- * Post / page editor. Pieces such as option lists and side cards are prepared by
- * PostController::renderForm(); this file owns the page structure.
+ * Admin view (PostController::renderForm). Values are prepared by the controller.
  *
  * @var callable(mixed): string $e
- * @var mixed $aiCardHtml
- * @var mixed $autosaveAttrs
- * @var mixed $autosaveBanner
- * @var mixed $baseUrl
- * @var mixed $canonicalVal
- * @var mixed $contentVal
- * @var mixed $csrf
- * @var mixed $excerptVal
- * @var mixed $featuredCardHtml
- * @var mixed $formAction
- * @var mixed $formatOptions
- * @var mixed $heading
- * @var mixed $i18nCardHtml
- * @var mixed $internalLinkCardHtml
- * @var mixed $isEdit
- * @var mixed $langOptions
- * @var mixed $lockCardHtml
- * @var mixed $noindexChecked
- * @var mixed $paywallToolbarBtn
- * @var mixed $previewUrl
- * @var mixed $publishedAtVal
- * @var mixed $revisionsHtml
- * @var mixed $schemaDataVal
- * @var mixed $schemaOptions
- * @var mixed $seoDescVal
- * @var mixed $seoTitleVal
- * @var mixed $slugVal
- * @var mixed $statusOptions
- * @var mixed $taxonomyCards
- * @var mixed $titleVal
- * @var mixed $tldrVal
- * @var string $seoSiteUrl
+ * @var string $adminBase
+ * @var bool $aiEnabled
+ * @var ?array{payload: mixed, updated_at: string} $autosaveDraft
+ * @var string $baseUrl
+ * @var string $canonicalVal
+ * @var list<array<string, mixed>> $categories
+ * @var string $contentVal
+ * @var string $csrf
+ * @var string $defaultLang
+ * @var string $editorialNoteVal
+ * @var string $excerptVal
+ * @var ?int $expectedVersion
+ * @var int $featuredId
+ * @var string $formAction
+ * @var string $formatVal
+ * @var bool $hasLock
+ * @var string $heading
+ * @var bool $isEdit
+ * @var list<string> $locales
+ * @var array<string, string> $lockChoices
+ * @var string $lockLabel
+ * @var string $lockTypeVal
+ * @var list<object> $mediaChoices
+ * @var string $noindexChecked
+ * @var bool $paywallOn
+ * @var int $postId
+ * @var string $previewUrl
+ * @var string $publishedAtVal
+ * @var ?list<array<string, mixed>> $revisions
+ * @var string $schemaDataVal
+ * @var string $schemaVal
+ * @var string $segment
+ * @var ?object $selectedMedia
+ * @var int $selectedSeriesId
+ * @var list<int> $selectedTaxIds
+ * @var string $seoDescVal
  * @var string $seoSiteName
- * @var mixed $type
- * @var mixed $versionField
+ * @var string $seoSiteUrl
+ * @var string $seoTitleVal
+ * @var array<int, string> $seriesChoices
+ * @var int $seriesOrderVal
+ * @var bool $showTaxonomies
+ * @var string $slugVal
+ * @var ?array<string, mixed> $sourcePost
+ * @var array<string, string> $statusChoices
+ * @var string $statusVal
+ * @var list<array<string, mixed>> $tags
+ * @var string $titleVal
+ * @var string $tldrVal
+ * @var array<string, array<string, mixed>> $translations
+ * @var object $type
  */
 ?>
-<?= $autosaveBanner ?>
-<form method="post" action="<?= $e($formAction) ?>" class="editor-grid" data-editor-form<?= $autosaveAttrs ?>>
+<?php if ($autosaveDraft !== null): ?><div class="alert alert-warn" role="status" data-autosave-restore='<?= $e((string) json_encode($autosaveDraft['payload'], JSON_UNESCAPED_UNICODE)) ?>'><span><strong>Kaydedilmemiş değişiklikler bulundu</strong> (<?= $e($autosaveDraft['updated_at']) ?> UTC). <button type="button" class="btn btn-ghost btn-sm" data-autosave-apply>Geri yükle</button> <button type="button" class="btn btn-ghost btn-sm" data-autosave-discard>Yok say</button></span></div><?php endif ?>
+<form method="post" action="<?= $e($formAction) ?>" class="editor-grid" data-editor-form<?php if ($isEdit): ?> data-autosave-url="<?= $e($baseUrl . '/' . $postId . '/autosave') ?>" data-autosave-key="hb-draft-<?= $postId ?>"<?php else: ?> data-autosave-key="hb-draft-new-<?= $e($segment) ?>"<?php endif ?>>
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<?= $versionField ?>
+<?php if ($expectedVersion !== null): ?><input type="hidden" name="expected_version" value="<?= $expectedVersion ?>"><?php endif ?>
 
 <div class="stack-md">
 <section class="card stack-md">
@@ -68,7 +83,7 @@ declare(strict_types=1);
 </div>
 <div class="field">
 <label for="post-format">İçerik Formatı</label>
-<select id="post-format" name="content_format"><?= $formatOptions ?></select>
+<select id="post-format" name="content_format"><?php foreach (['markdown' => 'Markdown', 'html' => 'Saf HTML', 'blocks' => 'Bloklar'] as $val => $label): ?><option value="<?= $e($val) ?>"<?= $formatVal === (string) $val ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach ?></select>
 </div>
 </div>
 
@@ -107,7 +122,7 @@ declare(strict_types=1);
 <button type="button" data-md-action="embed" title="Video / CodePen göm (:::embed)">Embed</button>
 <button type="button" data-md-action="table" title="Tablo">Tablo</button>
 <button type="button" data-md-action="hr" title="Ayırıcı çizgi">&mdash;</button>
-<?= $paywallToolbarBtn ?>
+<?php if ($paywallOn): ?><button type="button" data-md-action="paywall" title="İçerik kilidi kesim noktası ([paywall])">Kilit Kesimi</button><?php endif ?>
 </div>
 
 <textarea id="post-content" name="content" rows="16" placeholder="Markdown veya HTML içeriğinizi yazın... H2 ve H3 başlıkları otomatik TOC oluşturur."><?= $e($contentVal) ?></textarea>
@@ -170,7 +185,7 @@ declare(strict_types=1);
 </div>
 <div class="field">
 <label for="schema-type">Schema.org Tipi</label>
-<select id="schema-type" name="schema_type"><?= $schemaOptions ?></select>
+<select id="schema-type" name="schema_type"><?php foreach (['Article' => 'Article', 'HowTo' => 'HowTo', 'FAQPage' => 'FAQPage', 'NewsArticle' => 'NewsArticle'] as $val => $label): ?><option value="<?= $e($val) ?>"<?= $schemaVal === (string) $val ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach ?></select>
 </div>
 </div>
 <div class="field">
@@ -196,11 +211,11 @@ declare(strict_types=1);
 <h3 class="card-title">Yayın Ayarları</h3>
 <div class="field">
 <label for="post-status">Durum</label>
-<select id="post-status" name="status"><?= $statusOptions ?></select>
+<select id="post-status" name="status"><?php foreach ($statusChoices as $val => $label): ?><option value="<?= $e($val) ?>"<?= $statusVal === (string) $val ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach ?></select>
 </div>
 <div class="field">
 <label for="post-lang">Dil</label>
-<select id="post-lang" name="lang"><?= $langOptions ?></select>
+<select id="post-lang" name="lang"><?php foreach ($locales as $loc): ?><option value="<?= $e($loc) ?>"<?= $defaultLang === $loc ? ' selected' : '' ?>><?= $e(strtoupper($loc)) ?></option><?php endforeach ?></select>
 </div>
 <div class="field">
 <label for="published-at">Yayın Tarihi (UTC)</label>
@@ -213,17 +228,34 @@ declare(strict_types=1);
 <button type="submit" class="btn btn-primary" style="width:100%"><?= $e($isEdit ? 'Değişiklikleri Kaydet' : $type->label() . ' Oluştur') ?></button>
 </div>
 
-<?= $lockCardHtml ?>
+<?php if ($paywallOn): ?>
+<div class="card stack-md"><h3 class="card-title">İçerik Kilidi (Lead &amp; Paywall)</h3><div class="field"><label for="post-lock-type">Erişim Kuralı</label><select id="post-lock-type" name="lock_type"><?php foreach ($lockChoices as $val => $label): ?><option value="<?= $e($val) ?>"<?= $lockTypeVal === (string) $val ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach ?></select></div><p style="margin:0;font-size:.82rem;color:var(--fg-muted)">İçerikte <code>[paywall]</code> satırı kullanarak kilidin başlayacağı noktayı belirleyebilir veya boş bırakarak otomatik paragraf kesimini kullanabilirsiniz.</p></div>
+<?php elseif ($hasLock): ?>
+<div class="card stack-sm"><h3 class="card-title">İçerik Kilidi</h3><p style="margin:0;font-size:.82rem;color:var(--fg-muted)">Bu içerikte bir erişim kilidi tanımlı (<?= $e($lockLabel) ?>). İçerik Kilidi modülü kapalı olduğu için buradan değiştirilemez; kilit korunmaya devam eder.</p></div>
+<?php endif ?>
 
-<?= $aiCardHtml ?>
-<?= $i18nCardHtml ?>
-<?= $internalLinkCardHtml ?>
-<?= $featuredCardHtml ?>
-<?= $taxonomyCards ?>
+<?php if ($aiEnabled): ?>
+<div class="card stack-sm" id="ai-assistant-widget" data-ai-url="<?= $e($adminBase . '/ai/generate') ?>" data-post-id="<?= $postId ?>" data-post-type="<?= $e($type->value) ?>"><div class="card-header"><h3 class="card-title">BYOK AI Asistanı</h3><a href="<?= $e($adminBase . '/ai') ?>" class="btn btn-ghost btn-sm">Ayarlar</a></div><div class="stack-sm"><button type="button" class="btn btn-ghost btn-sm" data-ai-action="seo" style="width:100%;justify-content:center">SEO Başlık &amp; Meta Üret</button><button type="button" class="btn btn-ghost btn-sm" data-ai-action="tldr" style="width:100%;justify-content:center">30 sn Özet (TL;DR) Üret</button><button type="button" class="btn btn-ghost btn-sm" data-ai-action="faq" style="width:100%;justify-content:center">SSS (FAQ) JSON-LD Üret</button><div class="row-actions"><select id="ai-target-lang" aria-label="Çeviri dili" style="padding:.3rem .45rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg)"><?php foreach ($locales as $loc): ?><option value="<?= $e($loc) ?>"<?= $loc !== $defaultLang ? ' selected' : '' ?>><?= $e(strtoupper($loc)) ?></option><?php endforeach ?></select><button type="button" class="btn btn-primary btn-sm" data-ai-action="translate_create" style="flex:1">Çevir &amp; Taslak Aç</button></div></div><div id="ai-assistant-status" class="sub-path">Gemini, OpenAI veya Claude API anahtarınızla tek tıkla üretin.</div></div>
+<?php endif ?>
+<?php if ($sourcePost !== null): ?>
+<div class="card"><div class="card-header"><h3 class="card-title">Çoklu Dil Çeviri Bağlantısı</h3></div><p style="margin:0;font-size:.88rem;color:var(--fg-muted)">Bu <?= $e(mb_strtolower($type->label())) ?>, <strong><?= $e($sourcePost['title']) ?></strong> (<code><?= $e(strtoupper((string) $sourcePost['lang'])) ?></code>) içeriğinin çevirisi olarak eşleştirilecek.</p><input type="hidden" name="translate_from" value="<?= (int) $sourcePost['id'] ?>"></div>
+<?php elseif ($isEdit): ?>
+<div class="card"><div class="card-header"><h3 class="card-title">Çeviriler (i18n)</h3></div><div class="stack-sm"><?php foreach ($locales as $loc): ?><?php if (isset($translations[$loc])): $t = $translations[$loc]; $tId = (int) $t['id']; ?><div class="rev-item"><span><strong><?= $e(strtoupper($loc)) ?></strong> &mdash; <?= $e($t['title']) ?><?= $tId === $postId ? ' (Mevcut)' : '' ?></span><a href="<?= $e($baseUrl . '/' . $tId . '/edit') ?>" class="btn btn-ghost btn-sm">Aç</a></div><?php else: ?><div class="rev-item"><span><strong><?= $e(strtoupper($loc)) ?></strong> &mdash; Çeviri yok</span><a href="<?= $e($baseUrl . '/create?translate_from=' . $postId . '&lang=' . rawurlencode($loc)) ?>" class="btn btn-primary btn-sm">+ Ekle</a></div><?php endif ?><?php endforeach ?></div></div>
+<?php endif ?>
+<div class="card stack-sm" id="internal-links-widget" data-links-url="<?= $e($adminBase . '/editor/internal-links') ?>" data-post-id="<?= $postId ?>"><div class="card-header"><h3 class="card-title">Akıllı İç Link Asistanı</h3><button type="button" class="btn btn-ghost btn-sm" id="fetch-internal-links">Öneri Getir</button></div><div id="internal-links-list" class="stack-sm"><span class="sub-path">Yazınızdaki anahtar kelimelere göre ilgili eski yazılar önerilir.</span></div></div>
+<div class="card stack-sm"><div class="card-header"><h3 class="card-title">Öne Çıkan Görsel</h3><div class="chip-row"><button type="button" class="btn btn-ghost btn-sm" data-open-media-picker="featured">Medya Seç</button><a href="<?= $e($adminBase . '/media') ?>" class="btn btn-ghost btn-sm">Kütüphane</a></div></div><div id="featured-preview" class="featured-preview"><?php if ($selectedMedia !== null): ?><img src="<?= $e($selectedMedia->path) ?>" alt="<?= $e($selectedMedia->altText ?? $selectedMedia->filename) ?>"><?php else: ?><span class="sub-path">Öne çıkan görsel seçilmedi</span><?php endif ?></div><div class="field"><select id="featured-image-select" name="featured_image_id" aria-label="Öne çıkan görsel"><option value="" data-path="">Öne Çıkan Görsel Yok</option><?php foreach ($mediaChoices as $m): ?><option value="<?= (int) $m->id ?>" data-path="<?= $e($m->path) ?>"<?= $featuredId === $m->id ? ' selected' : '' ?>><?= $e($m->filename) ?></option><?php endforeach ?></select></div></div>
+<?php if ($showTaxonomies): ?>
+<div class="card stack-sm"><div class="card-header"><h3 class="card-title">Yazı Serisi (Kılavuz)</h3><a href="<?= $e($adminBase . '/series') ?>" class="btn btn-ghost btn-sm">Yönet</a></div><div class="field"><label for="post-series">Seri Seçimi</label><select id="post-series" name="series_id"><option value="">Seriye Dahil Değil</option><?php foreach ($seriesChoices as $sid => $stitle): ?><option value="<?= (int) $sid ?>"<?= $selectedSeriesId === $sid ? ' selected' : '' ?>><?= $e($stitle) ?></option><?php endforeach ?></select></div><div class="field"><label for="post-series-order">Bölüm Sırası (1, 2, 3...)</label><input id="post-series-order" name="series_order" type="number" min="0" value="<?= $seriesOrderVal ?>"></div></div>
+<?php foreach ([['Kategoriler', $categories, 'Henüz kategori yok.'], ['Etiketler', $tags, 'Henüz etiket yok.']] as [$taxTitle, $taxItems, $taxEmpty]): ?>
+<div class="card"><div class="card-header"><h3 class="card-title"><?= $taxTitle ?></h3></div><?php if ($taxItems === []): ?><div class="empty-state" style="padding:.75rem"><?= $e($taxEmpty) ?></div><?php else: ?><div class="checkbox-list"><?php foreach ($taxItems as $tax): $taxId = (int) $tax['id']; ?><label class="checkbox-item"><input type="checkbox" name="taxonomy_ids[]" value="<?= $taxId ?>"<?= in_array($taxId, $selectedTaxIds, true) ? ' checked' : '' ?>><span><?= $e($tax['name']) ?> <small style="color:var(--fg-muted)">(<?= $e(strtoupper((string) $tax['lang'])) ?>)</small></span></label><?php endforeach ?></div><?php endif ?></div>
+<?php endforeach ?>
+<?php endif ?>
 </aside>
 </form>
 
-<?= $revisionsHtml ?>
+<?php if ($revisions !== null): ?>
+<section class="card"><div class="card-header"><h2 class="card-title">Revizyon Geçmişi</h2><span class="badge badge-neutral"><?= count($revisions) ?></span></div><?php if ($revisions === []): ?><div class="empty-state">Henüz revizyon yok. Her kayıtta önceki sürüm burada saklanır.</div><?php else: ?><div class="stack-sm"><?php foreach ($revisions as $rev): $revBase = $baseUrl . '/' . $postId . '/revisions/' . (int) $rev['id']; ?><div class="rev-item"><div><strong><?= $e($rev['title']) ?></strong><div class="sub-path"><?= $e($rev['author_name'] ?? 'Sistem') ?> &bull; <?= $e($rev['created_at'] ?? '') ?><?= ($rev['reason'] ?? '') === 'before_restore' ? ' &bull; geri yüklemeden önceki hal' : '' ?></div></div><div class="row-actions"><button type="button" class="btn btn-ghost btn-sm" data-rev-diff-url="<?= $e($revBase . '/diff') ?>">Farkı Gör</button><form method="post" action="<?= $e($revBase . '/restore') ?>" style="margin:0" data-confirm="Bu revizyonu geri yüklemek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-ghost btn-sm">Geri Yükle</button></form></div></div><?php endforeach ?></div><?php endif ?></section>
+<?php endif ?>
 
 <dialog id="media-picker-dialog" class="media-picker-dialog" aria-labelledby="media-picker-title">
 <div class="media-picker-head">

@@ -7,16 +7,15 @@ declare(strict_types=1);
  *
  * @var callable(mixed): string $e
  * @var mixed $baseUrl
- * @var mixed $cancelBtn
+ * @var bool $isEditing
  * @var mixed $csrf
  * @var mixed $formAction
  * @var mixed $formTitle
  * @var array{checked?: int, total?: int}|null $healthProgress
  * @var array{finished_at: string, checked: int, healthy: int, total: int, blocked: bool, broken: list<array<string, mixed>>}|null $healthReport
  * @var bool $healthRunning
- * @var mixed $inlineScript
  * @var mixed $listing
- * @var mixed $paginationHtml
+ * @var array<int, string> $pageLinks
  * @var mixed $prefix
  * @var mixed $search
  * @var mixed $settings
@@ -25,7 +24,7 @@ declare(strict_types=1);
  * @var mixed $sort
  * @var mixed $stats
  * @var mixed $submitLabel
- * @var mixed $tableHtml
+ * @var list<array<string, mixed>> $linkRows
  * @var mixed $targetVal
  * @var mixed $topLinkText
  */
@@ -57,7 +56,7 @@ declare(strict_types=1);
 <article class="card stack-md">
 <div class="card-header">
 <h2 class="card-title"><?= $e($formTitle) ?></h2>
-<?= $cancelBtn ?>
+<?php if ($isEditing): ?><a href="<?= $e($baseUrl) ?>" class="btn btn-ghost btn-sm">Yeni Ekle</a><?php endif ?>
 </div>
 <form method="post" action="<?= $e($formAction) ?>" class="stack-md">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -110,7 +109,46 @@ declare(strict_types=1);
 <?php endif; ?>
 </div>
 <?php endif; ?>
-<?= $tableHtml ?>
-<?= $paginationHtml ?>
+<?php if ($linkRows === []): ?>
+<div class="empty-state">Henüz maskelenmiş affiliate link yok. Yukarıdaki formdan ilk <code>/go/</code> linkinizi oluşturabilirsiniz.</div>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>Maskelenmiş Link</th><th>Hedef URL</th><th>Tıklama</th><th>Oluşturulma</th><th>İşlemler</th></tr></thead><tbody>
+<?php foreach ($linkRows as $link): ?>
+<tr><td><a href="<?= $e($link['cloaked_path']) ?>" target="_blank" rel="sponsored nofollow noopener"><code><?= $e($link['cloaked_path']) ?></code></a><div class="sub-path"><button type="button" class="btn btn-ghost btn-sm" data-copy-text="<?= $e($link['full_url']) ?>" style="margin-top:.3rem;padding:.15rem .5rem;font-size:.75rem">URL Kopyala</button></div></td><td title="<?= $e($link['target_url']) ?>"><strong><?= $e($link['target_host']) ?></strong><div class="sub-path"><?= $e($link['short_target']) ?></div></td><td><span class="badge <?= $link['clicks'] > 0 ? 'badge-ok' : 'badge-neutral' ?>"><?= (int) $link['clicks'] ?></span></td><td><span class="sub-path"><?= $e($link['created']) ?></span></td><td><div class="row-actions"><a href="<?= $e($baseUrl . '?edit=' . $link['id']) ?>" class="btn btn-ghost btn-sm">Düzenle</a><form method="post" action="<?= $e($baseUrl . '/' . $link['id'] . '/reset') ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-ghost btn-sm">Sıfırla</button></form><form method="post" action="<?= $e($baseUrl . '/' . $link['id'] . '/delete') ?>" style="margin:0" data-confirm="Bu affiliate bağlantısını silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
+<?php if ($pageLinks !== []): ?>
+<nav class="chip-row" aria-label="Sayfalama"><?php foreach ($pageLinks as $p => $href): ?><a href="<?= $e($href) ?>" class="<?= $p === $listing['current_page'] ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm' ?>"><?= (int) $p ?></a><?php endforeach ?></nav>
+<?php endif ?>
 </section>
-<?= $inlineScript ?>
+<script<?= $view->nonceAttr() ?>>
+document.addEventListener('DOMContentLoaded', () => {
+    const slugInput = document.getElementById('aff-slug');
+    const previewEl = document.getElementById('aff-slug-preview');
+    if (slugInput && previewEl) {
+        const prefix = previewEl.dataset.prefix || 'go';
+        const sync = () => {
+            const val = slugInput.value.trim().toLowerCase().replace(/\s+/g, '-') || 'urun-adi';
+            previewEl.textContent = '/' + prefix + '/' + val;
+        };
+        slugInput.addEventListener('input', sync);
+        sync();
+    }
+
+    document.querySelectorAll('[data-copy-text]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const text = btn.getAttribute('data-copy-text') || '';
+            if (!text) return;
+            try {
+                await navigator.clipboard.writeText(text);
+                const prev = btn.textContent;
+                btn.textContent = 'Kopyalandı!';
+                setTimeout(() => { btn.textContent = prev; }, 1400);
+            } catch (err) {
+                window.prompt('Linki kopyalayın:', text);
+            }
+        });
+    });
+});
+</script>

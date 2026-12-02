@@ -9,7 +9,8 @@ declare(strict_types=1);
  * @var mixed $action
  * @var mixed $csrf
  * @var mixed $items
- * @var mixed $rows
+ * @var list<string> $locales
+ * @var list<array{label: string, url: string, lang: string}> $rows
  */
 ?>
 <section class="card stack-md">
@@ -22,7 +23,9 @@ declare(strict_types=1);
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <div class="table-wrap"><table>
 <thead><tr><th>#</th><th>Ad</th><th>Bağlantı</th><th>Dil</th></tr></thead>
-<tbody><?= $rows ?></tbody>
+<tbody><?php foreach ($rows as $i => $item): $n = $i + 1; ?>
+<tr><td><?= $n ?></td><td><input name="items[<?= $i ?>][label]" value="<?= $e($item['label']) ?>" maxlength="60" aria-label="Ad <?= $n ?>"></td><td><input name="items[<?= $i ?>][url]" value="<?= $e($item['url']) ?>" placeholder="/tr/category/php veya https://…" aria-label="Bağlantı <?= $n ?>"></td><td><select name="items[<?= $i ?>][lang]" aria-label="Dil <?= $n ?>"><option value="">Tüm diller</option><?php foreach ($locales as $loc): ?><option value="<?= $e($loc) ?>"<?= $item['lang'] === $loc ? ' selected' : '' ?>><?= $e(strtoupper($loc)) ?></option><?php endforeach ?></select></td></tr>
+<?php endforeach ?></tbody>
 </table></div>
 <div><button type="submit" class="btn btn-primary">Menüyü Kaydet</button></div>
 </form>

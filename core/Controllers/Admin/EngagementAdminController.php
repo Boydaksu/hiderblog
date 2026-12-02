@@ -50,48 +50,10 @@ final class EngagementAdminController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $viewCounts = array_map(static fn(array $d): int => $d['views'], $series);
         $maxViews = $viewCounts !== [] ? max(1, ...$viewCounts) : 1;
 
-        $barsHtml = '<div class="chart-bars" role="img" aria-label="Günlük görüntülenme grafiği">';
-        foreach ($series as $point) {
-            $pct = (int) round(($point['views'] / $maxViews) * 100);
-            $label = substr($point['stat_date'], 5);
-            $barsHtml .= sprintf(
-                '<div class="chart-col" title="%s: %d görüntülenme, %d tekil">'
-                . '<div class="chart-track"><div class="chart-fill" style="height:%d%%"></div></div>'
-                . '<span class="chart-label">%s</span>'
-                . '</div>',
-                $e($point['stat_date']),
-                $point['views'],
-                $point['unique_visitors'],
-                $pct,
-                $e($label),
-            );
-        }
-        $barsHtml .= '</div>';
-
-        $topHtml = '';
-        if ($topPages === []) {
-            $topHtml = '<div class="empty-state">Seçilen dönemde henüz okuma verisi yok.</div>';
-        } else {
-            $rows = '';
-            foreach ($topPages as $p) {
-                $title = $p['post_title'] !== null ? $e($p['post_title']) : '<code>' . $e($p['path']) . '</code>';
-                $rows .= sprintf(
-                    '<tr><td><strong>%s</strong><div class="sub-path">%s</div></td><td><strong>%d</strong></td><td>%d</td><td>%d sn</td></tr>',
-                    $title,
-                    $e($p['path']),
-                    $p['views'],
-                    $p['unique_visitors'],
-                    $p['avg_read_seconds'],
-                );
-            }
-            $topHtml = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Sayfa / Yazı</th><th>Görüntülenme</th><th>Tekil</th><th>Ort. Okuma</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
-        }
-
-        $content = $this->view->template('engagement/analytics-index', compact('barsHtml', 'days', 'summary', 'topHtml'));
+        $content = $this->view->template('engagement/analytics-index', compact('days', 'maxViews', 'series', 'summary', 'topPages'));
 
         return $this->view->render('Çerezsiz Analitik', $content, $user, [
             'activeNav' => 'analytics',
@@ -116,61 +78,12 @@ final class EngagementAdminController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/comments';
         $csrf = $this->session->csrfToken;
-
-        $tableHtml = '';
-        if ($listing['items'] === []) {
-            $tableHtml = '<div class="empty-state">Bu filtrede yorum bulunmuyor.</div>';
-        } else {
-            $rows = '';
-            foreach ($listing['items'] as $c) {
-                $id = (int) $c['id'];
-                $st = (string) ($c['status'] ?? 'pending');
-                $badgeCls = match ($st) {
-                    'approved' => 'badge-ok',
-                    'spam' => 'badge-err',
-                    default => 'badge-warn',
-                };
-                $pendingBtn = $st !== 'pending'
-                    ? sprintf('<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="status" value="pending"><button type="submit" class="btn btn-ghost btn-sm">Bekleyen</button></form>', $e($baseUrl . '/' . $id . '/status'), $e($csrf))
-                    : '';
-                $rows .= sprintf(
-                    '<tr><td><strong>%s</strong><div class="sub-path">%s</div></td>'
-                    . '<td><div>%s</div><div class="sub-path">%s</div></td>'
-                    . '<td><span class="badge %s">%s</span></td>'
-                    . '<td><div class="row-actions">'
-                    . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="status" value="approved"><button type="submit" class="btn btn-ghost btn-sm">Onayla</button></form>'
-                    . '%s'
-                    . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="status" value="spam"><button type="submit" class="btn btn-ghost btn-sm">Spam</button></form>'
-                    . '<form method="post" action="%s" style="margin:0" data-confirm="Bu yorumu kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
-                    . '</div></td></tr>',
-                    $e((string) $c['author_name']),
-                    $e((string) $c['author_email']),
-                    nl2br($e((string) $c['content']), false),
-                    $e((string) ($c['post_title'] ?? ('Yazı #' . $c['post_id']))),
-                    $badgeCls,
-                    $e($st),
-                    $e($baseUrl . '/' . $id . '/status'),
-                    $e($csrf),
-                    $pendingBtn,
-                    $e($baseUrl . '/' . $id . '/status'),
-                    $e($csrf),
-                    $e($baseUrl . '/' . $id . '/delete'),
-                    $e($csrf),
-                );
-            }
-            $tableHtml = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Yazar</th><th>Yorum &amp; Yazı</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
-        }
-
         $siteKey = $this->comments->turnstileSiteKey;
-        $tsBadge = $this->comments->isTurnstileEnabled
-            ? '<span class="badge badge-ok">Turnstile Aktif</span>'
-            : '<span class="badge badge-neutral">Honeypot + Zamanlayıcı Aktif</span>';
+        $turnstileEnabled = $this->comments->isTurnstileEnabled;
 
-        $statusFilter = $status ?? '';
-        $content = $this->view->template('engagement/comments-index', compact('baseUrl', 'csrf', 'listing', 'siteKey', 'statusFilter', 'tableHtml', 'tsBadge'));
+        $content = $this->view->template('engagement/comments-index', compact('baseUrl', 'csrf', 'listing', 'siteKey', 'statusFilter', 'turnstileEnabled'));
 
         return $this->view->render('Yorumlar', $content, $user, [
             'activeNav' => 'comments',

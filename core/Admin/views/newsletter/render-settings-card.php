@@ -9,9 +9,9 @@ declare(strict_types=1);
  * @var mixed $baseUrl
  * @var mixed $csrf
  * @var mixed $digestChecked
- * @var mixed $driverOptions
+ * @var array<string, string> $driverChoices
  * @var mixed $enabledChecked
- * @var mixed $encOptions
+ * @var array<string, string> $encChoices
  * @var mixed $optInChecked
  * @var mixed $s
  */
@@ -28,7 +28,7 @@ declare(strict_types=1);
 <label class="checkbox-item"><input type="checkbox" name="nl_double_optin" value="1"<?= $optInChecked ?>><span>Çift Onaylı Abonelik (Double Opt-In) iste</span></label>
 </div>
 <div class="grid-2">
-<div class="field"><label for="nl-driver">Gönderim Sürücüsü</label><select id="nl-driver" name="nl_driver"><?= $driverOptions ?></select></div>
+<div class="field"><label for="nl-driver">Gönderim Sürücüsü</label><select id="nl-driver" name="nl_driver"><?php foreach ($driverChoices as $val => $label): ?><option value="<?= $e($val) ?>"<?= $s['nl_driver'] === $val ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach ?></select></div>
 <div class="grid-2">
 <div class="field"><label for="nl-batch">Parti Boyutu</label><input id="nl-batch" name="nl_batch_size" type="number" min="1" max="500" value="<?= $e((string) $s['nl_batch_size']) ?>"></div>
 <div class="field"><label for="nl-hourly">Saatlik Üst Limit</label><input id="nl-hourly" name="nl_hourly_limit" type="number" min="1" max="10000" value="<?= $e((string) $s['nl_hourly_limit']) ?>"></div>
@@ -46,7 +46,7 @@ declare(strict_types=1);
 <div class="field"><label for="nl-smtp-host">SMTP Host</label><input id="nl-smtp-host" name="nl_smtp_host" type="text" value="<?= $e((string) $s['nl_smtp_host']) ?>" placeholder="smtp.example.com"></div>
 <div class="field"><label for="nl-smtp-port">Port</label><input id="nl-smtp-port" name="nl_smtp_port" type="number" value="<?= $e((string) $s['nl_smtp_port']) ?>"></div>
 </div>
-<div class="field"><label for="nl-smtp-enc">Şifreleme</label><select id="nl-smtp-enc" name="nl_smtp_encryption"><?= $encOptions ?></select></div>
+<div class="field"><label for="nl-smtp-enc">Şifreleme</label><select id="nl-smtp-enc" name="nl_smtp_encryption"><?php foreach ($encChoices as $val => $label): ?><option value="<?= $e($val) ?>"<?= $s['nl_smtp_encryption'] === $val ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach ?></select></div>
 <div class="field"><label for="nl-smtp-user">Kullanıcı Adı</label><input id="nl-smtp-user" name="nl_smtp_user" type="text" value="<?= $e((string) $s['nl_smtp_user']) ?>" autocomplete="off"></div>
 <div class="field"><label for="nl-smtp-pass">Şifre (<?= $e(!empty($s['has_smtp_pass']) ? 'Kayıtlı' : 'Girilmedi') ?>)</label><input id="nl-smtp-pass" name="nl_smtp_pass" type="password" placeholder="Değiştirmek için girin" autocomplete="new-password"></div>
 </div>

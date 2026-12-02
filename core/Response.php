@@ -260,6 +260,54 @@ HTML;
         return self::html($html, $code)->withNoCache();
     }
 
+    /**
+     * Standalone, XSS-safe notice page (e.g. newsletter confirm/unsubscribe result) with a link back to the site.
+     */
+    public static function notice(
+        string $title,
+        string $message,
+        bool $isSuccess,
+        string $backPath,
+        string $siteName,
+        HttpStatus|int $status = HttpStatus::OK,
+    ): self {
+        $e = static fn(string $v): string => self::escape($v);
+        $badgeColor = $isSuccess ? '#15803d' : '#b91c1c';
+        $badgeText = $isSuccess ? 'Başarılı' : 'Uyarı';
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>{$e($title)} &mdash; {$e($siteName)}</title>
+<style>
+:root{color-scheme:light dark;--bg:#f8fafc;--card:#ffffff;--fg:#0f172a;--muted:#475569;--border:#e2e8f0;--accent:#2563eb}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#f1f5f9;--muted:#94a3b8;--border:#1e293b;--accent:#60a5fa}}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1.5rem;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:32rem;width:100%;padding:2rem;background:var(--card);border:1px solid var(--border);border-radius:14px;text-align:center}
+.pill{display:inline-block;padding:.2rem .65rem;border-radius:999px;font-size:.78rem;font-weight:700;color:#fff;background:{$badgeColor}}
+h1{margin:.9rem 0 .6rem;font-size:1.45rem}
+p{margin:0 0 1.5rem;color:var(--muted);line-height:1.6}
+a{display:inline-block;padding:.6rem 1.2rem;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<span class="pill">{$e($badgeText)}</span>
+<h1>{$e($title)}</h1>
+<p>{$e($message)}</p>
+<a href="{$e($backPath)}">&larr; Siteye Dön</a>
+</main>
+</body>
+</html>
+HTML;
+
+        return self::html($html, $status)->withNoCache();
+    }
+
     public function withStatus(HttpStatus|int $status): self
     {
         $clone = clone $this;

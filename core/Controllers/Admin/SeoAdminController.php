@@ -67,7 +67,6 @@ final class SeoAdminController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/seo';
         $csrf = $this->session->csrfToken;
 
@@ -88,13 +87,11 @@ final class SeoAdminController
         $ogAccent = $ogSettings['og_accent_color'];
         $ogLogoId = $ogSettings['og_logo_media_id'];
 
-        $logoOptions = '<option value="0">Varsayılan Site Monogramı</option>';
+        $logoChoices = [];
         foreach ($this->media->list(1, 50)['items'] as $m) {
-            if (!$m->isImage()) {
-                continue;
+            if ($m->isImage()) {
+                $logoChoices[$m->id] = $m->filename;
             }
-            $sel = $ogLogoId === $m->id ? ' selected' : '';
-            $logoOptions .= '<option value="' . $m->id . '"' . $sel . '>' . $e($m->filename) . '</option>';
         }
         $ogCacheKb = number_format($ogStats['bytes'] / 1024, 1);
         $ogPreviewUrl = $baseUrl . '/og-preview.png?v=' . rawurlencode(substr(hash('sha256', implode('|', $ogSettings)), 0, 8));
@@ -102,9 +99,6 @@ final class SeoAdminController
         // Speculation Rules API (0ms Page Transitions) settings
         $spec = $this->speculation->settingsSummary();
         $specEnabledChecked = $spec['enabled'] ? ' checked' : '';
-        $specBadge = $spec['enabled']
-            ? '<span class="badge badge-ok">Aktif (' . $e($spec['mode'] . ' / ' . $spec['eagerness']) . ')</span>'
-            : '<span class="badge badge-neutral">Kapalı</span>';
         $specModePrerender = $spec['mode'] === 'prerender' ? ' selected' : '';
         $specModePrefetch = $spec['mode'] === 'prefetch' ? ' selected' : '';
         $specModeBoth = $spec['mode'] === 'both' ? ' selected' : '';
@@ -113,119 +107,25 @@ final class SeoAdminController
         $specEagEager = $spec['eagerness'] === 'eager' ? ' selected' : '';
         $specPreviewJson = $this->speculation->renderJson(true);
 
-        $redirectRows = '';
-        if ($redirects === []) {
-            $redirectRows = '<div class="empty-state">Henüz tanımlı 301/410 yönlendirme yok. Yayınlanmış bir yazının slug\'ı değiştiğinde otomatik 301 oluşturulur.</div>';
-        } else {
-            $tr = '';
-            foreach ($redirects as $r) {
-                $id = (int) $r['id'];
-                $code = (int) $r['status_code'];
-                $badgeCls = $code === 410 ? 'badge-err' : 'badge-ok';
-                $tr .= sprintf(
-                    '<tr><td><code>%s</code></td><td>%s</td><td><span class="badge %s">%d</span></td><td>%d</td><td><form method="post" action="%s" style="margin:0" data-confirm="Bu yönlendirmeyi silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></td></tr>',
-                    $e((string) $r['source_path']),
-                    $r['target_url'] !== null ? '<code>' . $e((string) $r['target_url']) . '</code>' : '<span class="sub-path">Kalıcı Kaldırıldı</span>',
-                    $badgeCls,
-                    $code,
-                    (int) ($r['hits'] ?? 0),
-                    $e($baseUrl . '/redirects/' . $id . '/delete'),
-                    $e($csrf),
-                );
-            }
-            $redirectRows = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Kaynak Yol</th><th>Hedef URL</th><th>Kod</th><th>Hit</th><th>İşlem</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
-        }
-
-        $logs404Rows = '';
-        if ($logs404 === []) {
-            $logs404Rows = '<div class="empty-state">404 Avcısı temiz! Henüz kaydedilmiş kırık URL yok.</div>';
-        } else {
-            $tr = '';
-            foreach ($logs404 as $log) {
-                $id = (int) $log['id'];
-                $tr .= sprintf(
-                    '<tr><td><code>%s</code><div class="sub-path">%s</div></td><td><strong>%d</strong></td><td>%s</td><td>'
-                    . '<form method="post" action="%s" class="row-actions" style="margin:0">'
-                    . '<input type="hidden" name="_csrf" value="%s">'
-                    . '<input type="text" name="target_url" placeholder="/tr/hedef-yazi" style="width:170px;padding:.3rem .5rem;font-size:.82rem">'
-                    . '<button type="submit" class="btn btn-primary btn-sm">301 Yap</button>'
-                    . '</form>'
-                    . '</td><td>'
-                    . '<form method="post" action="%s" style="margin:0" data-confirm="Bu 404 kaydını silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
-                    . '</td></tr>',
-                    $e((string) $log['path']),
-                    $e((string) ($log['referrer'] ?? 'Doğrudan')),
-                    (int) ($log['hits'] ?? 0),
-                    $e((string) ($log['last_seen_at'] ?? '')),
-                    $e($baseUrl . '/404/' . $id . '/redirect'),
-                    $e($csrf),
-                    $e($baseUrl . '/404/' . $id . '/delete'),
-                    $e($csrf),
-                );
-            }
-            $logs404Rows = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Kırık Yol / Referrer</th><th>Hit</th><th>Son Görülme</th><th>Hızlı 301 Dönüştür</th><th>Sil</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
-        }
-
         $brokenItems = $brokenReport['items'];
         $brokenCount = (int) ($brokenReport['broken_count'] ?? count($brokenItems));
-        $brokenBadge = $brokenReport['scanned_at'] === null
-            ? '<span class="badge badge-info">Henüz taranmadı</span>'
-            : ($brokenCount > 0
-                ? '<span class="badge badge-danger">' . $brokenCount . ' kırık link</span>'
-                : '<span class="badge badge-success">Tüm linkler sağlıklı</span>');
-
-        $brokenMeta = $brokenReport['scanned_at'] !== null
-            ? sprintf(
-                'Son tarama: %s — %d yazı, %d/%d benzersiz dış URL denetlendi.',
-                $e((string) $brokenReport['scanned_at']),
-                (int) $brokenReport['posts_scanned'],
-                (int) $brokenReport['unique_urls_checked'],
-                (int) $brokenReport['unique_urls_total'],
-            )
-            : 'Yayımlanmış yazılardaki dış bağlantılar HTTP HEAD / Range GET ile taranır (yerel/özel ağ adresleri hariç tutulur).';
-
-        $brokenRows = '<p class="empty-state">Kırık dış bağlantı tespit edilmedi.</p>';
-        if ($brokenItems !== []) {
-            $bTr = '';
-            foreach ($brokenItems as $item) {
-                $url = (string) ($item['url'] ?? '');
-                $statusCode = (int) ($item['status_code'] ?? 0);
-                $statusLabel = $statusCode > 0 ? 'HTTP ' . $statusCode : 'Ağ Hatası';
-                $err = trim((string) ($item['error'] ?? ''));
-                $postId = (int) ($item['post_id'] ?? 0);
-                $postTitle = (string) ($item['post_title'] ?? '');
-                $occCount = is_array($item['occurrences'] ?? null) ? count($item['occurrences']) : 1;
-
-                $bTr .= sprintf(
-                    '<tr>'
-                    . '<td><code style="word-break:break-all">%s</code>%s</td>'
-                    . '<td><span class="badge badge-danger">%s</span></td>'
-                    . '<td><a href="%s">%s</a>%s</td>'
-                    . '<td><form method="post" action="%s" class="inline-form" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="post_id" value="%d"><input type="hidden" name="old_url" value="%s"><input type="url" name="new_url" placeholder="https://yeni-adres..." required style="min-width:190px"><button type="submit" class="btn btn-primary btn-sm">Güncelle</button></form></td>'
-                    . '<td><form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="url" value="%s"><button type="submit" class="btn btn-ghost btn-sm">Yoksay</button></form></td>'
-                    . '</tr>',
-                    $e($url),
-                    $err !== '' ? '<div class="muted" style="font-size:.76rem">' . $e($err) . '</div>' : '',
-                    $e($statusLabel),
-                    $e($this->config->adminPath . '/posts/' . $postId . '/edit'),
-                    $e($postTitle),
-                    $occCount > 1 ? ' <span class="muted">(+' . ($occCount - 1) . ' yazı)</span>' : '',
-                    $e($baseUrl . '/broken-links/replace'),
-                    $e($csrf),
-                    0,
-                    $e($url),
-                    $e($baseUrl . '/broken-links/dismiss'),
-                    $e($csrf),
-                    $e($url),
-                );
-            }
-            $brokenRows = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Kırık Dış URL</th><th>Durum</th><th>Bulunduğu Yazı</th><th>URL Değiştir</th><th>Yoksay</th></tr></thead><tbody>' . $bTr . '</tbody></table></div>';
+        $brokenRows = [];
+        foreach ($brokenItems as $item) {
+            $statusCode = (int) ($item['status_code'] ?? 0);
+            $brokenRows[] = [
+                'url' => (string) ($item['url'] ?? ''),
+                'status_label' => $statusCode > 0 ? 'HTTP ' . $statusCode : 'Ağ Hatası',
+                'error' => trim((string) ($item['error'] ?? '')),
+                'edit_url' => $this->config->adminPath . '/posts/' . (int) ($item['post_id'] ?? 0) . '/edit',
+                'post_title' => (string) ($item['post_title'] ?? ''),
+                'extra_posts' => (is_array($item['occurrences'] ?? null) ? count($item['occurrences']) : 1) - 1,
+            ];
         }
 
         $ogEnabled = $this->modules === null || $this->modules->enabled('og_image');
         $speculationEnabled = $this->modules === null || $this->modules->enabled('speculation');
 
-        $content = $this->view->template('seo/index', compact('baseUrl', 'brokenBadge', 'brokenCount', 'brokenMeta', 'brokenRows', 'csrf', 'indexNowKey', 'llmsChecked', 'logoOptions', 'logs404', 'logs404Rows', 'mdChecked', 'ogAccent', 'ogCacheKb', 'ogEnabled', 'ogEnabledChecked', 'ogModeAlwaysSel', 'ogModeFallbackSel', 'ogPreviewUrl', 'ogStats', 'ogThemeLightSel', 'ogThemeMidnightSel', 'ogThemeOceanSel', 'redirectRows', 'redirects', 'siteDesc', 'spec', 'specBadge', 'specEagConservative', 'specEagEager', 'specEagModerate', 'specEnabledChecked', 'specModeBoth', 'specModePrefetch', 'specModePrerender', 'specPreviewJson', 'speculationEnabled'));
+        $content = $this->view->template('seo/index', compact('baseUrl', 'brokenCount', 'brokenReport', 'brokenRows', 'csrf', 'indexNowKey', 'llmsChecked', 'logoChoices', 'ogLogoId', 'logs404', 'mdChecked', 'ogAccent', 'ogCacheKb', 'ogEnabled', 'ogEnabledChecked', 'ogModeAlwaysSel', 'ogModeFallbackSel', 'ogPreviewUrl', 'ogStats', 'ogThemeLightSel', 'ogThemeMidnightSel', 'ogThemeOceanSel', 'redirects', 'siteDesc', 'spec', 'specEagConservative', 'specEagEager', 'specEagModerate', 'specEnabledChecked', 'specModeBoth', 'specModePrefetch', 'specModePrerender', 'specPreviewJson', 'speculationEnabled'));
 
         return $this->view->render('SEO & GEO Motoru', $content, $user, [
             'activeNav' => 'seo',

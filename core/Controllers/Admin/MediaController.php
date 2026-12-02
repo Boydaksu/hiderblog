@@ -69,92 +69,16 @@ final class MediaController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/media';
         $csrf = $this->session->csrfToken;
+        $remoteActive = !empty($storageSummary['is_remote_active']);
+        $driverLabel = (string) $storageSummary['driver_label'];
 
-        $webpBadge = $caps['webp'] ? '<span class="badge badge-ok">WebP Aktif</span>' : '<span class="badge badge-warn">WebP Yok</span>';
-        $avifBadge = $caps['avif'] ? '<span class="badge badge-ok">AVIF Aktif</span>' : '<span class="badge badge-neutral">AVIF Desteksiz</span>';
-        $driverBadge = '<span class="badge badge-neutral">Motor: ' . $e(strtoupper($caps['driver'])) . '</span>';
-        $storageBadge = !empty($storageSummary['is_remote_active'])
-            ? '<span class="badge badge-ok">' . $e((string) $storageSummary['driver_label']) . '</span>'
-            : '<span class="badge badge-neutral">' . $e((string) $storageSummary['driver_label']) . '</span>';
-
-        $cardsHtml = '';
-        if ($listing['items'] === []) {
-            $cardsHtml = '<div class="empty-state">Medya kütüphanesi boş. Yukarıdan JPG/PNG/WebP görsel yükleyerek otomatik WebP &amp; srcset üretebilirsiniz.</div>';
-        } else {
-            $cards = '';
-            foreach ($listing['items'] as $item) {
-                $thumbHtml = $item->isImage()
-                    ? sprintf(
-                        '<img src="%s" alt="%s" loading="lazy" decoding="async">',
-                        $e($item->path),
-                        $e($item->altText ?? $item->filename),
-                    )
-                    : '<div class="media-doc-icon">PDF</div>';
-
-                $dimsText = ($item->width !== null && $item->height !== null)
-                    ? $item->width . '×' . $item->height . ' • '
-                    : '';
-
-                $variantBadges = '';
-                $variantBadges .= '<span class="badge ' . ($item->storageDriver === 'local' ? 'badge-neutral' : 'badge-ok') . '">' . $e(strtoupper($item->storageDriver)) . '</span>';
-                if (!empty($item->variants['webp'])) {
-                    $widths = implode('/', array_keys($item->variants['webp']));
-                    $variantBadges .= '<span class="badge badge-ok" title="WebP srcset">WebP ' . $e($widths) . 'w</span>';
-                }
-                if (!empty($item->variants['avif'])) {
-                    $variantBadges .= '<span class="badge badge-ok">AVIF</span>';
-                }
-
-                $mdSnippet = sprintf('![%s](%s)', $item->altText ?? pathinfo($item->filename, PATHINFO_FILENAME), $item->path);
-
-                $cards .= sprintf(
-                    '<article class="media-card">'
-                    . '<div class="media-thumb">%s</div>'
-                    . '<div class="media-meta">'
-                    . '<strong class="media-name" title="%s">%s</strong>'
-                    . '<div class="sub-path">%s%s</div>'
-                    . '<div class="chip-row">%s</div>'
-                    . '<form method="post" action="%s" class="media-alt-form">'
-                    . '<input type="hidden" name="_csrf" value="%s">'
-                    . '<input type="text" name="alt_text" value="%s" placeholder="SEO alt metni..." aria-label="Alt metni">'
-                    . '<button type="submit" class="btn btn-ghost btn-sm">Kaydet</button>'
-                    . '</form>'
-                    . '<div class="row-actions">'
-                    . '<button type="button" class="btn btn-ghost btn-sm" data-copy-text="%s">URL</button>'
-                    . '<button type="button" class="btn btn-ghost btn-sm" data-copy-text="%s">Markdown</button>'
-                    . '<form method="post" action="%s" style="margin:0;margin-left:auto" data-confirm="Bu medya dosyasını diskten kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
-                    . '</div>'
-                    . '</div></article>',
-                    $thumbHtml,
-                    $e($item->filename),
-                    $e($item->filename),
-                    $e($dimsText),
-                    $e($item->humanSize()),
-                    $variantBadges,
-                    $e($baseUrl . '/' . $item->id),
-                    $e($csrf),
-                    $e($item->altText ?? ''),
-                    $e($item->path),
-                    $e($mdSnippet),
-                    $e($baseUrl . '/' . $item->id . '/delete'),
-                    $e($csrf),
-                );
-            }
-            $cardsHtml = '<div class="media-grid">' . $cards . '</div>';
-        }
-
-        $paginationHtml = '';
+        $pageLinks = [];
         if ($listing['last_page'] > 1) {
-            $links = '';
             for ($p = 1; $p <= $listing['last_page']; $p++) {
-                $qs = http_build_query(array_filter(['q' => $search, 'page' => (string) $p], static fn(string $v): bool => $v !== ''));
-                $cls = $p === $listing['current_page'] ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm';
-                $links .= '<a href="' . $e($baseUrl . '?' . $qs) . '" class="' . $cls . '">' . $p . '</a>';
+                $pageLinks[$p] = $baseUrl . '?' . http_build_query(array_filter(['q' => $search, 'page' => (string) $p], static fn(string $v): bool => $v !== ''));
             }
-            $paginationHtml = '<div class="pagination">' . $links . '</div>';
         }
 
         $storagePanelHtml = '';
@@ -168,15 +92,11 @@ final class MediaController
             $secretPlaceholder = !empty($storageSummary['has_secret_key']) ? 'Kayıtlı (değiştirmek için yenisini girin)' : 'Secret Access Key...';
             $offloadDisabled = (!empty($storageSummary['is_remote_active']) && $pendingLocal > 0) ? '' : ' disabled';
 
-            $storagePanelHtml = $this->view->template('media/index-storage-panel-html', compact('baseUrl', 'csrf', 'deleteLocalChecked', 'drvLocalSel', 'drvR2Sel', 'drvS3Sel', 'offloadDisabled', 'pathStyleChecked', 'pendingLocal', 'secretPlaceholder', 'storageBadge', 'storageSummary'));
+            $storagePanelHtml = $this->view->template('media/index-storage-panel-html', compact('baseUrl', 'csrf', 'deleteLocalChecked', 'driverLabel', 'drvLocalSel', 'drvR2Sel', 'drvS3Sel', 'offloadDisabled', 'pathStyleChecked', 'pendingLocal', 'remoteActive', 'secretPlaceholder', 'storageSummary'));
         }
 
-        $orphanLinkHtml = $this->authz->can($user, 'settings.manage')
-            ? '<a href="' . $e($baseUrl . '/orphans') . '" class="btn btn-ghost btn-sm">Yetim Medya Temizleyici</a>'
-            : '';
-
-        $__x0 = $this->view->nonceAttr();
-        $content = $this->view->template('media/index', compact('__x0', 'avifBadge', 'baseUrl', 'cardsHtml', 'csrf', 'driverBadge', 'listing', 'orphanLinkHtml', 'paginationHtml', 'search', 'storageBadge', 'storagePanelHtml', 'webpBadge'));
+        $canManage = $this->authz->can($user, 'settings.manage');
+        $content = $this->view->template('media/index', compact('baseUrl', 'canManage', 'caps', 'csrf', 'driverLabel', 'listing', 'pageLinks', 'remoteActive', 'search', 'storagePanelHtml'));
 
         return $this->view->render('Medya Kütüphanesi', $content, $user, [
             'activeNav' => 'media',
@@ -420,69 +340,15 @@ final class MediaController
             ]);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/media';
         $csrf = $this->session->csrfToken;
-
-        $orphanRows = '';
-        if ($report['orphan_records'] === []) {
-            $orphanRows = '<div class="empty-state">Veritabanında referanssız yetim medya kaydı bulunmadı.</div>';
-        } else {
-            $tr = '';
-            foreach ($report['orphan_records'] as $entry) {
-                $item = $entry['item'];
-                $thumb = $item->isImage()
-                    ? '<img src="' . $e($item->path) . '" alt="" width="48" height="32" style="object-fit:cover;border-radius:6px">'
-                    : '<span class="badge badge-neutral">PDF</span>';
-                $tr .= sprintf(
-                    '<tr>'
-                    . '<td><input type="checkbox" name="orphan_ids[]" value="%d" checked aria-label="%s seç"></td>'
-                    . '<td><div class="row-actions">%s<div><strong>%s</strong><div class="sub-path">%s</div></div></div></td>'
-                    . '<td><span class="badge badge-neutral">%s</span></td>'
-                    . '<td>%d dosya &bull; %s</td>'
-                    . '</tr>',
-                    $item->id,
-                    $e($item->filename),
-                    $thumb,
-                    $e($item->filename),
-                    $e($item->path),
-                    $e(strtoupper($item->storageDriver)),
-                    $entry['file_count'],
-                    $e($entry['human_size']),
-                );
-            }
-            $orphanRows = '<div class="table-wrap"><table class="table-cards"><thead><tr><th style="width:36px">Seç</th><th>Medya Kaydı</th><th>Depo</th><th>Boyut</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
-        }
-
-        $danglingRows = '';
-        if ($report['dangling_files'] === []) {
-            $danglingRows = '<div class="empty-state"><code>public/uploads/</code> dizininde veritabanı dışı sahipsiz dosya bulunmadı.</div>';
-        } else {
-            $tr = '';
-            foreach ($report['dangling_files'] as $file) {
-                $tr .= sprintf(
-                    '<tr>'
-                    . '<td><input type="checkbox" name="dangling_paths[]" value="%s" checked aria-label="%s seç"></td>'
-                    . '<td><code>%s</code></td>'
-                    . '<td>%s</td>'
-                    . '<td>%s</td>'
-                    . '</tr>',
-                    $e($file['relative_path']),
-                    $e($file['relative_path']),
-                    $e($file['public_path']),
-                    $e($file['human_size']),
-                    $e($file['modified_at']),
-                );
-            }
-            $danglingRows = '<div class="table-wrap"><table class="table-cards"><thead><tr><th style="width:36px">Seç</th><th>Disk Dosyası</th><th>Boyut</th><th>Değiştirilme (UTC)</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
-        }
 
         $hasOrphans = $report['total_orphan_count'] > 0;
         $purgeDisabled = $hasOrphans ? '' : ' disabled';
         $orphanRecordsCount = count($report['orphan_records']);
         $danglingCount = count($report['dangling_files']);
 
-        $content = $this->view->template('media/orphans', compact('baseUrl', 'csrf', 'danglingCount', 'danglingRows', 'orphanRecordsCount', 'orphanRows', 'purgeDisabled', 'report'));
+        $content = $this->view->template('media/orphans', compact('baseUrl', 'csrf', 'danglingCount', 'orphanRecordsCount', 'purgeDisabled', 'report'));
 
         return $this->view->render('Yetim Medya Temizleyici', $content, $user, [
             'activeNav' => 'media',

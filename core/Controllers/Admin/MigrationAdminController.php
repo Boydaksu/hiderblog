@@ -208,7 +208,6 @@ final class MigrationAdminController
             return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
         $baseUrl = $this->config->adminPath . '/import';
         $csrf = $this->session->csrfToken;
 
@@ -219,50 +218,24 @@ final class MigrationAdminController
         if ($locales === []) {
             $locales = ['tr', 'en'];
         }
+        $defaultLocale = $this->config->defaultLocale;
 
-        $langOptions = '';
-        foreach ($locales as $loc) {
-            $sel = $loc === $this->config->defaultLocale ? ' selected' : '';
-            $langOptions .= '<option value="' . $e($loc) . '"' . $sel . '>' . $e(strtoupper($loc)) . '</option>';
-        }
-
-
-        $jobHtml = '';
+        $importJob = null;
         $job = $jobId !== null ? $this->jobs?->find($jobId) : null;
         if ($job !== null && $job['type'] === WpImportJob::TYPE) {
-            $view = self::jobView($job);
-            $stepUrl = $baseUrl . '/jobs/' . $view['id'] . '/step';
-            $statusLabel = match ($view['status']) {
+            $importJob = self::jobView($job);
+            $importJob['step_url'] = $baseUrl . '/jobs/' . $importJob['id'] . '/step';
+            $importJob['status_label'] = match ($importJob['status']) {
                 JobQueue::DONE => 'Tamamlandı',
                 JobQueue::DEAD => 'Başarısız',
                 default => 'Devam ediyor',
             };
-            $r = is_array($view['report']) ? $view['report'] : [];
-            $errorHtml = $view['error'] !== null ? '<div class="alert alert-err" role="alert">' . $e((string) $view['error']) . '</div>' : '';
-            $runner = $view['finished'] ? '' : ' data-job-runner data-step-url="' . $e($stepUrl) . '" data-csrf="' . $e($csrf) . '"';
-            $continueBtn = $view['finished'] ? '' : '<form method="post" action="' . $e($stepUrl) . '"><input type="hidden" name="_csrf" value="' . $e($csrf) . '"><button type="submit" class="btn btn-ghost btn-sm">Sonraki adımı çalıştır</button></form>';
-            $jobHtml = '<section class="card stack-md"' . $runner . '>'
-                . '<div class="card-header"><h2 class="card-title">İçe Aktarma #' . $view['id'] . '</h2><span class="badge badge-neutral" data-job-status>' . $e($statusLabel) . '</span></div>'
-                . '<progress max="100" value="' . $view['percent'] . '" style="width:100%" data-job-progress aria-label="İlerleme"></progress>'
-                . '<p style="margin:0;font-size:.9rem" data-job-text>' . sprintf('%d / %d öğe işlendi', $view['handled'], $view['total']) . '</p>'
-                . sprintf(
-                    '<p style="margin:0;font-size:.85rem;color:var(--fg-muted)" data-job-counts>Yazı %d &bull; Sayfa %d &bull; Görsel %d &bull; Yönlendirme %d &bull; Yorum %d &bull; Atlanan %d &bull; Düzeltilen iç bağlantı %d</p>',
-                    (int) ($r['posts_imported'] ?? 0),
-                    (int) ($r['pages_imported'] ?? 0),
-                    (int) ($r['media_migrated'] ?? 0),
-                    (int) ($r['redirects_created'] ?? 0),
-                    (int) ($r['comments_imported'] ?? 0),
-                    (int) ($r['skipped'] ?? 0),
-                    (int) ($r['links_rewritten'] ?? 0),
-                )
-                . $errorHtml
-                . $continueBtn
-                . ($view['status'] === JobQueue::DONE ? '<p style="margin:0"><a class="btn btn-primary btn-sm" href="' . $e($baseUrl . '/report') . '">Göç raporunu aç: eski adresler yeni sitede çalışıyor mu?</a></p>' : '')
-                . '</section>';
+            $importJob['done'] = $importJob['status'] === JobQueue::DONE;
+            $importJob['report'] = is_array($importJob['report']) ? $importJob['report'] : [];
         }
 
         $hasImports = $this->report?->hasItems() ?? false;
-        $content = $this->view->template('import/render-page', compact('baseUrl', 'csrf', 'jobHtml', 'langOptions', 'hasImports'));
+        $content = $this->view->template('import/render-page', compact('baseUrl', 'csrf', 'defaultLocale', 'hasImports', 'importJob', 'locales'));
 
         return $this->view->render('WordPress Göç Motoru', $content, $user, [
             'activeNav' => 'import',

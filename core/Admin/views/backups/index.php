@@ -11,15 +11,14 @@ declare(strict_types=1);
  * @var mixed $disabledAttr
  * @var mixed $items
  * @var mixed $stepupBanner
- * @var mixed $tableHtml
- * @var mixed $zipBadge
+ * @var bool $zipSupported
  */
 ?>
 <?= $stepupBanner ?? '' ?>
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Tek Tıkla Yedekleme (.sql + uploads/ &rarr; .zip)</h2>
-<?= $zipBadge ?>
+<?php if ($zipSupported): ?><span class="badge badge-ok">ZipArchive Aktif</span><?php else: ?><span class="badge badge-err">ZipArchive Eksik</span><?php endif ?>
 </div>
 <p style="margin:0;color:var(--fg-muted);font-size:.9rem">Saf PDO ile tüm veritabanı tabloları (<code>database.sql</code>) ve <code>public/uploads/</code> medya klasörü tek bir <code>.zip</code> arşivinde paketlenir. Yedekler web erişimine kapalı <code>storage/backups/</code> dizininde saklanır.</p>
 
@@ -81,5 +80,20 @@ declare(strict_types=1);
 <div class="card-header">
 <h2 class="card-title">Mevcut Yedekler (<?= $e((string) count($items)) ?>)</h2>
 </div>
-<?= $tableHtml ?>
+<?php if ($items === []): ?>
+<div class="empty-state">Henüz oluşturulmuş yedek arşivi bulunmuyor.</div>
+<?php else: ?>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>Arşiv Dosyası</th><th>Boyut</th><th>Tarih (UTC)</th><th>İşlemler</th></tr></thead><tbody>
+<?php foreach ($items as $item): $itemUrl = $baseUrl . '/' . $item->filename; ?>
+<tr><td><code><?= $e($item->filename) ?></code><div class="sub-path"><?php if ($item->encrypted): ?><span class="badge badge-info">Şifreli (.hbenc)</span><?php else: ?><?= (int) $item->tableCount ?> tablo &bull; <?= (int) $item->uploadFilesCount ?> medya dosyası<?php endif ?></div></td><td><?= $e($item->humanSize()) ?></td><td><?= $e(substr($item->createdAt, 0, 19)) ?></td><td>
+<?php if ($item->encrypted): ?>
+<div class="row-actions"><a href="<?= $e($itemUrl . '/download') ?>" class="btn btn-primary btn-sm">İndir (.hbenc)</a><form method="post" action="<?= $e($itemUrl . '/delete') ?>" style="margin:0" data-confirm="Bu şifreli yedeği silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div>
+<?php else: ?>
+<div class="row-actions"><a href="<?= $e($itemUrl . '/download') ?>" class="btn btn-primary btn-sm">İndir (.zip)</a><form method="post" action="<?= $e($itemUrl . '/verify') ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-ghost btn-sm">Doğrula</button></form><form method="post" action="<?= $e($itemUrl . '/delete') ?>" style="margin:0" data-confirm="Bu yedek arşivini kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div>
+<details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:.85rem">Bu yedeğe geri dön…</summary><form method="post" action="<?= $e($itemUrl . '/restore') ?>" class="stack-sm" style="margin-top:.4rem"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><p style="margin:0;font-size:.82rem;color:var(--fg-muted)">Veritabanının tamamı bu yedekle değiştirilir. Önce mevcut durumun yedeği otomatik alınır.</p><label class="checkbox-item"><input type="checkbox" name="with_uploads" value="1" checked><span>Medya dosyalarını da geri yükle (mevcut dosyalar silinmez)</span></label><input name="confirm" placeholder="Onay için: GERİ YÜKLE" autocomplete="off" aria-label="Onay ifadesi"><button type="submit" class="btn btn-danger-ghost btn-sm">Geri yükle</button></form></details>
+<?php endif ?>
+</td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<?php endif ?>
 </section>

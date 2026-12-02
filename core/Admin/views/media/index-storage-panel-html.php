@@ -16,14 +16,15 @@ declare(strict_types=1);
  * @var mixed $pathStyleChecked
  * @var mixed $pendingLocal
  * @var mixed $secretPlaceholder
- * @var mixed $storageBadge
+ * @var string $driverLabel
+ * @var bool $remoteActive
  * @var mixed $storageSummary
  */
 ?>
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Bulut Medya Aktarımı (Cloudflare R2 / Amazon S3)</h2>
-<div class="chip-row"><?= $storageBadge ?><span class="badge badge-neutral"><?= $pendingLocal ?> yerel dosya bekliyor</span></div>
+<div class="chip-row"><span class="badge <?= $remoteActive ? 'badge-ok' : 'badge-neutral' ?>"><?= $e($driverLabel) ?></span><span class="badge badge-neutral"><?= $pendingLocal ?> yerel dosya bekliyor</span></div>
 </div>
 <p style="margin:0;color:var(--fg-muted);font-size:.9rem">Sıfır SDK (saf PHP AWS Signature V4) ile yüklenen WebP/AVIF ve responsive <code>srcset</code> dosyalarını doğrudan Cloudflare R2 veya S3 bucket'ınıza aktarır. Secret Key <code>security.app_key</code> ile AES-256-GCM şifreli saklanır.</p>
 
