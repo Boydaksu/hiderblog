@@ -10,8 +10,9 @@ use Core\Config;
 use Core\Enums\HttpStatus;
 use Core\Request;
 use Core\Response;
-use Core\Session;
+use Core\Security\AuthorizationPolicy;
 use Core\Security\TransactionalMailer;
+use Core\Session;
 use Modules\Contact\ContactManager;
 
 /**
@@ -25,6 +26,7 @@ final class ContactAdminController
         private readonly Config $config,
         private readonly AdminView $view,
         private readonly ContactManager $contacts,
+        private readonly AuthorizationPolicy $authz,
         private readonly ?TransactionalMailer $mailer = null,
     ) {}
 
@@ -61,7 +63,7 @@ final class ContactAdminController
             'listing' => $listing,
             'counts' => $counts,
             'settings' => $settings,
-            'canManageSettings' => $user->role->canManageSettings(),
+            'canManageSettings' => $this->authz->can($user, 'settings.manage'),
             'mailStatus' => $this->mailer?->deliveryStatus(),
         ], $user, ['activeNav' => 'contact']);
     }

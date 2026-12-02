@@ -9,6 +9,7 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Veritabanı güncellemesi: `php migrate.php` (önce yedek alır), `--status` yalnızca durumu gösterir
 - Yedek: `php backup.php create|list|verify <dosya>|restore <dosya> --yes`
 - MariaDB testi (CI'da MariaDB 10.11 ile her push'ta koşar): `HB_TEST_MYSQL_DSN="mysql:host=127.0.0.1;port=3306" HB_TEST_MYSQL_USER=… HB_TEST_MYSQL_PASS=… php tests/database/migrator_test.php`
+- Admin HTML anlık görüntüsü: `php tools/admin_snapshot.php --out=<klasör> [--compare=<klasör>]` (refactor öncesi/sonrası 48 ekranı birebir karşılaştırır)
 - Arayüz kontrolü: `php tools/ui/capture.php [--only=front|admin]` → `storage/test-output/ui/*.png` + `report.json` (360 px gerçek mobil, açık/koyu, taşma raporu). Arayüz değişikliğinden sonra çalıştır ve görüntülere bak.
 - Sağlık raporu: `php doctor.php` (canlıya çıkış / güncelleme sonrası)
 - Parola sıfırlama: `php user.php reset-password <kullanıcı>` (gizli giriş; parolayı asla komut argümanı yapma)
@@ -75,6 +76,7 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 ## Admin
 - Yeni ya da değiştirilen admin ekranları şablonla yazılır: `$this->view->page($başlık, 'klasör/ad', $veri, $user, ['activeNav' => …])`, şablon `core/Admin/views/klasör/ad.php` (`$e` kaçış, `$view->template('partials/date', …)`).
 - Listeler `table.table-cards` + her `<td data-label="…">` ile yazılır (telefonda kart görünümü).
+- Controller action imzası `(Request $request)` ya da `(Request $request, App $app)`; rota parametresi `$request->routeParam('id')` ile okunur (test denetler).
 - Bütün admin ekranları `core/Admin/views/<ekran>/` altında; controller'larda satır içi HTML (heredoc) yazma. Şablonda sınıf adı kullanma (controller'ın `use` satırları şablona geçmez); değeri controller'da hazırla.
 - Görünüm olarak yeniden tasarlanan ekranlar: layout, dashboard, posts/index, posts/form. Diğerleri birebir taşındı, tasarımları eski.
 

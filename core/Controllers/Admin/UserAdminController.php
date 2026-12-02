@@ -116,17 +116,14 @@ final class UserAdminController
         }
     }
 
-    /**
-     * @param array<string, string> $params
-     */
-    public function editForm(Request $request, array $params): Response
+    public function editForm(Request $request): Response
     {
         $actor = $this->auth->user();
         if ($actor === null) {
             return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
         }
 
-        $id = (int) ($params['id'] ?? 0);
+        $id = (int) $request->routeParam('id', 0);
         $item = $this->users->findById($id);
         if ($item === null) {
             $this->session->flash('error', 'Kullanıcı bulunamadı.');
@@ -149,17 +146,14 @@ final class UserAdminController
         ]);
     }
 
-    /**
-     * @param array<string, string> $params
-     */
-    public function update(Request $request, array $params): Response
+    public function update(Request $request): Response
     {
         $actor = $this->auth->user();
         if ($actor === null) {
             return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
         }
 
-        $id = (int) ($params['id'] ?? 0);
+        $id = (int) $request->routeParam('id', 0);
         $adminBase = $this->config->adminPath;
 
         try {
@@ -197,17 +191,14 @@ final class UserAdminController
         }
     }
 
-    /**
-     * @param array<string, string> $params
-     */
-    public function delete(Request $request, array $params): Response
+    public function delete(Request $request): Response
     {
         $actor = $this->auth->user();
         if ($actor === null) {
             return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
         }
 
-        $id = (int) ($params['id'] ?? 0);
+        $id = (int) $request->routeParam('id', 0);
         $adminBase = $this->config->adminPath;
 
         if ($id === $actor->id) {

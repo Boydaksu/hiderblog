@@ -11,6 +11,7 @@ use Core\Enums\HttpStatus;
 use Core\Jobs\JobQueue;
 use Core\Request;
 use Core\Response;
+use Core\Security\AuthorizationPolicy;
 use Core\Security\SafetyFlags;
 use Core\Session;
 use InvalidArgumentException;
@@ -32,6 +33,7 @@ final class AffiliateAdminController
         private readonly AdminView $view,
         private readonly AffiliateManager $affiliate,
         private readonly JobQueue $jobs,
+        private readonly AuthorizationPolicy $authz,
     ) {}
 
     public function index(Request $request): Response
@@ -91,7 +93,7 @@ final class AffiliateAdminController
             : 'Henüz tıklama yok';
 
         $settingsCard = '';
-        if ($user->role->canManageSettings()) {
+        if ($this->authz->can($user, 'settings.manage')) {
             $enabledChecked = $settings['affiliate_enabled'] ? ' checked' : '';
             $newTabChecked = $settings['affiliate_open_new_tab'] ? ' checked' : '';
             $autoCloakChecked = $settings['affiliate_auto_cloak_urls'] ? ' checked' : '';

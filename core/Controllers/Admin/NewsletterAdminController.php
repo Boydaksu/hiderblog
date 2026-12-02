@@ -10,6 +10,7 @@ use Core\Config;
 use Core\Enums\HttpStatus;
 use Core\Request;
 use Core\Response;
+use Core\Security\AuthorizationPolicy;
 use Core\Security\SafetyDisabledException;
 use Core\Security\SafetyFlags;
 use Core\Session;
@@ -30,6 +31,7 @@ final class NewsletterAdminController
         private readonly Config $config,
         private readonly AdminView $view,
         private readonly NewsletterManager $newsletter,
+        private readonly AuthorizationPolicy $authz,
     ) {}
 
     public function index(Request $request): Response
@@ -64,7 +66,7 @@ final class NewsletterAdminController
         $driverEnum = MailDriver::fromString((string) $settings['nl_driver']);
         $subTableHtml = $this->renderSubscribersTable($subscribers['items'], $baseUrl, $csrf);
         $queueTableHtml = $this->renderQueueTable($queue);
-        $settingsCard = $user->role->canManageSettings()
+        $settingsCard = $this->authz->can($user, 'settings.manage')
             ? $this->renderSettingsCard($settings, $baseUrl, $csrf)
             : '';
 

@@ -13,6 +13,7 @@ use Core\Enums\HttpStatus;
 use Core\Modules\ModuleRegistry;
 use Core\Request;
 use Core\Response;
+use Core\Security\AuthorizationPolicy;
 use Core\Session;
 
 /**
@@ -29,6 +30,7 @@ final class DecayAdminController
         private readonly Config $config,
         private readonly AdminView $view,
         private readonly ContentDecayRadar $radar,
+        private readonly AuthorizationPolicy $authz,
         private readonly ?ModuleRegistry $modules = null,
     ) {}
 
@@ -74,7 +76,7 @@ final class DecayAdminController
         $tableHtml = $this->renderRadarTable($report['items'], $adminBase, $baseUrl, $csrf, $settings['decay_traffic_window_days']);
 
         $settingsCard = '';
-        if ($user->role->canManageSettings()) {
+        if ($this->authz->can($user, 'settings.manage')) {
             $settingsCard = $this->view->template('decay/index-settings-card', compact('baseUrl', 'csrf', 'settings'));
         }
 

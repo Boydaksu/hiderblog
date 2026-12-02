@@ -15,6 +15,7 @@ use Core\Enums\HttpStatus;
 use Core\Enums\PostStatus;
 use Core\Request;
 use Core\Response;
+use Core\Security\AuthorizationPolicy;
 use Core\Session;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -33,6 +34,7 @@ final class CalendarAdminController
         private readonly AdminView $view,
         private readonly Database $db,
         private readonly PostRepository $posts,
+        private readonly AuthorizationPolicy $authz,
         private readonly PublicationService $publication,
     ) {}
 
@@ -67,7 +69,7 @@ final class CalendarAdminController
 
         $hasNote = $this->hasEditorialNoteColumn();
         $noteSelect = $hasNote ? ', p.editorial_note' : '';
-        $authorFilterSql = $user->role->canPublish() ? '' : ' AND p.author_id = ?';
+        $authorFilterSql = $this->authz->can($user, 'content.manage_others') ? '' : ' AND p.author_id = ?';
 
         $monthParams = [$startStr, $endStr];
         if ($authorFilterSql !== '') {
@@ -163,7 +165,7 @@ final class CalendarAdminController
 
         $adminBase = $this->config->adminPath;
         $csrf = $this->session->csrfToken;
-        $canPublish = $user->role->canPublish();
+        $canPublish = $this->authz->can($user, 'post.publish');
 
         return $this->view->page(
             'Yayın Takvimi & Onay Akışı',

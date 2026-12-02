@@ -10,18 +10,19 @@ use Core\Cache;
 use Core\Config;
 use Core\Content\ContentDecayRadar;
 use Core\Database;
+use Core\Database\SchemaUpdater;
 use Core\Database\SqliteManager;
 use Core\Enums\DatabaseDriver;
 use Core\Enums\HttpStatus;
 use Core\Enums\PostStatus;
 use Core\Event;
 use Core\MaintenanceMode;
-use Core\Database\SchemaUpdater;
 use Core\Modules\ModuleRegistry;
 use Core\Performance\SpeculationRules;
 use Core\Request;
 use Core\Response;
 use Core\Security;
+use Core\Security\AuthorizationPolicy;
 use Core\Security\TransactionalMailer;
 use Core\Session;
 
@@ -42,6 +43,7 @@ final class DashboardController
         private readonly SqliteManager $sqlite,
         private readonly SpeculationRules $speculation,
         private readonly MaintenanceMode $maintenance,
+        private readonly AuthorizationPolicy $authz,
         private readonly ?ModuleRegistry $modules = null,
         private readonly ?SchemaUpdater $schema = null,
         private readonly ?TransactionalMailer $mailer = null,
@@ -136,7 +138,7 @@ final class DashboardController
             'updated_at' => (string) ($p['updated_at'] ?? ''),
         ], $myDrafts);
 
-        $isAdmin = $user->role->canManageSettings();
+        $isAdmin = $this->authz->can($user, 'settings.manage');
         $system = null;
         if ($isAdmin) {
             $dbInfo = strtoupper($this->db->driver->value) . ' ' . $this->db->serverVersion();
@@ -192,7 +194,7 @@ final class DashboardController
         $decayOn = $this->modules?->enabled('decay') ?? true;
         $decaySummary = $decayOn ? $this->decay->scan(['limit' => 5])['summary'] : ['critical_count' => 0, 'high_count' => 0];
         $urgentDecay = $decaySummary['critical_count'] + $decaySummary['high_count'];
-        if ($urgentDecay > 0 && $user->role->canPublish()) {
+        if ($urgentDecay > 0 && $this->authz->can($user, 'content.manage_others')) {
             $decayBanner = sprintf(
                 '<div class="alert alert-warn" role="status"><span><strong>İçerik tazeliği:</strong> %d yazı güncellenmeyi bekliyor.</span><a href="%s/content-decay" class="btn btn-ghost btn-sm">Aç</a></div>',
                 $urgentDecay,
@@ -230,7 +232,7 @@ final class DashboardController
             'drafts' => $drafts,
             'audits' => $isAdmin ? $recentAudits : [],
             'isAdmin' => $isAdmin,
-            'canModerate' => $user->role->canPublish(),
+            'canModerate' => $this->authz->can($user, 'content.manage_others'),
             'totpEnabled' => $user->totpEnabled,
             'system' => $system,
         ], $user, ['activeNav' => 'dashboard']);

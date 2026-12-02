@@ -21,7 +21,6 @@ use Core\Modules\ModuleRegistry;
 use Core\Enums\PostStatus;
 use Core\Enums\PostType;
 use Core\Enums\TaxonomyType;
-use Core\Enums\UserRole;
 use Core\MediaEngine;
 use Core\Request;
 use Core\Response;
@@ -737,7 +736,7 @@ final class PostController
             'search' => $searchFilter,
         ];
 
-        if (!$user->role->canPublish()) {
+        if (!$this->policy->can($user, 'content.manage_others')) {
             $filters['author_id'] = $user->id;
         }
 
@@ -884,7 +883,7 @@ final class PostController
             if ($st === PostStatus::TRASH && !$isEdit) {
                 continue;
             }
-            if ($user->role === UserRole::AUTHOR && in_array($st, [PostStatus::PUBLISHED, PostStatus::SCHEDULED, PostStatus::TRASH], true)) {
+            if (!$this->policy->can($user, 'post.publish') && in_array($st, [PostStatus::PUBLISHED, PostStatus::SCHEDULED, PostStatus::TRASH], true)) {
                 continue;
             }
             $sel = $statusVal === $st->value ? ' selected' : '';
@@ -1221,7 +1220,7 @@ final class PostController
         $hasGroupId = isset($input['translation_group_id']) && is_numeric($input['translation_group_id']);
 
         // Authors cannot inject translation_group_id directly
-        if ($hasGroupId && $user->role === UserRole::AUTHOR) {
+        if ($hasGroupId && !$this->policy->can($user, 'content.manage_others')) {
             unset($input['translation_group_id']);
             $hasGroupId = false;
         }

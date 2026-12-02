@@ -24,7 +24,6 @@ use Core\Enums\HttpStatus;
 use Core\Enums\PostStatus;
 use Core\Enums\PostType;
 use Core\Enums\TaxonomyType;
-use Core\Enums\UserRole;
 use Core\Event;
 use Core\Media\OgImageGenerator;
 use Core\MediaEngine;
@@ -126,7 +125,7 @@ final class ApiV1Controller
         if ($actor === null || !$hasWriteScope) {
             $filters['status'] = PostStatus::PUBLISHED->value;
         } else {
-            if ($actor->role === UserRole::AUTHOR) {
+            if (!$this->policy->can($actor, 'content.manage_others')) {
                 if ($requestedStatus === PostStatus::PUBLISHED->value) {
                     $filters['status'] = PostStatus::PUBLISHED->value;
                 } else {
@@ -284,7 +283,7 @@ final class ApiV1Controller
             $created = $this->posts->findById($newId);
             $this->recordApiAudit($actor->id, 'api.post.create', 'post', $newId, $request->ip, $request->correlationId);
 
-            $canBypassLock = ($actor !== null) && ($actor->role === UserRole::ADMIN || (int) ($created['author_id'] ?? 0) === $actor->id);
+            $canBypassLock = $created !== null && $this->policy->can($actor, 'post.bypass_lock', $created);
 
             return Response::json([
                 'ok' => true,
@@ -336,7 +335,7 @@ final class ApiV1Controller
             $updated = $this->posts->findById($id);
             $this->recordApiAudit($actor->id, 'api.post.update', 'post', $id, $request->ip, $request->correlationId);
 
-            $canBypassLock = ($actor !== null) && ($actor->role === UserRole::ADMIN || (int) ($updated['author_id'] ?? 0) === $actor->id);
+            $canBypassLock = $updated !== null && $this->policy->can($actor, 'post.bypass_lock', $updated);
 
             return Response::json([
                 'ok' => true,
@@ -443,7 +442,7 @@ final class ApiV1Controller
     public function createTaxonomy(Request $request): Response
     {
         $actor = $this->resolveApiUser();
-        if ($actor === null || !$actor->role->isAtLeast(UserRole::EDITOR)) {
+        if ($actor === null || !$this->policy->can($actor, 'taxonomy.manage')) {
             return Response::json([
                 'ok' => false,
                 'error' => 'Kategori ve etiket oluşturma yetkiniz bulunmuyor (Editör yetkisi gereklidir).',
@@ -713,7 +712,7 @@ final class ApiV1Controller
         $hasGroupId = isset($input['translation_group_id']) && is_numeric($input['translation_group_id']);
 
         // Authors cannot inject translation_group_id directly
-        if ($hasGroupId && $actor->role === UserRole::AUTHOR) {
+        if ($hasGroupId && !$this->policy->can($actor, 'content.manage_others')) {
             unset($input['translation_group_id']);
             $hasGroupId = false;
         }

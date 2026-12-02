@@ -14,6 +14,7 @@ use Core\Enums\HttpStatus;
 use Core\Event;
 use Core\Request;
 use Core\Response;
+use Core\Security\AuthorizationPolicy;
 
 /**
  * Spotlight / VS Code-style `Ctrl + K` Admin Command Palette search & command registry (`v3.0 Faz 9.1`).
@@ -27,6 +28,7 @@ final class CommandPaletteController
         private readonly Auth $auth,
         private readonly Database $db,
         private readonly Config $config,
+        private readonly AuthorizationPolicy $authz,
         private readonly ?AdminView $view = null,
     ) {}
 
@@ -119,7 +121,7 @@ final class CommandPaletteController
             ],
         ];
 
-        if ($user->role->canPublish()) {
+        if ($this->authz->can($user, 'content.manage_others')) {
             $commands[] = [
                 'id' => 'action.cache_purge',
                 'group' => 'Hızlı İşlemler',
@@ -212,7 +214,7 @@ final class CommandPaletteController
             ];
         }
 
-        if ($user->role->canManageSettings()) {
+        if ($this->authz->can($user, 'settings.manage')) {
             $commands[] = [
                 'id' => 'action.backup_create',
                 'group' => 'Hızlı İşlemler',
@@ -362,7 +364,7 @@ final class CommandPaletteController
         $whereParts = [];
         $params = [];
 
-        if (!$user->role->canPublish()) {
+        if (!$this->authz->can($user, 'content.manage_others')) {
             $whereParts[] = 'author_id = ?';
             $params[] = $user->id;
         }
@@ -399,7 +401,7 @@ final class CommandPaletteController
             ];
         }
 
-        if ($query !== '' && $user->role->canPublish()) {
+        if ($query !== '' && $this->authz->can($user, 'content.manage_others')) {
             $needle = '%' . $query . '%';
             $taxTable = $this->db->quoteIdentifier('taxonomies');
             $taxRows = $this->db->fetchAll(

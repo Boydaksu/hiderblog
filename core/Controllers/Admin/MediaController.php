@@ -17,6 +17,7 @@ use Core\MediaEngine;
 use Core\Modules\ModuleRegistry;
 use Core\Request;
 use Core\Response;
+use Core\Security\AuthorizationPolicy;
 use Core\Security\SafetyDisabledException;
 use Core\Security\SafetyFlags;
 use Core\Session;
@@ -36,6 +37,7 @@ final class MediaController
         private readonly MediaEngine $media,
         private readonly Cache $cache,
         private readonly OrphanMediaScanner $orphans,
+        private readonly AuthorizationPolicy $authz,
         private readonly ?ModuleRegistry $modules = null,
         private readonly ?JobQueue $jobs = null,
     ) {}
@@ -156,7 +158,7 @@ final class MediaController
         }
 
         $storagePanelHtml = '';
-        if ($user->role->canManageSettings() && ($this->modules?->enabled('s3') ?? true)) {
+        if ($this->authz->can($user, 'settings.manage') && ($this->modules?->enabled('s3') ?? true)) {
             $drv = (string) $storageSummary['driver'];
             $drvLocalSel = $drv === 'local' ? ' selected' : '';
             $drvR2Sel = $drv === 'r2' ? ' selected' : '';
@@ -169,7 +171,7 @@ final class MediaController
             $storagePanelHtml = $this->view->template('media/index-storage-panel-html', compact('baseUrl', 'csrf', 'deleteLocalChecked', 'drvLocalSel', 'drvR2Sel', 'drvS3Sel', 'offloadDisabled', 'pathStyleChecked', 'pendingLocal', 'secretPlaceholder', 'storageBadge', 'storageSummary'));
         }
 
-        $orphanLinkHtml = $user->role->canManageSettings()
+        $orphanLinkHtml = $this->authz->can($user, 'settings.manage')
             ? '<a href="' . $e($baseUrl . '/orphans') . '" class="btn btn-ghost btn-sm">Yetim Medya Temizleyici</a>'
             : '';
 

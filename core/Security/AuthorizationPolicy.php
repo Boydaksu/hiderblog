@@ -93,6 +93,13 @@ final class AuthorizationPolicy
             'post.trash' => $this->decidePostTrash($user, $resource, $context),
             'post.restore' => $this->decidePostRestore($user, $resource, $context),
             'post.delete' => $this->decidePostDelete($user, $resource, $context),
+            'content.manage_others' => $user->role->canPublish()
+                ? AuthorizationResult::allow('Editörler tüm yazarların içeriğini görebilir ve yönetebilir.')
+                : AuthorizationResult::deny('Yazarlar yalnızca kendi içeriklerini görebilir.', 'OWN_CONTENT_ONLY'),
+            'post.bypass_lock' => $this->decidePostBypassLock($user, $resource),
+            'taxonomy.manage' => $user->role->canPublish()
+                ? AuthorizationResult::allow('Editörler kategori ve etiket yönetebilir.')
+                : AuthorizationResult::deny('Kategori ve etiket yönetimi editör yetkisi gerektirir.', 'EDITOR_REQUIRED'),
             'settings.manage' => AuthorizationResult::deny('Yalnızca yöneticiler sistem ayarlarını yönetebilir.', 'ADMIN_REQUIRED'),
             'users.manage' => AuthorizationResult::deny('Yalnızca yöneticiler kullanıcıları yönetebilir.', 'ADMIN_REQUIRED'),
             default => AuthorizationResult::deny(sprintf('Bilinmeyen veya yetkilendirilmemiş işlem: %s', $action), 'ACTION_UNKNOWN'),
@@ -123,6 +130,18 @@ final class AuthorizationPolicy
         if (!$result->allowed) {
             throw new AuthorizationException($result->reason, $result->code);
         }
+    }
+
+    /**
+     * Reading a locked (paywalled) post in full: its own author (admins are allowed earlier).
+     */
+    private function decidePostBypassLock(User $user, mixed $resource): AuthorizationResult
+    {
+        if (is_array($resource) && (int) ($resource['author_id'] ?? 0) === $user->id && $user->id > 0) {
+            return AuthorizationResult::allow('Yazar kendi kilitli içeriğini görebilir.');
+        }
+
+        return AuthorizationResult::deny('Kilitli içeriği yalnızca yazarı veya yönetici görebilir.', 'LOCKED_CONTENT');
     }
 
     /**
