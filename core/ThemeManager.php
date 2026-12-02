@@ -7,6 +7,7 @@ namespace Core;
 use Core\Enums\HttpStatus;
 use Core\Support\AssetVersion;
 use Core\Support\FilesystemProbe;
+use Core\Support\Translator;
 use Core\Themes\ThemeManifest;
 use RuntimeException;
 use Throwable;
@@ -140,6 +141,55 @@ final class ThemeManager
 
     private ?string $cachedColorMode = null;
 
+    /** @var array{color_mode: string, logo_url: string, favicon_url: string, accent_color: string, footer_text: string, footer_links: list<array{label: string, href: string}>}|null */
+    private ?array $cachedAppearance = null;
+
+    /**
+     * Returns all theme appearance/customizer settings in one cached query.
+     *
+     * @return array{color_mode: string, logo_url: string, favicon_url: string, accent_color: string, footer_text: string, footer_links: list<array{label: string, href: string}>}
+     */
+    public function appearance(): array
+    {
+        if ($this->cachedAppearance !== null) {
+            return $this->cachedAppearance;
+        }
+
+        $map = [];
+        try {
+            $rows = $this->db->fetchAll(
+                "SELECT setting_key, setting_value FROM settings WHERE setting_key LIKE 'theme_%'"
+            );
+            foreach ($rows as $row) {
+                $map[(string) ($row['setting_key'] ?? '')] = (string) ($row['setting_value'] ?? '');
+            }
+        } catch (Throwable) {
+            // Settings table not ready yet: keep defaults.
+        }
+
+        $mode = (string) ($map['theme_color_mode'] ?? 'light');
+        if (!in_array($mode, self::COLOR_MODES, true)) {
+            $mode = 'light';
+        }
+        $this->cachedColorMode = $mode;
+
+        $logoUrl = self::sanitizeMediaOrUrl((string) ($map['theme_logo_url'] ?? ''));
+        $faviconUrl = self::sanitizeMediaOrUrl((string) ($map['theme_favicon_url'] ?? ''));
+        $accentRaw = trim((string) ($map['theme_accent_color'] ?? ''));
+        $accentColor = preg_match('/^#[0-9a-fA-F]{6}$/', $accentRaw) === 1 ? strtolower($accentRaw) : '';
+        $footerText = trim((string) ($map['theme_footer_text'] ?? ''));
+        $footerLinks = self::decodeFooterLinks((string) ($map['theme_footer_links'] ?? ''));
+
+        return $this->cachedAppearance = [
+            'color_mode' => $mode,
+            'logo_url' => $logoUrl,
+            'favicon_url' => $faviconUrl,
+            'accent_color' => $accentColor,
+            'footer_text' => $footerText,
+            'footer_links' => $footerLinks,
+        ];
+    }
+
     /**
      * The colour mode chosen in the admin panel (`theme_color_mode`); light when unset.
      */
@@ -149,19 +199,7 @@ final class ThemeManager
             return $this->cachedColorMode;
         }
 
-        $mode = 'light';
-        try {
-            $val = $this->db->table('settings')
-                ->where('setting_key', 'theme_color_mode')
-                ->value('setting_value');
-            if (is_string($val) && in_array($val, self::COLOR_MODES, true)) {
-                $mode = $val;
-            }
-        } catch (Throwable) {
-            // Settings table not ready yet: keep the default.
-        }
-
-        return $this->cachedColorMode = $mode;
+        return $this->appearance()['color_mode'];
     }
 
     public function setColorMode(string $mode): bool
@@ -170,14 +208,68 @@ final class ThemeManager
             return false;
         }
 
-        $this->db->table('settings')->upsert(
-            ['setting_key' => 'theme_color_mode', 'setting_value' => $mode, 'autoload' => 1],
-            ['setting_key'],
-            ['setting_value', 'autoload'],
-        );
+        $this->upsertSetting('theme_color_mode', $mode);
         $this->cachedColorMode = $mode;
+        $this->cachedAppearance = null;
 
         return true;
+    }
+
+    /**
+     * Saves customizer appearance fields (only keys present in $input are updated).
+     *
+     * @param array<string, mixed> $input
+     * @return array{ok: bool, error?: string}
+     */
+    public function saveAppearance(array $input): array
+    {
+        if (array_key_exists('color_mode', $input)) {
+            $mode = trim((string) $input['color_mode']);
+            if (!in_array($mode, self::COLOR_MODES, true)) {
+                return ['ok' => false, 'error' => 'Geçersiz renk modu.'];
+            }
+            $this->upsertSetting('theme_color_mode', $mode);
+        }
+
+        if (array_key_exists('logo_url', $input)) {
+            $logo = self::sanitizeMediaOrUrl((string) $input['logo_url']);
+            if (trim((string) $input['logo_url']) !== '' && $logo === '') {
+                return ['ok' => false, 'error' => 'Logo URL yalnızca https:// veya / ile başlamalıdır.'];
+            }
+            $this->upsertSetting('theme_logo_url', $logo);
+        }
+
+        if (array_key_exists('favicon_url', $input)) {
+            $favicon = self::sanitizeMediaOrUrl((string) $input['favicon_url']);
+            if (trim((string) $input['favicon_url']) !== '' && $favicon === '') {
+                return ['ok' => false, 'error' => 'Favicon URL yalnızca https:// veya / ile başlamalıdır.'];
+            }
+            $this->upsertSetting('theme_favicon_url', $favicon);
+        }
+
+        if (!empty($input['accent_reset'])) {
+            $this->upsertSetting('theme_accent_color', '');
+        } elseif (array_key_exists('accent_color', $input)) {
+            $rawAccent = trim((string) $input['accent_color']);
+            if ($rawAccent !== '' && preg_match('/^#[0-9a-fA-F]{6}$/', $rawAccent) !== 1) {
+                return ['ok' => false, 'error' => 'Vurgu rengi #RRGGBB biçiminde olmalıdır.'];
+            }
+            $this->upsertSetting('theme_accent_color', strtolower($rawAccent));
+        }
+
+        if (array_key_exists('footer_text', $input)) {
+            $this->upsertSetting('theme_footer_text', mb_substr(trim((string) $input['footer_text']), 0, 200));
+        }
+
+        if (array_key_exists('footer_links', $input)) {
+            $parsed = self::parseFooterLinks((string) $input['footer_links']);
+            $this->upsertSetting('theme_footer_links', (string) json_encode($parsed, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        }
+
+        $this->cachedColorMode = null;
+        $this->cachedAppearance = null;
+
+        return ['ok' => true];
     }
 
     /**
@@ -238,7 +330,9 @@ final class ThemeManager
             throw new RuntimeException(sprintf('Theme template "%s" could not be resolved.', $template));
         }
 
-        $data['colorMode'] ??= $this->colorMode();
+        $appearance = $this->appearance();
+        $data['appearance'] ??= $appearance;
+        $data['colorMode'] ??= $appearance['color_mode'];
         $body = $this->renderFile($templatePath, $data);
 
         if ($layout !== null && $layout !== '') {
@@ -323,10 +417,11 @@ final class ThemeManager
     {
         $this->cachedActiveSlug = null;
         $this->cachedColorMode = null;
+        $this->cachedAppearance = null;
     }
 
     /**
-     * Executes a pure PHP template inside an isolated closure scope with XSS escape & partial helpers.
+     * Executes a pure PHP template inside an isolated closure scope with XSS escape, i18n & partial helpers.
      *
      * @param array<string, mixed> $data
      */
@@ -335,6 +430,12 @@ final class ThemeManager
         $e = static fn(string $value): string => Response::escape($value);
         $partial = fn(string $name, array $extra = []): string => $this->partial($name, array_merge($data, $extra));
         $asset = fn(string $name): string => $this->assetUrl($name);
+        $lang = is_string($data['lang'] ?? null) && $data['lang'] !== ''
+            ? $data['lang']
+            : $this->config->defaultLocale;
+        $chain = $this->resolutionChain();
+        $translator = Translator::forLocale($lang, $chain[0] ?? ($this->themesDir . '/default'));
+        $t = static fn(string $key, array $params = [], ?string $fallback = null): string => $translator->get($key, $params, $fallback);
         $theme = $this;
 
         $render = static function (
@@ -343,6 +444,7 @@ final class ThemeManager
             callable $e,
             callable $partial,
             callable $asset,
+            callable $t,
             ThemeManager $theme,
         ): string {
             extract($__vars, EXTR_SKIP);
@@ -356,6 +458,93 @@ final class ThemeManager
             }
         };
 
-        return $render($filePath, $data, $e, $partial, $asset, $theme);
+        return $render($filePath, $data, $e, $partial, $asset, $t, $theme);
+    }
+
+    private function upsertSetting(string $key, string $value): void
+    {
+        $this->db->table('settings')->upsert(
+            ['setting_key' => $key, 'setting_value' => $value, 'autoload' => 1],
+            ['setting_key'],
+            ['setting_value', 'autoload'],
+        );
+    }
+
+    private static function sanitizeMediaOrUrl(string $raw): string
+    {
+        $val = trim($raw);
+        if ($val === '' || preg_match('/[\r\n\0]/', $val) === 1) {
+            return '';
+        }
+        if (str_starts_with($val, '/') && !str_starts_with($val, '//')) {
+            return mb_substr($val, 0, 500);
+        }
+        if (preg_match('#^https?://#i', $val) === 1 && filter_var($val, FILTER_VALIDATE_URL) !== false) {
+            return mb_substr($val, 0, 500);
+        }
+
+        return '';
+    }
+
+    /**
+     * @return list<array{label: string, href: string}>
+     */
+    private static function parseFooterLinks(string $raw): array
+    {
+        $lines = preg_split('/\r?\n/', trim($raw)) ?: [];
+        $out = [];
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+            $label = '';
+            $href = $line;
+            if (str_contains($line, '|')) {
+                [$left, $right] = explode('|', $line, 2);
+                $label = trim($left);
+                $href = trim($right);
+            }
+            $cleanHref = self::sanitizeMediaOrUrl($href);
+            if ($cleanHref === '') {
+                continue;
+            }
+            if ($label === '') {
+                $label = (string) (parse_url($cleanHref, PHP_URL_HOST) ?: $cleanHref);
+            }
+            $out[] = ['label' => mb_substr($label, 0, 60), 'href' => $cleanHref];
+            if (count($out) >= 12) {
+                break;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return list<array{label: string, href: string}>
+     */
+    private static function decodeFooterLinks(string $json): array
+    {
+        if (trim($json) === '') {
+            return [];
+        }
+        $decoded = json_decode($json, true);
+        if (!is_array($decoded)) {
+            return [];
+        }
+        $out = [];
+        foreach ($decoded as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $label = trim((string) ($item['label'] ?? ''));
+            $href = self::sanitizeMediaOrUrl((string) ($item['href'] ?? ''));
+            if ($label !== '' && $href !== '') {
+                $out[] = ['label' => $label, 'href' => $href];
+            }
+        }
+
+        return $out;
     }
 }

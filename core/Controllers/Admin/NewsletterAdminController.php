@@ -279,7 +279,7 @@ final class NewsletterAdminController
                 . '<td><div class="row-actions">'
                 . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="status" value="active"><button type="submit" class="btn btn-ghost btn-sm">Aktifleştir</button></form>'
                 . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="status" value="unsubscribed"><button type="submit" class="btn btn-ghost btn-sm">Çıkar</button></form>'
-                . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
+                . '<form method="post" action="%s" style="margin:0" data-confirm="Bu aboneyi kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
                 . '</div></td></tr>',
                 $e((string) $sub['email']),
                 $e($st->badgeClass()),
@@ -294,7 +294,7 @@ final class NewsletterAdminController
             );
         }
 
-        return '<div class="table-wrap"><table><thead><tr><th>E-Posta</th><th>Durum</th><th>Kayıt Tarihi</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+        return '<div class="table-wrap"><table class="table-cards"><thead><tr><th>E-Posta</th><th>Durum</th><th>Kayıt Tarihi</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
     }
 
     /**
@@ -327,7 +327,7 @@ final class NewsletterAdminController
             );
         }
 
-        return '<div class="table-wrap"><table><thead><tr><th>Alıcı</th><th>Konu</th><th>Durum</th><th>Deneme</th><th>Planlanan (UTC)</th><th>Gönderim</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+        return '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Alıcı</th><th>Konu</th><th>Durum</th><th>Deneme</th><th>Planlanan (UTC)</th><th>Gönderim</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
     }
 
     /**

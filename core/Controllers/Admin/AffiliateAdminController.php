@@ -310,7 +310,7 @@ JS);
                 . '<td><div class="row-actions">'
                 . '<a href="%s" class="btn btn-ghost btn-sm">Düzenle</a>'
                 . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-ghost btn-sm">Sıfırla</button></form>'
-                . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
+                . '<form method="post" action="%s" style="margin:0" data-confirm="Bu affiliate bağlantısını silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
                 . '</div></td>'
                 . '</tr>',
                 $e($link->cloakedPath),
@@ -330,7 +330,7 @@ JS);
             );
         }
 
-        return '<div class="table-wrap"><table><thead><tr>'
+        return '<div class="table-wrap"><table class="table-cards"><thead><tr>'
             . '<th>Maskelenmiş Link</th><th>Hedef URL</th><th>Tıklama</th><th>Oluşturulma</th><th>İşlemler</th>'
             . '</tr></thead><tbody>' . $rows . '</tbody></table></div>';
     }

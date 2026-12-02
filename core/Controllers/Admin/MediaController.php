@@ -120,7 +120,7 @@ final class MediaController
                     . '<div class="row-actions">'
                     . '<button type="button" class="btn btn-ghost btn-sm" data-copy-text="%s">URL</button>'
                     . '<button type="button" class="btn btn-ghost btn-sm" data-copy-text="%s">Markdown</button>'
-                    . '<form method="post" action="%s" style="margin:0;margin-left:auto"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
+                    . '<form method="post" action="%s" style="margin:0;margin-left:auto" data-confirm="Bu medya dosyasını diskten kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
                     . '</div>'
                     . '</div></article>',
                     $thumbHtml,
@@ -428,7 +428,7 @@ final class MediaController
                     $e($entry['human_size']),
                 );
             }
-            $orphanRows = '<div class="table-wrap"><table><thead><tr><th style="width:36px">Seç</th><th>Medya Kaydı</th><th>Depo</th><th>Boyut</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
+            $orphanRows = '<div class="table-wrap"><table class="table-cards"><thead><tr><th style="width:36px">Seç</th><th>Medya Kaydı</th><th>Depo</th><th>Boyut</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
         }
 
         $danglingRows = '';
@@ -451,7 +451,7 @@ final class MediaController
                     $e($file['modified_at']),
                 );
             }
-            $danglingRows = '<div class="table-wrap"><table><thead><tr><th style="width:36px">Seç</th><th>Disk Dosyası</th><th>Boyut</th><th>Değiştirilme (UTC)</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
+            $danglingRows = '<div class="table-wrap"><table class="table-cards"><thead><tr><th style="width:36px">Seç</th><th>Disk Dosyası</th><th>Boyut</th><th>Değiştirilme (UTC)</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
         }
 
         $hasOrphans = $report['total_orphan_count'] > 0;

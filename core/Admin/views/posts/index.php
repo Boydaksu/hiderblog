@@ -47,12 +47,28 @@ declare(strict_types=1);
 <?php if ($rows === []): ?>
 <div class="empty-state">Bu filtreye uyan <?= $e(mb_strtolower($type->label())) ?> yok.</div>
 <?php else: ?>
+<div data-bulk-root>
+<form id="posts-bulk-form" method="post" action="<?= $e($baseUrl . '/bulk') ?>" class="bulk-bar">
+<input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+<select name="bulk_action" aria-label="Toplu işlem" style="width:auto;min-width:11rem">
+<option value="">Toplu işlem seçin...</option>
+<option value="publish">Yayınla</option>
+<option value="draft">Taslağa al</option>
+<option value="trash">Çöpe taşı</option>
+<option value="restore">Çöpten geri al</option>
+<option value="delete">Kalıcı olarak sil</option>
+</select>
+<button type="submit" class="btn btn-ghost btn-sm" data-bulk-submit disabled data-confirm="Seçili öğelere toplu işlem uygulamak istediğinize emin misiniz?">Uygula</button>
+<span class="sub-path" data-bulk-count>0 seçili</span>
+</form>
+
 <div class="table-wrap">
 <table class="table-cards">
-<thead><tr><th>Başlık</th><th>Diller</th><th>Durum</th><th>Yazar</th><th>Güncelleme</th><th><span class="sr-only">İşlemler</span></th></tr></thead>
+<thead><tr><th style="width:2rem"><input type="checkbox" aria-label="Tümünü seç" data-bulk-select-all></th><th>Başlık</th><th>Diller</th><th>Durum</th><th>Yazar</th><th>Güncelleme</th><th><span class="sr-only">İşlemler</span></th></tr></thead>
 <tbody>
 <?php foreach ($rows as $row): ?>
 <tr>
+<td data-label="Seç"><input type="checkbox" form="posts-bulk-form" name="ids[]" value="<?= (int) $row['id'] ?>" aria-label="<?= $e($row['title']) ?> seç" data-bulk-checkbox></td>
 <td data-label="Başlık"><a href="<?= $e($row['edit_url']) ?>" class="row-title"><?= $e($row['title']) ?></a><div class="sub-path"><?= $e($row['path']) ?></div></td>
 <td data-label="Diller"><div class="chip-row">
 <?php foreach ($row['langs'] as $l): ?>
@@ -72,16 +88,17 @@ declare(strict_types=1);
 <form method="post" action="<?= $e($baseUrl . '/' . $row['id'] . '/restore') ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-ghost btn-sm">Geri al</button></form>
 <?php endif; ?>
 <?php if ($row['can_delete']): ?>
-<form method="post" action="<?= $e($baseUrl . '/' . $row['id'] . '/delete') ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Kalıcı sil</button></form>
+<form method="post" action="<?= $e($baseUrl . '/' . $row['id'] . '/delete') ?>" data-confirm="Bu içerik kalıcı olarak silinecek. Emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Kalıcı sil</button></form>
 <?php endif; ?>
 <?php if ($row['can_trash']): ?>
-<form method="post" action="<?= $e($baseUrl . '/' . $row['id'] . '/trash') ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Çöpe at</button></form>
+<form method="post" action="<?= $e($baseUrl . '/' . $row['id'] . '/trash') ?>" data-confirm="Bu içeriği çöp kutusuna taşımak istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Çöpe at</button></form>
 <?php endif; ?>
 </div></td>
 </tr>
 <?php endforeach; ?>
 </tbody>
 </table>
+</div>
 </div>
 <?php endif; ?>
 <?= $paginationHtml ?>

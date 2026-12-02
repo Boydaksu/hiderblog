@@ -366,7 +366,7 @@ JS);
                 . '<td><div class="row-actions">'
                 . '<a href="%s" class="btn btn-ghost btn-sm">Düzenle</a>'
                 . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-ghost btn-sm">%s</button></form>'
-                . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
+                . '<form method="post" action="%s" style="margin:0" data-confirm="Bu reklam slotunu silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
                 . '</div></td>'
                 . '</tr>',
                 $e($slot->name),
@@ -385,7 +385,7 @@ JS);
             );
         }
 
-        return '<div class="table-wrap"><table><thead><tr>'
+        return '<div class="table-wrap"><table class="table-cards"><thead><tr>'
             . '<th>Slot Adı &amp; Kod Özeti</th><th>Konum</th><th>Cihaz</th><th>Durum</th><th>İşlemler</th>'
             . '</tr></thead><tbody>' . $rows . '</tbody></table></div>';
     }

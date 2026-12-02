@@ -76,7 +76,7 @@ declare(strict_types=1);
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-ghost btn-sm" style="width:100%">Hatalıları Tekrar Dene (<?= $stats['queue_failed'] ?>)</button>
 </form>
-<form method="post" action="<?= $e($baseUrl . '/purge-sent') ?>" style="margin:0;flex:1">
+<form method="post" action="<?= $e($baseUrl . '/purge-sent') ?>" style="margin:0;flex:1" data-confirm="Gönderilmiş tüm kuyruk kayıtları temizlenecek. Emin misiniz?">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-ghost btn-sm" style="width:100%">Gönderilenleri Temizle (<?= $stats['queue_sent'] ?>)</button>
 </form>

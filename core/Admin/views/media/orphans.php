@@ -44,7 +44,7 @@ declare(strict_types=1);
 <h2 class="card-title">Yetim Medya (Orphan Media) Temizleyici</h2>
 <div class="row-actions">
 <a href="<?= $e($baseUrl) ?>" class="btn btn-ghost btn-sm">&larr; Medya Kütüphanesi</a>
-<form method="post" action="<?= $e($baseUrl . '/orphans/purge') ?>" style="margin:0">
+<form method="post" action="<?= $e($baseUrl . '/orphans/purge') ?>" style="margin:0" data-confirm="Tespit edilen tüm yetim medya dosyaları diskten kalıcı olarak silinecek. Devam edilsin mi?">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <input type="hidden" name="mode" value="all">
 <button type="submit" class="btn btn-danger-ghost btn-sm"<?= $purgeDisabled ?>>Tüm Yetim Medyayı Temizle (<?= $report['total_orphan_count'] ?>)</button>

@@ -180,7 +180,7 @@ final class BackupAdminController
                     . '<td><div class="row-actions">'
                     . '<a href="%s" class="btn btn-primary btn-sm">İndir (.zip)</a>'
                     . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-ghost btn-sm">Doğrula</button></form>'
-                    . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
+                    . '<form method="post" action="%s" style="margin:0" data-confirm="Bu yedek arşivini kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
                     . '</div>'
                     . '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:.85rem">Bu yedeğe geri dön…</summary>'
                     . '<form method="post" action="%s" class="stack-sm" style="margin-top:.4rem"><input type="hidden" name="_csrf" value="%s">'
@@ -203,7 +203,7 @@ final class BackupAdminController
                     $e($csrf),
                 );
             }
-            $tableHtml = '<div class="table-wrap"><table><thead><tr><th>Arşiv Dosyası</th><th>Boyut</th><th>Tarih (UTC)</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+            $tableHtml = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Arşiv Dosyası</th><th>Boyut</th><th>Tarih (UTC)</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
         }
 
         $stepupBanner = $this->view->stepupBanner($this->auth, $baseUrl, 'Yedek oluşturma, indirme, yükleme, silme ve geri yükleme işlemleri için');

@@ -1,5 +1,24 @@
 # Değişiklik Günlüğü
 
+## 1.3.0 (2026-12-02)
+
+Faz 3 — Tasarım, Tema ve Arama Modernizasyonu: merkezi i18n sözlüğü, Tema Özelleştirici, `page`/`404`/`maintenance` şablonları, Türkçe FTS5 arama, WordPress WXR göç iyileştirmeleri ve admin toplu işlem/diff UX.
+
+### Tema, Çok Dillilik & Özelleştirici
+- **Merkezi Sözlük (`Translator`):** `Core\Support\Translator` ve tema sözlükleri (`themes/default/lang/tr.php`, `en.php`) eklendi; tüm tema şablonlarına `$t()` yardımcısı otomatik aktarılıyor.
+- **Tema Özelleştirici (`/themes`):** `ThemeManager::appearance()` ile tek önbellekli sorgudan logo URL, favicon URL, vurgu rengi (`--accent`), altbilgi telif metni ve altbilgi linkleri yönetimi eklendi.
+- **Yeni Ön Yüz Şablonları & Çeviri Yönlendirme:** Statik sayfalar için `templates/page.php` (yorum/yazar kutusu olmadan), `SeoEngine::handleFallback()` için `templates/404.php`, `MaintenanceMode` için `templates/maintenance.php` eklendi; yazı/sayfa detayında dil seçici çeviri yazının doğrudan URL'sine yönlendiriliyor.
+
+### Türkçe FTS5 / FULLTEXT Arama Motoru
+- **Migration `0008_fts_search` & `SearchEngine`:** SQLite FTS5 (`posts_fts`) ve MySQL FULLTEXT (`ft_posts_search`) indeksleme; `İ/I/ı`, `Ç/ç`, `Ğ/ğ`, `Ö/ö`, `Ş/ş`, `Ü/ü` harf katlama, çok kelimeli eşleşme, başlık/özet ağırlıklı BM25 sıralama ve güvenli `<mark>` özet vurgulama (`search_snippet`) eklendi. Kilitli yazı gövdeleri asla indekslenmiyor veya snippet'e sızdırılmıyor.
+
+### WordPress WXR Göç İyileştirmeleri (`WpWxrImporter`)
+- Boş satırlı düz metinler için `wpautop` paragraf sarma, `[paywall]` ve `[1]` dipnotlarını koruyan güvenli shortcode filtresi, kategori `parent_id` hiyerarşisi ve 2 geçişli yorum `parent_id` + tarih (`comment_date_gmt`) koruması eklendi.
+
+### Admin UX, Toplu İşlemler & Editör
+- **Toplu İşlem & Onaylar:** Yazılar ve Sayfalar için `POST /posts/bulk` ve `POST /pages/bulk` (yayınla, taslak, çöp, geri al, kalıcı sil), merkezi `data-confirm` silme/temizleme onayları ve eski admin tablolarına `.table-cards` responsive düzeni eklendi.
+- **Sekmeli `/seo`, Mobil Topbar, Split Önizleme & Revizyon Diff:** `/seo` sayfası 4 sekmeye ayrıldı; mobil üst çubukta tema ve profil avatarı erişilebilir hale getirildi; editöre `Bölünmüş` (yan yana canlı önizleme) modu ile `GET /posts/{id}/revisions/{revId}/diff` modal karşılaştırma ekranı eklendi.
+
 ## 1.2.0 (2026-12-02)
 
 Faz 2 — Çekirdek Eksikler: kullanıcı ve rol yönetimi, genel ayarlar/modül yöneticisi, web şifre sıfırlama, birleşik e-posta taşıyıcısı, yorum/e-bülten tamamlayıcıları ve editör medya seçicisi.

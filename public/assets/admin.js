@@ -402,4 +402,91 @@
             }
         });
     }
+
+    // ------------------------------------------------------------------------
+    // Centralized Confirm Dialogs (`data-confirm`), Tab Groups & Bulk Checkboxes
+    // ------------------------------------------------------------------------
+    document.addEventListener('submit', (event) => {
+        const form = event.target instanceof HTMLFormElement ? event.target : null;
+        if (!form) return;
+        const msg = form.getAttribute('data-confirm');
+        if (msg && !window.confirm(msg)) {
+            event.preventDefault();
+        }
+    });
+
+    document.addEventListener('click', (event) => {
+        const target = event.target instanceof Element ? event.target.closest('button[data-confirm], a[data-confirm]') : null;
+        if (!target) return;
+        const msg = target.getAttribute('data-confirm');
+        if (msg && !window.confirm(msg)) {
+            event.preventDefault();
+        }
+    });
+
+    document.querySelectorAll('[data-tab-group]').forEach((group) => {
+        const buttons = Array.from(group.querySelectorAll('[data-tab-btn]'));
+        const panels = Array.from(group.querySelectorAll('[data-tab-panel]'));
+        if (buttons.length === 0 || panels.length === 0) return;
+
+        const activateTab = (tabId) => {
+            buttons.forEach((btn) => {
+                const on = btn.getAttribute('data-tab-btn') === tabId;
+                btn.classList.toggle('is-active', on);
+                btn.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+            panels.forEach((panel) => {
+                const on = panel.getAttribute('data-tab-panel') === tabId;
+                panel.hidden = !on;
+            });
+        };
+
+        buttons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-tab-btn') || '';
+                if (!id) return;
+                activateTab(id);
+                if (window.history && typeof window.history.replaceState === 'function') {
+                    window.history.replaceState(null, '', '#' + id);
+                }
+            });
+        });
+
+        const hash = (window.location.hash || '').replace(/^#/, '');
+        if (hash && buttons.some((b) => b.getAttribute('data-tab-btn') === hash)) {
+            activateTab(hash);
+        }
+    });
+
+    document.querySelectorAll('[data-bulk-root]').forEach((root) => {
+        const selectAll = root.querySelector('[data-bulk-select-all]');
+        const boxes = Array.from(root.querySelectorAll('[data-bulk-checkbox]'));
+        const countEl = root.querySelector('[data-bulk-count]');
+        const submitBtn = root.querySelector('[data-bulk-submit]');
+
+        const sync = () => {
+            const checked = boxes.filter((b) => b.checked).length;
+            if (countEl) {
+                countEl.textContent = `${checked} seçili`;
+            }
+            if (submitBtn) {
+                submitBtn.disabled = checked === 0;
+            }
+            if (selectAll && boxes.length > 0) {
+                selectAll.checked = checked === boxes.length;
+                selectAll.indeterminate = checked > 0 && checked < boxes.length;
+            }
+        };
+
+        if (selectAll) {
+            selectAll.addEventListener('change', () => {
+                boxes.forEach((b) => {
+                    b.checked = selectAll.checked;
+                });
+                sync();
+            });
+        }
+        boxes.forEach((b) => b.addEventListener('change', sync));
+        sync();
+    });
 })();

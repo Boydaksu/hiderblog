@@ -93,6 +93,16 @@ final class PostController
         return $this->renderIndex($request, PostType::PAGE);
     }
 
+    public function bulkPosts(Request $request): Response
+    {
+        return $this->handleBulk($request, PostType::POST);
+    }
+
+    public function bulkPages(Request $request): Response
+    {
+        return $this->handleBulk($request, PostType::PAGE);
+    }
+
     public function createPost(Request $request): Response
     {
         $user = $this->auth->user();
@@ -459,6 +469,195 @@ final class PostController
         return Response::redirect($this->config->adminPath . '/' . $type->routeSegment() . '/' . $id . '/edit', HttpStatus::SEE_OTHER);
     }
 
+    public function diffRevision(Request $request): Response
+    {
+        $id = (int) $request->routeParam('id', 0);
+        $revId = (int) $request->routeParam('revId', 0);
+        $post = $this->posts->findById($id);
+        if ($post === null) {
+            return Response::json(['ok' => false, 'error' => 'İçerik bulunamadı.'], HttpStatus::NOT_FOUND);
+        }
+
+        $user = $this->auth->user();
+        if ($user === null) {
+            return Response::json(['ok' => false, 'error' => 'Oturum gerekli.'], HttpStatus::UNAUTHORIZED);
+        }
+
+        $decision = $this->policy->decide($user, 'post.view', $post);
+        if (!$decision->allowed) {
+            return Response::json(['ok' => false, 'error' => $decision->reason], HttpStatus::FORBIDDEN);
+        }
+
+        $targetRev = null;
+        foreach ($this->posts->revisions($id, 100) as $rev) {
+            if ((int) ($rev['id'] ?? 0) === $revId) {
+                $targetRev = $rev;
+                break;
+            }
+        }
+        if ($targetRev === null) {
+            return Response::json(['ok' => false, 'error' => 'Revizyon bulunamadı.'], HttpStatus::NOT_FOUND);
+        }
+
+        $revTitle = (string) ($targetRev['title'] ?? '');
+        $curTitle = (string) ($post['title'] ?? '');
+        $lines = self::computeLineDiff((string) ($targetRev['content'] ?? ''), (string) ($post['content'] ?? ''));
+
+        return Response::json([
+            'ok' => true,
+            'revision_id' => $revId,
+            'revision_title' => $revTitle,
+            'current_title' => $curTitle,
+            'title_changed' => $revTitle !== $curTitle,
+            'lines' => $lines,
+        ])->withNoCache();
+    }
+
+    private function handleBulk(Request $request, PostType $type): Response
+    {
+        $user = $this->auth->user();
+        if ($user === null) {
+            return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
+        }
+
+        $action = strtolower(trim((string) ($request->input('bulk_action') ?? $request->input('action') ?? '')));
+        $rawIds = $request->input('ids', []);
+        $ids = is_array($rawIds) ? array_values(array_unique(array_filter(array_map('intval', $rawIds), static fn(int $v): bool => $v > 0))) : [];
+        $ids = array_slice($ids, 0, 100);
+        $allowedActions = ['publish', 'draft', 'trash', 'restore', 'delete'];
+        $redirectUrl = $this->config->adminPath . '/' . $type->routeSegment();
+
+        if (!in_array($action, $allowedActions, true) || $ids === []) {
+            if ($request->wantsJson) {
+                return Response::json(['ok' => false, 'error' => 'Geçerli bir toplu işlem ve en az bir öğe seçin.'], HttpStatus::UNPROCESSABLE_ENTITY);
+            }
+            $this->session->flash('error', 'Lütfen geçerli bir toplu işlem ve en az bir öğe seçin.');
+            return Response::redirect($redirectUrl, HttpStatus::SEE_OTHER);
+        }
+
+        $processed = 0;
+        $skipped = 0;
+        foreach ($ids as $id) {
+            $post = $this->posts->findById($id);
+            if ($post === null || (string) ($post['type'] ?? 'post') !== $type->value) {
+                $skipped++;
+                continue;
+            }
+
+            $currentStatus = PostStatus::fromString((string) ($post['status'] ?? 'draft'));
+            $policyAction = match ($action) {
+                'trash' => 'post.trash',
+                'restore' => 'post.restore',
+                'delete' => 'post.delete',
+                default => 'post.edit',
+            };
+            if (!$this->policy->decide($user, $policyAction, $post)->allowed) {
+                $skipped++;
+                continue;
+            }
+
+            $targetStatus = match ($action) {
+                'publish' => PostStatus::PUBLISHED,
+                'draft', 'restore' => PostStatus::DRAFT,
+                'trash' => PostStatus::TRASH,
+                default => null,
+            };
+            if ($targetStatus !== null && $this->publicationService !== null) {
+                try {
+                    $this->publicationService->assertCanTransition($user, $currentStatus, $targetStatus, $post);
+                } catch (PublicationException) {
+                    $skipped++;
+                    continue;
+                }
+            }
+
+            match ($action) {
+                'publish' => $this->posts->update($id, ['status' => PostStatus::PUBLISHED->value], $user->id),
+                'draft' => $this->posts->update($id, ['status' => PostStatus::DRAFT->value], $user->id),
+                'trash' => $this->posts->trash($id),
+                'restore' => $this->posts->restore($id),
+                'delete' => $this->posts->deletePermanently($id),
+            };
+            $processed++;
+        }
+
+        $this->auth->recordAudit($user->id, $type->value . '.bulk_action', $type->value, null, [
+            'action' => $action,
+            'processed' => $processed,
+            'skipped' => $skipped,
+        ], $request->ip);
+
+        if ($request->wantsJson) {
+            return Response::json(['ok' => true, 'action' => $action, 'processed' => $processed, 'skipped' => $skipped]);
+        }
+
+        if ($processed > 0) {
+            $this->session->flash('success', sprintf('%d öğe güncellendi%s.', $processed, $skipped > 0 ? sprintf(' (%d öğe yetki/durum nedeniyle atlandı)', $skipped) : ''));
+        } else {
+            $this->session->flash('warning', 'Seçili öğeler üzerinde işlem yapılamadı.');
+        }
+
+        return Response::redirect($redirectUrl, HttpStatus::SEE_OTHER);
+    }
+
+    /**
+     * Line-by-line diff (revision -> current) bounded to protect memory on very large articles.
+     *
+     * @return list<array{type: string, text: string}>
+     */
+    private static function computeLineDiff(string $oldText, string $newText): array
+    {
+        $a = preg_split('/\r?\n/', $oldText) ?: [];
+        $b = preg_split('/\r?\n/', $newText) ?: [];
+        $n = count($a);
+        $m = count($b);
+
+        if ($n * $m > 40000) {
+            $out = [];
+            foreach (array_slice($a, 0, 200) as $line) {
+                $out[] = ['type' => 'del', 'text' => $line];
+            }
+            foreach (array_slice($b, 0, 200) as $line) {
+                $out[] = ['type' => 'add', 'text' => $line];
+            }
+            return $out;
+        }
+
+        $dp = array_fill(0, $n + 1, array_fill(0, $m + 1, 0));
+        for ($i = $n - 1; $i >= 0; $i--) {
+            for ($j = $m - 1; $j >= 0; $j--) {
+                $dp[$i][$j] = $a[$i] === $b[$j]
+                    ? $dp[$i + 1][$j + 1] + 1
+                    : max($dp[$i + 1][$j], $dp[$i][$j + 1]);
+            }
+        }
+
+        $out = [];
+        $i = 0;
+        $j = 0;
+        while ($i < $n && $j < $m) {
+            if ($a[$i] === $b[$j]) {
+                $out[] = ['type' => 'ctx', 'text' => $b[$j]];
+                $i++;
+                $j++;
+            } elseif ($dp[$i + 1][$j] >= $dp[$i][$j + 1]) {
+                $out[] = ['type' => 'del', 'text' => $a[$i]];
+                $i++;
+            } else {
+                $out[] = ['type' => 'add', 'text' => $b[$j]];
+                $j++;
+            }
+        }
+        while ($i < $n) {
+            $out[] = ['type' => 'del', 'text' => $a[$i++]];
+        }
+        while ($j < $m) {
+            $out[] = ['type' => 'add', 'text' => $b[$j++]];
+        }
+
+        return array_slice($out, 0, 500);
+    }
+
     private function handleStore(Request $request, PostType $type): Response
     {
         $user = $this->auth->user();
@@ -778,11 +977,15 @@ final class PostController
                     };
                     $revsBody .= sprintf(
                         '<div class="rev-item"><div><strong>%s</strong><div class="sub-path">%s &bull; %s' . $reasonLabel . '</div></div>'
-                        . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s">'
-                        . '<button type="submit" class="btn btn-ghost btn-sm">Geri Yükle</button></form></div>',
+                        . '<div class="row-actions">'
+                        . '<button type="button" class="btn btn-ghost btn-sm" data-rev-diff-url="%s">Farkı Gör</button>'
+                        . '<form method="post" action="%s" style="margin:0" data-confirm="Bu revizyonu geri yüklemek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s">'
+                        . '<button type="submit" class="btn btn-ghost btn-sm">Geri Yükle</button></form>'
+                        . '</div></div>',
                         $e((string) $rev['title']),
                         $e((string) ($rev['author_name'] ?? 'Sistem')),
                         $e((string) ($rev['created_at'] ?? '')),
+                        $e($baseUrl . '/' . $postId . '/revisions/' . $revId . '/diff'),
                         $e($baseUrl . '/' . $postId . '/revisions/' . $revId . '/restore'),
                         $e($csrf),
                     );

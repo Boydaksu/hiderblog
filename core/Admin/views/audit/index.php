@@ -111,7 +111,7 @@ declare(strict_types=1);
 <h2 class="card-title">Manuel Eski Kayıt Temizliği</h2>
 </div>
 <p style="margin:0;color:var(--fg-muted);font-size:.9rem">Aktif politika olan <strong><?= $e((string) $retentionDays) ?></strong> günden eski denetim kayıtlarını hemen siler (0 ise temizlemez).</p>
-<form method="post" action="<?= $e($baseUrl . '/purge') ?>">
+<form method="post" action="<?= $e($baseUrl . '/purge') ?>" data-confirm="Süresi dolan tüm denetim günlükleri silinecek. Devam edilsin mi?">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-danger-ghost">Süresi Dolan Kayıtları Şimdi Temizle</button>
 </form>

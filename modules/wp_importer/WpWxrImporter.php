@@ -263,6 +263,14 @@ final class WpWxrImporter
                 $reader1->close();
             }
 
+            foreach ($categoryParents as $childKey => $parentKey) {
+                $childId = (int) ($taxonomyMap['category:' . $childKey] ?? 0);
+                $parentId = (int) ($taxonomyMap['category:' . $parentKey] ?? 0);
+                if ($childId > 0 && $parentId > 0 && $childId !== $parentId) {
+                    $this->db->execute('UPDATE taxonomies SET parent_id = ? WHERE id = ?', [$parentId, $childId]);
+                }
+            }
+
             $state['pass1_done'] = true;
         }
 
@@ -582,13 +590,47 @@ final class WpWxrImporter
             $clean,
         ) ?? $clean;
 
-        // 5. Strip remaining unknown WordPress shortcodes while preserving inner text
-        $clean = preg_replace('/\[\/?[a-zA-Z0-9_\-]+(?:\s+[^\]]*)?\]/', '', $clean) ?? $clean;
+        // 5. Strip remaining unknown WordPress shortcodes while preserving [paywall] and numeric/single footnotes like [1]
+        $clean = preg_replace('/\[(?!paywall\s*\])\/?[a-zA-Z][a-zA-Z0-9_\-]+(?:\s+[^\]]*)?\]/', '', $clean) ?? $clean;
 
-        // 6. Collapse excessive blank lines
-        $clean = preg_replace("/\n{3,}/", "\n\n", str_replace(["\r\n", "\r"], "\n", $clean)) ?? $clean;
+        // 6. Apply lightweight wpautop for blank-line paragraphs not already wrapped in block HTML elements
+        $clean = self::applyWpAutop($clean);
 
         return trim($clean);
+    }
+
+    private static function applyWpAutop(string $html): string
+    {
+        $normalized = trim(str_replace(["\r\n", "\r"], "\n", $html));
+        if ($normalized === '') {
+            return '';
+        }
+
+        // Preserve <pre> blocks verbatim while paragraphizing plain blocks around them.
+        $parts = preg_split('/(<pre\b[^>]*>.*?<\/pre>)/is', $normalized, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$normalized];
+        $out = [];
+        $blockPattern = '/^\s*<(?:p|div|h[1-6]|ul|ol|li|blockquote|pre|table|figure|figcaption|section|article|aside|header|footer|hr|dl|dt|dd|details|address)\b/i';
+
+        foreach ($parts as $idx => $part) {
+            if ($idx % 2 === 1) {
+                $out[] = $part;
+                continue;
+            }
+            $chunks = preg_split("/\n{2,}/", trim($part)) ?: [];
+            foreach ($chunks as $chunk) {
+                $chunk = trim($chunk);
+                if ($chunk === '') {
+                    continue;
+                }
+                if (preg_match($blockPattern, $chunk) === 1) {
+                    $out[] = $chunk;
+                } else {
+                    $out[] = '<p>' . str_replace("\n", "<br>\n", $chunk) . '</p>';
+                }
+            }
+        }
+
+        return implode("\n\n", $out);
     }
 
     /**
@@ -957,6 +999,8 @@ final class WpWxrImporter
     {
         $imported = 0;
         $salt = $this->config->string('security.app_key', 'wp-import-salt');
+        /** @var array<int, array{local_id: int, wp_parent: int}> $commentMap */
+        $commentMap = [];
 
         foreach ($itemNode->childNodes as $child) {
             if (!$child instanceof DOMElement || $child->localName !== 'comment') {
@@ -978,12 +1022,21 @@ final class WpWxrImporter
             $email = trim($this->childText($child, 'comment_author_email'));
             $content = trim($this->childText($child, 'comment_content'));
             $ip = trim($this->childText($child, 'comment_author_IP')) ?: '0.0.0.0';
+            $wpCommentId = (int) $this->childText($child, 'comment_id');
+            $wpParentId = (int) $this->childText($child, 'comment_parent');
+
+            $commentDate = trim($this->childText($child, 'comment_date_gmt'));
+            if ($commentDate === '' || str_starts_with($commentDate, '0000-')) {
+                $commentDate = trim($this->childText($child, 'comment_date'));
+            }
+            $ts = $commentDate !== '' ? strtotime($commentDate . ' UTC') : false;
+            $createdAt = $ts !== false ? gmdate('Y-m-d H:i:s', $ts) : gmdate('Y-m-d H:i:s');
 
             if ($author === '' || $content === '') {
                 continue;
             }
 
-            $this->db->insert('comments', [
+            $localId = $this->db->insert('comments', [
                 'post_id' => $postId,
                 'parent_id' => null,
                 'author_name' => mb_substr($author, 0, 100),
@@ -991,8 +1044,22 @@ final class WpWxrImporter
                 'content' => strip_tags($content),
                 'status' => $status,
                 'ip_hash' => hash_hmac('sha256', $ip, $salt),
+                'created_at' => $createdAt,
             ]);
+            if ($wpCommentId > 0) {
+                $commentMap[$wpCommentId] = ['local_id' => $localId, 'wp_parent' => $wpParentId];
+            }
             $imported++;
+        }
+
+        foreach ($commentMap as $entry) {
+            $wpParent = $entry['wp_parent'];
+            if ($wpParent > 0 && isset($commentMap[$wpParent])) {
+                $parentLocal = $commentMap[$wpParent]['local_id'];
+                if ($parentLocal > 0 && $parentLocal !== $entry['local_id']) {
+                    $this->db->execute('UPDATE comments SET parent_id = ? WHERE id = ?', [$parentLocal, $entry['local_id']]);
+                }
+            }
         }
 
         return $imported;

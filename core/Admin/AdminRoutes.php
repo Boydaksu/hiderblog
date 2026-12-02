@@ -89,24 +89,28 @@ final class AdminRoutes
             // Posts CRUD + Revisions + i18n
             $r->get('/posts', [PostController::class, 'indexPosts'], 'posts.index', $authMiddleware);
             $r->get('/posts/create', [PostController::class, 'createPost'], 'posts.create', $authMiddleware);
+            $r->post('/posts/bulk', [PostController::class, 'bulkPosts'], 'posts.bulk', $authMiddleware);
             $r->post('/posts', [PostController::class, 'storePost'], 'posts.store', $authMiddleware);
             $r->get('/posts/{id:\d+}/edit', [PostController::class, 'edit'], 'posts.edit', $authMiddleware);
             $r->post('/posts/{id:\d+}', [PostController::class, 'update'], 'posts.update', $authMiddleware);
             $r->post('/posts/{id:\d+}/trash', [PostController::class, 'trash'], 'posts.trash', $authMiddleware);
             $r->post('/posts/{id:\d+}/restore', [PostController::class, 'restore'], 'posts.restore', $authMiddleware);
             $r->post('/posts/{id:\d+}/delete', [PostController::class, 'destroy'], 'posts.delete', $authMiddleware);
+            $r->get('/posts/{id:\d+}/revisions/{revId:\d+}/diff', [PostController::class, 'diffRevision'], 'posts.revisions.diff', $authMiddleware);
             $r->post('/posts/{id:\d+}/revisions/{revId:\d+}/restore', [PostController::class, 'restoreRevision'], 'posts.revisions.restore', $authMiddleware);
             $r->post('/posts/{id:\d+}/autosave', [PostController::class, 'autosave'], 'posts.autosave', $authMiddleware);
 
             // Pages CRUD + Revisions + i18n
             $r->get('/pages', [PostController::class, 'indexPages'], 'pages.index', $authMiddleware);
             $r->get('/pages/create', [PostController::class, 'createPage'], 'pages.create', $authMiddleware);
+            $r->post('/pages/bulk', [PostController::class, 'bulkPages'], 'pages.bulk', $authMiddleware);
             $r->post('/pages', [PostController::class, 'storePage'], 'pages.store', $authMiddleware);
             $r->get('/pages/{id:\d+}/edit', [PostController::class, 'edit'], 'pages.edit', $authMiddleware);
             $r->post('/pages/{id:\d+}', [PostController::class, 'update'], 'pages.update', $authMiddleware);
             $r->post('/pages/{id:\d+}/trash', [PostController::class, 'trash'], 'pages.trash', $authMiddleware);
             $r->post('/pages/{id:\d+}/restore', [PostController::class, 'restore'], 'pages.restore', $authMiddleware);
             $r->post('/pages/{id:\d+}/delete', [PostController::class, 'destroy'], 'pages.delete', $authMiddleware);
+            $r->get('/pages/{id:\d+}/revisions/{revId:\d+}/diff', [PostController::class, 'diffRevision'], 'pages.revisions.diff', $authMiddleware);
             $r->post('/pages/{id:\d+}/revisions/{revId:\d+}/restore', [PostController::class, 'restoreRevision'], 'pages.revisions.restore', $authMiddleware);
             $r->post('/pages/{id:\d+}/autosave', [PostController::class, 'autosave'], 'pages.autosave', $authMiddleware);
 

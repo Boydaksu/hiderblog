@@ -86,7 +86,7 @@ final class PaywallAdminController
                     $e($publicUrl),
                 );
             }
-            $lockedHtml = '<div class="table-wrap"><table><thead><tr><th>Başlık</th><th>Kilit Türü</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+            $lockedHtml = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Başlık</th><th>Kilit Türü</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
         }
 
         $leadsHtml = '';
@@ -107,7 +107,7 @@ final class PaywallAdminController
                     . '<td><strong>%s</strong></td>'
                     . '<td><span class="badge %s">%s</span></td>'
                     . '<td><span class="sub-path">%s</span></td>'
-                    . '<td><form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></td>'
+                    . '<td><form method="post" action="%s" style="margin:0" data-confirm="Bu lead kaydını silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></td>'
                     . '</tr>',
                     $e((string) $lead['email']),
                     $badgeCls,
@@ -117,7 +117,7 @@ final class PaywallAdminController
                     $e($csrf),
                 );
             }
-            $leadsHtml = '<div class="table-wrap"><table><thead><tr><th>E-Posta</th><th>Durum</th><th>Kayıt Tarihi</th><th>İşlem</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+            $leadsHtml = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>E-Posta</th><th>Durum</th><th>Kayıt Tarihi</th><th>İşlem</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
         }
 
         $content = $this->view->template('paywall/index', compact('baseUrl', 'cookieDays', 'csrf', 'enabledChecked', 'leads', 'leadsHtml', 'lockedHtml', 'lockedPosts', 'previewPara', 'settings', 'stats'));

@@ -43,7 +43,9 @@ $initial = mb_strtoupper(mb_substr(trim($title) !== '' ? trim($title) : '·', 0,
 <?php endif; ?>
 </div>
 <<?= $h ?> class="post-title"><a href="<?= $e($postUrl) ?>"><?= $e($title) ?></a></<?= $h ?>>
-<?php if ($summary !== ''): ?>
+<?php if (!empty($post['search_snippet'])): ?>
+<p class="search-snippet"><?= (string) $post['search_snippet'] ?></p>
+<?php elseif ($summary !== ''): ?>
 <p><?= $e($summary) ?></p>
 <?php endif; ?>
 </div>

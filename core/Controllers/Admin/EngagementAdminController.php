@@ -88,7 +88,7 @@ final class EngagementAdminController
                     $p['avg_read_seconds'],
                 );
             }
-            $topHtml = '<div class="table-wrap"><table><thead><tr><th>Sayfa / Yazı</th><th>Görüntülenme</th><th>Tekil</th><th>Ort. Okuma</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+            $topHtml = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Sayfa / Yazı</th><th>Görüntülenme</th><th>Tekil</th><th>Ort. Okuma</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
         }
 
         $content = $this->view->template('engagement/analytics-index', compact('barsHtml', 'days', 'summary', 'topHtml'));
@@ -144,7 +144,7 @@ final class EngagementAdminController
                     . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="status" value="approved"><button type="submit" class="btn btn-ghost btn-sm">Onayla</button></form>'
                     . '%s'
                     . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="status" value="spam"><button type="submit" class="btn btn-ghost btn-sm">Spam</button></form>'
-                    . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
+                    . '<form method="post" action="%s" style="margin:0" data-confirm="Bu yorumu kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
                     . '</div></td></tr>',
                     $e((string) $c['author_name']),
                     $e((string) $c['author_email']),
@@ -161,7 +161,7 @@ final class EngagementAdminController
                     $e($csrf),
                 );
             }
-            $tableHtml = '<div class="table-wrap"><table><thead><tr><th>Yazar</th><th>Yorum &amp; Yazı</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+            $tableHtml = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Yazar</th><th>Yorum &amp; Yazı</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
         }
 
         $siteKey = $this->comments->turnstileSiteKey;

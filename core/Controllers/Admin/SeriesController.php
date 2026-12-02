@@ -72,7 +72,7 @@ final class SeriesController
                     . '<button type="submit" class="btn btn-primary btn-sm">Güncelle</button>'
                     . '</form></details></td>'
                     . '<td><span class="badge badge-ok">%d yayında</span> <span class="sub-path">(%d toplam)</span></td>'
-                    . '<td><form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></td>'
+                    . '<td><form method="post" action="%s" style="margin:0" data-confirm="Bu yazı serisini silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></td>'
                     . '</tr>',
                     $e($title),
                     $e($publicUrl),
@@ -88,7 +88,7 @@ final class SeriesController
                     $e($csrf),
                 );
             }
-            $rowsHtml = '<div class="table-wrap"><table><thead><tr><th>Seri / Kılavuz</th><th>Bölümler</th><th>İşlem</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
+            $rowsHtml = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Seri / Kılavuz</th><th>Bölümler</th><th>İşlem</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
         }
 
         $content = $this->view->template('series/index', compact('baseUrl', 'csrf', 'items', 'rowsHtml'));

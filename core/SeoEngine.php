@@ -77,6 +77,7 @@ final class SeoEngine
         private readonly ContentRenderer $renderer,
         private readonly ?ContentLocker $locker = null,
         ?SafeHttpClient $safeHttp = null,
+        private readonly ?ThemeManager $themes = null,
     ) {
         $this->safeHttp = $safeHttp ?? new SafeHttpClient($this->config);
     }
@@ -1132,6 +1133,52 @@ final class SeoEngine
         }
 
         Event::dispatch('seo.not_found_logged', $request->path, $request->referer);
+
+        if (!$request->wantsJson && $this->themes !== null && $this->themes->resolveFile('templates/404.php') !== null) {
+            try {
+                $locales = array_values(array_filter(
+                    $this->config->array('app.locales', ['tr', 'en']),
+                    static fn(mixed $v): bool => is_string($v) && $v !== '',
+                )) ?: ['tr', 'en'];
+                $pathLang = '';
+                if (preg_match('#^/([a-z]{2})(?:/|$)#', $request->path, $lm) === 1 && in_array($lm[1], $locales, true)) {
+                    $pathLang = $lm[1];
+                }
+                $lang = $pathLang !== '' ? $pathLang : $this->config->defaultLocale;
+
+                $recentPosts = [];
+                try {
+                    $recentPosts = $this->db->table('posts')
+                        ->select('id', 'lang', 'slug', 'title', 'excerpt', 'published_at')
+                        ->where('status', PostStatus::PUBLISHED->value)
+                        ->where('type', 'post')
+                        ->where('lang', $lang)
+                        ->orderBy('published_at', 'DESC')
+                        ->limit(5)
+                        ->get();
+                } catch (Throwable) {
+                    $recentPosts = [];
+                }
+
+                $headTags = '<title>' . Response::escape(($lang === 'en' ? 'Page Not Found (404)' : 'Sayfa Bulunamadı (404)') . ' | ' . $this->siteName) . '</title>'
+                    . "\n" . '<meta name="robots" content="noindex, nofollow">';
+
+                $html = $this->themes->render('templates/404.php', [
+                    'lang' => $lang,
+                    'locales' => $locales,
+                    'siteName' => $this->siteName,
+                    'headTags' => $headTags,
+                    'navCategories' => [],
+                    'requestPath' => $request->path,
+                    'recentPosts' => $recentPosts,
+                    'analyticsBeacon' => '',
+                ]);
+
+                return Response::html($html, HttpStatus::NOT_FOUND)->withNoCache();
+            } catch (Throwable) {
+                // Fall back to safe core 404 page if theme rendering fails.
+            }
+        }
 
         return Response::error(
             HttpStatus::NOT_FOUND,

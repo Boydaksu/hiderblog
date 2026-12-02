@@ -123,7 +123,7 @@ final class SeoAdminController
                 $code = (int) $r['status_code'];
                 $badgeCls = $code === 410 ? 'badge-err' : 'badge-ok';
                 $tr .= sprintf(
-                    '<tr><td><code>%s</code></td><td>%s</td><td><span class="badge %s">%d</span></td><td>%d</td><td><form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></td></tr>',
+                    '<tr><td><code>%s</code></td><td>%s</td><td><span class="badge %s">%d</span></td><td>%d</td><td><form method="post" action="%s" style="margin:0" data-confirm="Bu yönlendirmeyi silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></td></tr>',
                     $e((string) $r['source_path']),
                     $r['target_url'] !== null ? '<code>' . $e((string) $r['target_url']) . '</code>' : '<span class="sub-path">Kalıcı Kaldırıldı</span>',
                     $badgeCls,
@@ -133,7 +133,7 @@ final class SeoAdminController
                     $e($csrf),
                 );
             }
-            $redirectRows = '<div class="table-wrap"><table><thead><tr><th>Kaynak Yol</th><th>Hedef URL</th><th>Kod</th><th>Hit</th><th>İşlem</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
+            $redirectRows = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Kaynak Yol</th><th>Hedef URL</th><th>Kod</th><th>Hit</th><th>İşlem</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
         }
 
         $logs404Rows = '';
@@ -151,7 +151,7 @@ final class SeoAdminController
                     . '<button type="submit" class="btn btn-primary btn-sm">301 Yap</button>'
                     . '</form>'
                     . '</td><td>'
-                    . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
+                    . '<form method="post" action="%s" style="margin:0" data-confirm="Bu 404 kaydını silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
                     . '</td></tr>',
                     $e((string) $log['path']),
                     $e((string) ($log['referrer'] ?? 'Doğrudan')),
@@ -163,7 +163,7 @@ final class SeoAdminController
                     $e($csrf),
                 );
             }
-            $logs404Rows = '<div class="table-wrap"><table><thead><tr><th>Kırık Yol / Referrer</th><th>Hit</th><th>Son Görülme</th><th>Hızlı 301 Dönüştür</th><th>Sil</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
+            $logs404Rows = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Kırık Yol / Referrer</th><th>Hit</th><th>Son Görülme</th><th>Hızlı 301 Dönüştür</th><th>Sil</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
         }
 
         $brokenItems = $brokenReport['items'];
@@ -219,7 +219,7 @@ final class SeoAdminController
                     $e($url),
                 );
             }
-            $brokenRows = '<div class="table-wrap"><table><thead><tr><th>Kırık Dış URL</th><th>Durum</th><th>Bulunduğu Yazı</th><th>URL Değiştir</th><th>Yoksay</th></tr></thead><tbody>' . $bTr . '</tbody></table></div>';
+            $brokenRows = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Kırık Dış URL</th><th>Durum</th><th>Bulunduğu Yazı</th><th>URL Değiştir</th><th>Yoksay</th></tr></thead><tbody>' . $bTr . '</tbody></table></div>';
         }
 
         $ogEnabled = $this->modules === null || $this->modules->enabled('og_image');

@@ -43,6 +43,15 @@ declare(strict_types=1);
  * @var mixed $specPreviewJson
  */
 ?>
+<div data-tab-group="seo">
+<div class="admin-tabs" role="tablist" aria-label="SEO ve GEO bölümleri">
+<button type="button" class="admin-tab is-active" role="tab" aria-selected="true" data-tab-btn="seo-general">Genel SEO &amp; GEO</button>
+<button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab-btn="seo-redirects">301 / 410 Yönlendirmeler (<?= $e((string) count($redirects)) ?>)</button>
+<button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab-btn="seo-404">404 Avcısı (<?= $e((string) count($logs404)) ?>)</button>
+<button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab-btn="broken-links">Kırık Bağlantılar (<?= $e((string) $brokenCount) ?>)</button>
+</div>
+
+<div class="stack-md" data-tab-panel="seo-general">
 <section class="grid-2">
 <article class="card stack-md">
 <div class="card-header">
@@ -67,32 +76,6 @@ declare(strict_types=1);
 <input id="seo-indexnow" name="indexnow_key" type="text" value="<?= $e($indexNowKey) ?>" pattern="[a-fA-F0-9]{16,64}">
 </div>
 <button type="submit" class="btn btn-primary">SEO / GEO Ayarlarını Kaydet</button>
-</form>
-</article>
-
-<article class="card stack-md">
-<div class="card-header">
-<h2 class="card-title">Yeni 301 / 410 Yönlendirme Ekle</h2>
-</div>
-<form method="post" action="<?= $e($baseUrl . '/redirects') ?>" class="stack-md">
-<input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<div class="field">
-<label for="red-source">Kaynak Yol</label>
-<input id="red-source" name="source_path" type="text" placeholder="/eski-yazi-linki" required>
-</div>
-<div class="field">
-<label for="red-target">Hedef URL (410 için boş bırakın)</label>
-<input id="red-target" name="target_url" type="text" placeholder="/tr/yeni-yazi-linki">
-</div>
-<div class="field">
-<label for="red-code">HTTP Durum Kodu</label>
-<select id="red-code" name="status_code">
-<option value="301">301 Kalıcı Yönlendirme</option>
-<option value="302">302 Geçici Yönlendirme</option>
-<option value="410">410 Kalıcı Olarak Kaldırıldı (Gone)</option>
-</select>
-</div>
-<button type="submit" class="btn btn-primary">Yönlendirme Kaydet</button>
 </form>
 </article>
 </section>
@@ -190,6 +173,36 @@ declare(strict_types=1);
 </div>
 </section>
 <?php endif; ?>
+</div>
+
+<div class="stack-md" data-tab-panel="seo-redirects" hidden>
+<section class="card stack-md">
+<div class="card-header">
+<h2 class="card-title">Yeni 301 / 410 Yönlendirme Ekle</h2>
+</div>
+<form method="post" action="<?= $e($baseUrl . '/redirects') ?>" class="grid-2">
+<input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+<div class="field">
+<label for="red-source">Kaynak Yol</label>
+<input id="red-source" name="source_path" type="text" placeholder="/eski-yazi-linki" required>
+</div>
+<div class="field">
+<label for="red-target">Hedef URL (410 için boş bırakın)</label>
+<input id="red-target" name="target_url" type="text" placeholder="/tr/yeni-yazi-linki">
+</div>
+<div class="field">
+<label for="red-code">HTTP Durum Kodu</label>
+<select id="red-code" name="status_code">
+<option value="301">301 Kalıcı Yönlendirme</option>
+<option value="302">302 Geçici Yönlendirme</option>
+<option value="410">410 Kalıcı Olarak Kaldırıldı (Gone)</option>
+</select>
+</div>
+<div style="display:flex;align-items:flex-end">
+<button type="submit" class="btn btn-primary">Yönlendirme Kaydet</button>
+</div>
+</form>
+</section>
 
 <section class="card stack-md">
 <div class="card-header">
@@ -197,14 +210,18 @@ declare(strict_types=1);
 </div>
 <?= $redirectRows ?>
 </section>
+</div>
 
+<div class="stack-md" data-tab-panel="seo-404" hidden>
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">404 Avcısı (<?= $e((string) count($logs404)) ?>)</h2>
 </div>
 <?= $logs404Rows ?>
 </section>
+</div>
 
+<div class="stack-md" data-tab-panel="broken-links" hidden>
 <section class="card stack-md" id="broken-links">
 <div class="card-header">
 <h2 class="card-title">Kırık Dış Link Avcısı (<?= $e((string) $brokenCount) ?>)</h2>
@@ -219,3 +236,5 @@ declare(strict_types=1);
 <p style="margin:0;color:var(--fg-muted);font-size:.88rem"><?= $brokenMeta ?></p>
 <?= $brokenRows ?>
 </section>
+</div>
+</div>

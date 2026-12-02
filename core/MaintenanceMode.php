@@ -81,6 +81,7 @@ final class MaintenanceMode
         private readonly ?Auth $auth = null,
         ?SecretVault $vault = null,
         private readonly ?Session $session = null,
+        private readonly ?ThemeManager $themes = null,
     ) {
         $this->vault = $vault ?? new SecretVault($this->config);
     }
@@ -362,14 +363,36 @@ final class MaintenanceMode
                 ->withNoCache();
         }
 
-        $e = static fn(string $v): string => Response::escape($v);
-        $siteName = $e($this->config->appName);
-        $title = $e($this->title);
-        $message = $e($this->message);
         $minutes = max(1, (int) ceil($retryAfter / 60));
         $etaLabel = $minutes >= 60
             ? sprintf('Tahmini süre: ~%d saat', (int) ceil($minutes / 60))
             : sprintf('Tahmini süre: ~%d dakika', $minutes);
+
+        if ($this->themes !== null && $this->themes->resolveFile('templates/maintenance.php') !== null) {
+            try {
+                $rendered = $this->themes->render('templates/maintenance.php', [
+                    'lang' => $this->config->defaultLocale,
+                    'siteName' => $this->config->appName,
+                    'title' => $this->title,
+                    'message' => $this->message,
+                    'retryAfter' => $retryAfter,
+                    'etaLabel' => $etaLabel,
+                ], layout: null);
+
+                return Response::html($rendered, HttpStatus::SERVICE_UNAVAILABLE)
+                    ->withHeader('Retry-After', (string) $retryAfter)
+                    ->withHeader('X-Robots-Tag', 'noindex, nofollow')
+                    ->withNoCache();
+            } catch (Throwable) {
+                // Fall back to built-in minimal HTML.
+            }
+        }
+
+        $e = static fn(string $v): string => Response::escape($v);
+
+        $siteName = $e($this->config->appName);
+        $title = $e($this->title);
+        $message = $e($this->message);
 
         $html = <<<HTML
 <!DOCTYPE html>

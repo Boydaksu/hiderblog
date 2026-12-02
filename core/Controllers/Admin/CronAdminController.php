@@ -85,7 +85,7 @@ final class CronAdminController
         }
         $table = $rows === ''
             ? '<div class="empty-state">Kuyrukta iş yok.</div>'
-            : '<div class="table-wrap"><table><thead><tr><th>#</th><th>Tür</th><th>Durum</th><th>Deneme</th><th>Oluşturma (UTC)</th><th>Son hata</th><th></th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+            : '<div class="table-wrap"><table class="table-cards"><thead><tr><th>#</th><th>Tür</th><th>Durum</th><th>Deneme</th><th>Oluşturma (UTC)</th><th>Son hata</th><th></th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
 
         return sprintf(
             '<section class="card stack-md" id="jobs"><div class="card-header"><h2 class="card-title">Arka Plan İşleri</h2>'

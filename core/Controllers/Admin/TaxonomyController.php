@@ -194,7 +194,7 @@ final class TaxonomyController
                 $t = TaxonomyType::fromString((string) $item['type']);
                 $badgeCls = $t === TaxonomyType::CATEGORY ? 'badge-ok' : 'badge-neutral';
                 $rows .= sprintf(
-                    '<tr><td><strong>%s</strong><div class="sub-path">/%s/%s</div></td><td><span class="badge %s">%s</span></td><td><code>%s</code></td><td>%s</td><td>%d</td><td><div class="row-actions"><a href="%s" class="btn btn-ghost btn-sm">Düzenle</a><form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>',
+                    '<tr><td><strong>%s</strong><div class="sub-path">/%s/%s</div></td><td><span class="badge %s">%s</span></td><td><code>%s</code></td><td>%s</td><td>%d</td><td><div class="row-actions"><a href="%s" class="btn btn-ghost btn-sm">Düzenle</a><form method="post" action="%s" style="margin:0" data-confirm="Bu taksonomiyi silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>',
                     $e((string) $item['name']),
                     $e((string) $item['lang']),
                     $e((string) $item['slug']),
@@ -208,7 +208,7 @@ final class TaxonomyController
                     $e($csrf),
                 );
             }
-            $tableBody = '<div class="table-wrap"><table><thead><tr><th>Ad</th><th>Tür</th><th>Dil</th><th>Üst</th><th>Yazı</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+            $tableBody = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Ad</th><th>Tür</th><th>Dil</th><th>Üst</th><th>Yazı</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
         }
 
         $catSel = $selType === 'category' ? ' selected' : '';

@@ -151,7 +151,7 @@ final class AuditAdminController
                 );
             }
 
-            $rowsHtml = '<div class="table-wrap"><table><thead><tr><th>Tarih (UTC)</th><th>Yapan</th><th>Kategori &amp; İşlem</th><th>Varlık</th><th>Detaylar</th><th>IP Adresi</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
+            $rowsHtml = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Tarih (UTC)</th><th>Yapan</th><th>Kategori &amp; İşlem</th><th>Varlık</th><th>Detaylar</th><th>IP Adresi</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
         }
 
         // Export & Pagination query params

@@ -19,6 +19,7 @@ use Core\Content\ContentLocker;
 use Core\Content\ContentRenderer;
 use Core\Content\PostRepository;
 use Core\Content\PublicationService;
+use Core\Content\SearchEngine;
 use Core\Content\SeriesRepository;
 use Core\Content\TaxonomyRepository;
 use Core\Controllers\Admin\CronAdminController;
@@ -67,7 +68,7 @@ use Throwable;
  */
 final class App
 {
-    public const string VERSION = '1.2.0';
+    public const string VERSION = '1.3.0';
 
     public private(set) string $basePath;
 
@@ -232,13 +233,23 @@ final class App
         });
         $this->singleton('series', static fn(self $app): SeriesRepository => $app->make(SeriesRepository::class));
 
+        $this->singleton(SearchEngine::class, static function (self $app): SearchEngine {
+            /** @var Database $db */
+            $db = $app->make(Database::class);
+
+            return new SearchEngine($db);
+        });
+        $this->singleton('search', static fn(self $app): SearchEngine => $app->make(SearchEngine::class));
+
         $this->singleton(PostRepository::class, static function (self $app): PostRepository {
             /** @var Database $db */
             $db = $app->make(Database::class);
             /** @var TaxonomyRepository $taxonomies */
             $taxonomies = $app->make(TaxonomyRepository::class);
+            /** @var SearchEngine $search */
+            $search = $app->make(SearchEngine::class);
 
-            return new PostRepository($db, $taxonomies, max(1, $app->config->int('content.revisions_keep', PostRepository::MAX_REVISIONS)));
+            return new PostRepository($db, $taxonomies, max(1, $app->config->int('content.revisions_keep', PostRepository::MAX_REVISIONS)), $search);
         });
 
         $this->singleton(PublicationService::class, static function (self $app): PublicationService {
@@ -290,8 +301,14 @@ final class App
             $db = $app->make(Database::class);
             /** @var ContentRenderer $renderer */
             $renderer = $app->make(ContentRenderer::class);
+            /** @var ContentLocker $locker */
+            $locker = $app->make(ContentLocker::class);
+            /** @var SafeHttpClient $safeHttp */
+            $safeHttp = $app->make(SafeHttpClient::class);
+            /** @var ThemeManager $themes */
+            $themes = $app->make(ThemeManager::class);
 
-            return new SeoEngine($db, $app->config, $renderer);
+            return new SeoEngine($db, $app->config, $renderer, $locker, $safeHttp, $themes);
         });
         $this->singleton('seo', static fn(self $app): SeoEngine => $app->make(SeoEngine::class));
 
@@ -341,8 +358,10 @@ final class App
             $auth = $app->make(Auth::class);
             /** @var Session $session */
             $session = $app->make(Session::class);
+            /** @var ThemeManager $themes */
+            $themes = $app->make(ThemeManager::class);
 
-            return new MaintenanceMode($db, $app->config, $cache, $auth, session: $session);
+            return new MaintenanceMode($db, $app->config, $cache, $auth, session: $session, themes: $themes);
         });
         $this->singleton('maintenance', static fn(self $app): MaintenanceMode => $app->make(MaintenanceMode::class));
 
@@ -800,6 +819,10 @@ final class App
             /** @var SeoEngine $seo */
             $seo = $this->make(SeoEngine::class);
             $seo->registerHooks($this);
+
+            /** @var SearchEngine $search */
+            $search = $this->make(SearchEngine::class);
+            $search->registerHooks($this);
 
             if ($modules->enabled('ads')) {
                 /** @var AdManager $ads */

@@ -76,7 +76,8 @@ final class FrontController
 
         $query = trim((string) ($request->queryParam('q') ?? ''));
         $page = max(1, (int) ($request->queryParam('page') ?? 1));
-        $listing = $this->posts->searchPublished($query, $lang, $page);
+        $perPage = max(1, min(50, (int) $this->seo->setting('posts_per_page', '12')));
+        $listing = $this->posts->searchPublished($query, $lang, $page, $perPage);
         $title = $lang === 'en' ? 'Search' : 'Arama';
         $headTags = $this->seo->renderArchiveHeadTags([
             'title' => ($query !== '' ? $query . ' – ' : '') . $title . ' | ' . $this->seo->siteName,
@@ -332,9 +333,25 @@ final class FrontController
             $adjacent = $this->posts->adjacentPublished($post);
         }
 
-        $html = $this->themes->render('templates/single.php', [
+        $langSwitchUrls = [];
+        $groupId = (int) ($post['translation_group_id'] ?? 0);
+        if ($groupId > 0) {
+            foreach ($this->posts->translations($groupId) as $loc => $sib) {
+                if (($sib['status'] ?? '') === PostStatus::PUBLISHED->value && !empty($sib['slug'])) {
+                    $langSwitchUrls[$loc] = '/' . $loc . '/' . (string) $sib['slug'];
+                }
+            }
+        }
+        $langSwitchUrls[$lang] = '/' . $lang . '/' . (string) $post['slug'];
+
+        $template = ($postType === 'page' && $this->themes->resolveFile('templates/page.php') !== null)
+            ? 'templates/page.php'
+            : 'templates/single.php';
+
+        $html = $this->themes->render($template, [
             'lang' => $lang,
             'locales' => $this->configuredLocales(),
+            'langSwitchUrls' => $langSwitchUrls,
             'siteName' => $this->seo->siteName,
             'navCategories' => $this->navCategories($lang),
             'navItems' => $this->navItems($lang),

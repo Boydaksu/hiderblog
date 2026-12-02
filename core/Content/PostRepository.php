@@ -35,6 +35,7 @@ final class PostRepository
         private readonly Database $db,
         private readonly TaxonomyRepository $taxonomies,
         private readonly int $revisionsKeep = self::MAX_REVISIONS,
+        private readonly ?SearchEngine $search = null,
     ) {}
 
     /**
@@ -581,35 +582,16 @@ final class PostRepository
     }
 
     /**
-     * Public site search over published posts and pages in one language.
+     * Public site search over published posts and pages in one language (Turkish-normalized FTS5 / fallback).
      * Locked content is matched on title/excerpt only, so search cannot reveal what is behind a lock.
      *
      * @return array{items: list<array<string, mixed>>, total: int, current_page: int, last_page: int}
      */
     public function searchPublished(string $query, string $lang, int $page = 1, int $perPage = 12): array
     {
-        $q = trim(preg_replace('/\s+/u', ' ', $query) ?? '');
-        $page = max(1, $page);
-        if (mb_strlen($q) < 2) {
-            return ['items' => [], 'total' => 0, 'current_page' => 1, 'last_page' => 1];
-        }
-        $q = mb_substr($q, 0, 100);
-        // '!' as LIKE escape character behaves the same on SQLite and MySQL (backslash does not).
-        $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q) . '%';
-        $where = "status = ? AND lang = ? AND type IN ('post', 'page')"
-            . " AND (title LIKE ? ESCAPE '!' OR excerpt LIKE ? ESCAPE '!' OR (COALESCE(lock_type, 'none') = 'none' AND content LIKE ? ESCAPE '!'))";
-        $params = [PostStatus::PUBLISHED->value, $lang, $like, $like, $like];
+        $engine = $this->search ?? new SearchEngine($this->db);
 
-        $total = (int) $this->db->fetchColumn('SELECT COUNT(*) FROM posts WHERE ' . $where, $params);
-        $lastPage = max(1, (int) ceil($total / $perPage));
-        $offset = (min($page, $lastPage) - 1) * $perPage;
-        $items = $this->db->fetchAll(
-            'SELECT id, lang, slug, title, excerpt, tldr_summary, featured_image_id, published_at, type FROM posts WHERE ' . $where
-            . " ORDER BY CASE WHEN title LIKE ? ESCAPE '!' THEN 0 ELSE 1 END, published_at DESC, id DESC LIMIT " . (int) $perPage . ' OFFSET ' . (int) $offset,
-            [...$params, $like],
-        );
-
-        return ['items' => $items, 'total' => $total, 'current_page' => min($page, $lastPage), 'last_page' => $lastPage];
+        return $engine->search($query, $lang, $page, $perPage);
     }
 
     /**

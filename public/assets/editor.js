@@ -15,6 +15,7 @@
     const langSelect = document.getElementById('post-lang');
 
     const tabWriteBtn = root.querySelector('[data-editor-tab="write"]');
+    const tabSplitBtn = root.querySelector('[data-editor-tab="split"]');
     const tabPreviewBtn = root.querySelector('[data-editor-tab="preview"]');
     const writePane = root.querySelector('[data-editor-pane="write"]');
     const previewPane = root.querySelector('[data-editor-pane="preview"]');
@@ -607,14 +608,11 @@
         }
     };
 
-    const showTab = async (tab) => {
-        const isPreview = tab === 'preview';
-        if (tabWriteBtn) tabWriteBtn.classList.toggle('active', !isPreview);
-        if (tabPreviewBtn) tabPreviewBtn.classList.toggle('active', isPreview);
-        if (writePane) writePane.hidden = isPreview;
-        if (previewPane) previewPane.hidden = !isPreview;
+    let activeTabMode = 'write';
+    let splitPreviewTimer = null;
 
-        if (!isPreview || !previewUrl || !window.HiderAdmin) {
+    const loadPreviewContent = async () => {
+        if (!previewUrl || !window.HiderAdmin) {
             return;
         }
 
@@ -622,10 +620,10 @@
             syncBlocksToTextarea();
         }
 
-        if (previewBodyEl) {
+        if (previewBodyEl && activeTabMode !== 'split') {
             previewBodyEl.innerHTML = '<div class="empty-state">Sunucu önizlemesi ve TOC oluşturuluyor...</div>';
         }
-        if (previewTocEl) {
+        if (previewTocEl && activeTabMode !== 'split') {
             previewTocEl.innerHTML = '';
         }
 
@@ -660,8 +658,37 @@
         }
     };
 
+    const showTab = async (tab) => {
+        activeTabMode = tab === 'preview' || tab === 'split' ? tab : 'write';
+        const showWrite = activeTabMode === 'write' || activeTabMode === 'split';
+        const showPreview = activeTabMode === 'preview' || activeTabMode === 'split';
+
+        if (tabWriteBtn) tabWriteBtn.classList.toggle('active', activeTabMode === 'write');
+        if (tabSplitBtn) tabSplitBtn.classList.toggle('active', activeTabMode === 'split');
+        if (tabPreviewBtn) tabPreviewBtn.classList.toggle('active', activeTabMode === 'preview');
+        if (writePane) writePane.hidden = !showWrite;
+        if (previewPane) previewPane.hidden = !showPreview;
+        root.classList.toggle('editor-split', activeTabMode === 'split');
+
+        if (!showPreview) {
+            return;
+        }
+        await loadPreviewContent();
+    };
+
     if (tabWriteBtn) tabWriteBtn.addEventListener('click', () => showTab('write'));
+    if (tabSplitBtn) tabSplitBtn.addEventListener('click', () => showTab('split'));
     if (tabPreviewBtn) tabPreviewBtn.addEventListener('click', () => showTab('preview'));
+
+    textarea.addEventListener('input', () => {
+        if (activeTabMode !== 'split') {
+            return;
+        }
+        clearTimeout(splitPreviewTimer);
+        splitPreviewTimer = setTimeout(() => {
+            loadPreviewContent();
+        }, 450);
+    });
 
     // ------------------------------------------------------------------------
     // Smart Internal Linking Assistant (1-click insert at cursor)
@@ -1036,6 +1063,64 @@
                 const file = item.getAsFile();
                 if (file) {
                     await handleEditorFileUpload(file);
+                }
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------------
+    // Revision Diff Viewer Dialog
+    // ------------------------------------------------------------------------
+    const diffDialog = document.getElementById('revision-diff-dialog');
+    const diffMeta = document.getElementById('revision-diff-meta');
+    const diffLinesEl = document.getElementById('revision-diff-lines');
+
+    if (diffDialog && diffLinesEl && window.HiderAdmin) {
+        const diffClose = diffDialog.querySelector('[data-rev-diff-close]');
+        if (diffClose) {
+            diffClose.addEventListener('click', () => {
+                if (typeof diffDialog.close === 'function') {
+                    diffDialog.close();
+                } else {
+                    diffDialog.removeAttribute('open');
+                }
+            });
+        }
+
+        document.addEventListener('click', async (event) => {
+            const btn = event.target instanceof Element ? event.target.closest('[data-rev-diff-url]') : null;
+            if (!btn) return;
+            const url = btn.getAttribute('data-rev-diff-url') || '';
+            if (!url) return;
+
+            diffLinesEl.innerHTML = '';
+            if (diffMeta) diffMeta.textContent = 'Revizyon farkı yükleniyor...';
+            if (typeof diffDialog.showModal === 'function') {
+                diffDialog.showModal();
+            } else {
+                diffDialog.setAttribute('open', 'open');
+            }
+
+            try {
+                const res = await window.HiderAdmin.request(url);
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.error || 'Fark alınamadı.');
+                }
+                if (diffMeta) {
+                    diffMeta.textContent = data.title_changed
+                        ? `Başlık değişti: "${data.revision_title}" → "${data.current_title}"`
+                        : `Başlık aynı: ${data.current_title}`;
+                }
+                const lines = Array.isArray(data.lines) ? data.lines : [];
+                lines.forEach((line) => {
+                    const prefix = line.type === 'add' ? '+ ' : (line.type === 'del' ? '- ' : '  ');
+                    const cls = line.type === 'add' ? 'diff-line diff-line-add' : (line.type === 'del' ? 'diff-line diff-line-del' : 'diff-line diff-line-ctx');
+                    diffLinesEl.appendChild(createEl('div', { class: cls }, prefix + String(line.text ?? '')));
+                });
+            } catch (err) {
+                if (diffMeta) {
+                    diffMeta.textContent = 'Hata: ' + (err instanceof Error ? err.message : String(err));
                 }
             }
         });

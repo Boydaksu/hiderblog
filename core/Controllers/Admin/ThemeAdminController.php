@@ -88,13 +88,18 @@ final class ThemeAdminController
             );
         }
 
-        $colorMode = $this->themes->colorMode();
+        $appearance = $this->themes->appearance();
+        $colorMode = $appearance['color_mode'];
         $colorModes = [
             'light' => 'Açık (önerilen)',
             'dark' => 'Koyu',
             'auto' => 'Otomatik — ziyaretçinin cihaz ayarına uyar',
         ];
-        $content = $this->view->template('themes/index', compact('cards', 'discovered', 'colorMode', 'colorModes', 'baseUrl', 'csrf'));
+        $footerLinksText = implode("\n", array_map(
+            static fn(array $l): string => $l['label'] . ' | ' . $l['href'],
+            $appearance['footer_links'],
+        ));
+        $content = $this->view->template('themes/index', compact('appearance', 'cards', 'discovered', 'colorMode', 'colorModes', 'footerLinksText', 'baseUrl', 'csrf'));
 
         return $this->view->render('Temalar', $content, $user, [
             'activeNav' => 'themes',
@@ -128,24 +133,30 @@ final class ThemeAdminController
 
     public function saveAppearance(Request $request): Response
     {
-        $mode = (string) ($request->input('color_mode') ?? '');
-        if (!$this->themes->setColorMode($mode)) {
+        $res = $this->themes->saveAppearance($request->allInput());
+        if (!$res['ok']) {
+            $err = (string) ($res['error'] ?? 'Geçersiz görünüm ayarı.');
             if ($request->wantsJson) {
-                return Response::json(['ok' => false, 'error' => 'Geçersiz renk modu.'], HttpStatus::UNPROCESSABLE_ENTITY);
+                return Response::json(['ok' => false, 'error' => $err], HttpStatus::UNPROCESSABLE_ENTITY);
             }
-            $this->session->flash('error', 'Geçersiz renk modu.');
+            $this->session->flash('error', $err);
 
             return Response::redirect($this->config->adminPath . '/themes', HttpStatus::SEE_OTHER);
         }
 
         $this->cache->purgeAll();
         $user = $this->auth->user();
-        $this->auth->recordAudit($user?->id, 'theme.appearance', 'settings', null, ['color_mode' => $mode], $request->ip);
+        $appearance = $this->themes->appearance();
+        $this->auth->recordAudit($user?->id, 'theme.appearance', 'settings', null, [
+            'color_mode' => $appearance['color_mode'],
+            'has_logo' => $appearance['logo_url'] !== '',
+            'accent_color' => $appearance['accent_color'],
+        ], $request->ip);
 
         if ($request->wantsJson) {
-            return Response::json(['ok' => true, 'color_mode' => $mode]);
+            return Response::json(['ok' => true, 'color_mode' => $appearance['color_mode'], 'appearance' => $appearance]);
         }
-        $this->session->flash('success', 'Görünüm ayarı kaydedildi ve sayfa önbelleği temizlendi.');
+        $this->session->flash('success', 'Tema görünüm ayarları kaydedildi ve sayfa önbelleği temizlendi.');
 
         return Response::redirect($this->config->adminPath . '/themes', HttpStatus::SEE_OTHER);
     }

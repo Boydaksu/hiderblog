@@ -76,7 +76,7 @@ final class WebhookAdminController
                     . '<td><div class="row-actions">'
                     . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-ghost btn-sm">Test</button></form>'
                     . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-ghost btn-sm">%s</button></form>'
-                    . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
+                    . '<form method="post" action="%s" style="margin:0" data-confirm="Bu webhook uç noktasını silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
                     . '</div></td></tr>',
                     $e((string) $ep['name']),
                     $e((string) $ep['provider_label']),
@@ -93,7 +93,7 @@ final class WebhookAdminController
                     $e($csrf),
                 );
             }
-            $epRows = '<div class="table-wrap"><table><thead><tr><th>Hedef</th><th>Olaylar</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
+            $epRows = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Hedef</th><th>Olaylar</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
         }
 
         $logRows = '';
@@ -116,7 +116,7 @@ final class WebhookAdminController
                     $e(substr((string) ($log['sent_at'] ?? ''), 0, 19)),
                 );
             }
-            $logRows = '<div class="table-wrap"><table><thead><tr><th>Uç Nokta</th><th>Olay</th><th>Sonuç</th><th>Süre</th><th>Tarih (UTC)</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
+            $logRows = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Uç Nokta</th><th>Olay</th><th>Sonuç</th><th>Süre</th><th>Tarih (UTC)</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
         }
 
         $__x0 = $this->view->nonceAttr();

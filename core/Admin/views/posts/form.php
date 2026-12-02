@@ -78,6 +78,7 @@ declare(strict_types=1);
 <div class="editor-header">
 <div class="editor-tabs" role="tablist">
 <button type="button" class="editor-tab active" data-editor-tab="write">Düzenle</button>
+<button type="button" class="editor-tab" data-editor-tab="split">Bölünmüş</button>
 <button type="button" class="editor-tab" data-editor-tab="preview">Önizleme</button>
 </div>
 <span class="sub-path" data-editor-stats>0 kelime &bull; ~1 dk okuma</span>
@@ -234,4 +235,13 @@ declare(strict_types=1);
 <div id="media-picker-status" class="sub-path" aria-live="polite"></div>
 <div id="media-picker-grid" class="media-picker-grid"></div>
 <div id="media-picker-pagination" class="chip-row" style="justify-content:flex-end"></div>
+</dialog>
+
+<dialog id="revision-diff-dialog" class="media-picker-dialog" aria-labelledby="revision-diff-title">
+<div class="media-picker-head">
+<h3 id="revision-diff-title" class="card-title">Revizyon Farkı</h3>
+<button type="button" class="btn btn-ghost btn-sm" data-rev-diff-close aria-label="Kapat">&times; Kapat</button>
+</div>
+<div id="revision-diff-meta" class="sub-path"></div>
+<div id="revision-diff-lines" class="diff-lines"></div>
 </dialog>

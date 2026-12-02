@@ -1833,3 +1833,50 @@ img {
     color: var(--fg);
     font: inherit;
 }
+
+.site-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.site-logo {
+    width: 1.75rem;
+    height: 1.75rem;
+    object-fit: contain;
+    border-radius: 4px;
+}
+
+.page-article .article-header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.error-404 {
+    padding: 2.5rem 0 1.5rem;
+}
+
+.search-snippet mark {
+    background: var(--accent-soft);
+    color: var(--fg);
+    padding: 0.05em 0.2em;
+    border-radius: 3px;
+}
+
+.maintenance-body {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 1.5rem;
+}
+
+.maintenance-card {
+    max-width: 34rem;
+    width: 100%;
+    padding: 2.25rem 2rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    text-align: center;
+}
