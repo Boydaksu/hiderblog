@@ -1,6 +1,6 @@
 # HiderBlog2
 
-Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** (cPanel/FTP, root/SSH/Composer/Node gerekmez). Aktif plan ve kararlar: `DEVIR_RAPORU.md`. Değişiklik geçmişi: `CHANGELOG.md`.
+Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** (cPanel/FTP, root/SSH/Composer/Node gerekmez). Değişiklik geçmişi: `CHANGELOG.md`.
 
 ## Komutlar
 - Tüm testler: `php tools/test_runner.php` (JSON için `--json`, tek paket için `--only=lint|r00.01|…|r01.08|features`)

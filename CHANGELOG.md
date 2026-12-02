@@ -185,7 +185,7 @@
   - `php tools/test_runner.php --only=features` eklendi.
 
 ## Aşama 0: Zemin (2026-12-01)
-- Eski planlama süreci (ST95 dokümanları, tracker, kanıt dosyaları, kökteki 00–07 MD'ler, `02_DATABASE_SCHEMA.sql`, `PROGRESS_TRACKER.json`) repodan kaldırıldı. Tek aktif plan artık `DEVIR_RAPORU.md`.
+- Eski planlama süreci (ST95 dokümanları, tracker, kanıt dosyaları, kökteki 00–07 MD'ler, `02_DATABASE_SCHEMA.sql`, `PROGRESS_TRACKER.json`) repodan kaldırıldı. Yerine tek bir devir raporu yazıldı (1.1.0 sonrası kaldırıldı).
 - `public/uploads/.htaccess` (yüklemelerde PHP çalıştırmayı engelleyen kural) `.gitignore` yüzünden repoda yoktu, eklendi.
 - Testler Mac'te yeşil:
   - Ekran görüntüsü testi Chrome'u macOS, Linux ve Windows'ta bulur ya da `HB_CHROME_PATH`'i kullanır.
