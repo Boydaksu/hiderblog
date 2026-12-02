@@ -184,7 +184,8 @@ final class TaxonomyController
         $catSel = $selType === 'category' ? ' selected' : '';
         $tagSel = $selType === 'tag' ? ' selected' : '';
 
-        $content = $this->view->template('taxonomies/render-page', compact('baseUrl', 'catSel', 'csrf', 'editing', 'formAction', 'formTitle', 'isEdit', 'items', 'locales', 'parentChoices', 'rows', 'selLang', 'selParent', 'tagSel'));
+        $typeFilterValue = $typeFilter !== null ? $typeParam : '';
+        $content = $this->view->template('taxonomies/render-page', compact('baseUrl', 'catSel', 'csrf', 'editing', 'formAction', 'formTitle', 'isEdit', 'items', 'locales', 'parentChoices', 'rows', 'selLang', 'selParent', 'tagSel', 'typeFilterValue'));
 
         return $this->view->render('Kategoriler & Etiketler', $content, $user, [
             'activeNav' => 'taxonomies',

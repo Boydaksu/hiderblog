@@ -50,7 +50,7 @@ declare(strict_types=1);
 <button type="button" id="ai-test-btn" class="btn btn-ghost btn-sm" data-test-url="<?= $e($baseUrl . '/test') ?>">Bağlantıyı Test Et</button>
 </div>
 </div>
-<div id="ai-test-result" class="sub-path">Yazı editöründeki tek tıkla AI araçları burada seçtiğiniz aktif sağlayıcıyı kullanır.</div>
+<div id="ai-test-result" class="help">Yazı editöründeki tek tıkla AI araçları burada seçtiğiniz aktif sağlayıcıyı kullanır.</div>
 
 <form method="post" action="<?= $e($baseUrl . '/settings') ?>" class="stack-md">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">

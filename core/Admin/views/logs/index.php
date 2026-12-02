@@ -15,7 +15,7 @@ declare(strict_types=1);
  * @var list<array{timestamp: string, level: string, message: string, correlation_id: string, context_json: string}> $entries
  */
 $levelBadge = static fn(string $lvl): string => match ($lvl) {
-    'emergency', 'alert', 'critical', 'error' => 'badge-danger',
+    'emergency', 'alert', 'critical', 'error' => 'badge-err',
     'warning' => 'badge-warn',
     default => 'badge-neutral',
 };

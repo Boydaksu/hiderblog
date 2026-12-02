@@ -350,7 +350,7 @@ final class MediaController
 
         $content = $this->view->template('media/orphans', compact('baseUrl', 'csrf', 'danglingCount', 'orphanRecordsCount', 'purgeDisabled', 'report'));
 
-        return $this->view->render('Yetim Medya Temizleyici', $content, $user, [
+        return $this->view->render('Kullanılmayan dosyalar', $content, $user, [
             'activeNav' => 'media',
         ]);
     }
@@ -380,7 +380,7 @@ final class MediaController
 
         $totalDeleted = $result['deleted_records'] + $result['deleted_files'];
         if ($totalDeleted === 0) {
-            $this->session->flash('warning', 'Silinecek yetim medya öğesi seçilmedi veya kalmadı.');
+            $this->session->flash('warning', 'Silinecek dosya seçilmedi.');
         } else {
             $this->session->flash(
                 'success',

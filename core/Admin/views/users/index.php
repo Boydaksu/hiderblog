@@ -47,7 +47,7 @@ $dateTemplate = static fn(string $raw): string => $raw === ''
     $badgeClass = match ($roleEnum) {
         \Core\Enums\UserRole::ADMIN => 'badge-accent',
         \Core\Enums\UserRole::EDITOR => 'badge-ok',
-        \Core\Enums\UserRole::AUTHOR => 'badge-muted',
+        \Core\Enums\UserRole::AUTHOR => 'badge-neutral',
     };
 ?>
 <tr>
@@ -70,7 +70,7 @@ $dateTemplate = static fn(string $raw): string => $raw === ''
 <?php if ($uid !== $currentUser->id): ?>
 <form method="post" action="<?= $e($adminBase . '/users/' . $uid . '/delete') ?>" style="display:inline" data-confirm="Bu kullanıcıyı silmek ve yazılarını hesabınıza aktarmak istediğinize emin misiniz?">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<button type="submit" class="btn btn-danger btn-sm">Sil</button>
+<button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button>
 </form>
 <?php endif; ?>
 </td>

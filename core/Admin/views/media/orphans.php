@@ -14,14 +14,14 @@ declare(strict_types=1);
  * @var mixed $report
  */
 ?>
-<section class="stats-grid" aria-label="Yetim Medya Özeti">
+<section class="stats-grid" aria-label="Kullanılmayan dosya özeti">
 <div class="stat-card">
 <span class="stat-label">Taranan Medya</span>
 <span class="stat-value"><?= $report['scanned_media_count'] ?></span>
 <span class="stat-sub"><?= $report['scanned_disk_files'] ?> disk dosyası tarandı</span>
 </div>
 <div class="stat-card">
-<span class="stat-label">Yetim DB Kaydı</span>
+<span class="stat-label">Dosyası olmayan kayıt</span>
 <span class="stat-value"><?= $orphanRecordsCount ?></span>
 <span class="stat-sub">Yazı, ayar veya reklamda kullanılmayan</span>
 </div>
@@ -39,13 +39,13 @@ declare(strict_types=1);
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Yetim Medya (Orphan Media) Temizleyici</h2>
+<h2 class="card-title">Kullanılmayan dosyalar</h2>
 <div class="row-actions">
 <a href="<?= $e($baseUrl) ?>" class="btn btn-ghost btn-sm">&larr; Medya Kütüphanesi</a>
-<form method="post" action="<?= $e($baseUrl . '/orphans/purge') ?>" data-confirm="Tespit edilen tüm yetim medya dosyaları diskten kalıcı olarak silinecek. Devam edilsin mi?">
+<form method="post" action="<?= $e($baseUrl . '/orphans/purge') ?>" data-confirm="Listelenen tüm kullanılmayan dosyalar kalıcı olarak silinecek. Devam edilsin mi?">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <input type="hidden" name="mode" value="all">
-<button type="submit" class="btn btn-danger-ghost btn-sm"<?= $purgeDisabled ?>>Tüm Yetim Medyayı Temizle (<?= $report['total_orphan_count'] ?>)</button>
+<button type="submit" class="btn btn-danger-ghost btn-sm"<?= $purgeDisabled ?>>Hepsini sil (<?= $report['total_orphan_count'] ?>)</button>
 </form>
 </div>
 </div>
@@ -58,7 +58,7 @@ declare(strict_types=1);
 <div class="stack-sm">
 <h3 style="margin:0;font-size:.95rem">1. Referanssız Veritabanı Kayıtları (<?= $orphanRecordsCount ?>)</h3>
 <?php if ($report['orphan_records'] === []): ?>
-<div class="empty-state">Veritabanında referanssız yetim medya kaydı bulunmadı.</div>
+<div class="empty-state">Kullanılmayan dosya bulunmadı.</div>
 <?php else: ?>
 <div class="table-wrap"><table class="table-cards"><thead><tr><th style="width:36px">Seç</th><th>Medya Kaydı</th><th>Depo</th><th>Boyut</th></tr></thead><tbody>
 <?php foreach ($report['orphan_records'] as $entry): $item = $entry['item']; ?>
@@ -82,7 +82,7 @@ declare(strict_types=1);
 </div>
 
 <div class="row-actions">
-<button type="submit" class="btn btn-primary"<?= $purgeDisabled ?>>Seçilen Yetim Medyayı Sil</button>
+<button type="submit" class="btn btn-primary"<?= $purgeDisabled ?>>Seçilenleri sil</button>
 </div>
 </form>
 </section>

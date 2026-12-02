@@ -80,7 +80,7 @@ declare(strict_types=1);
 </div>
 <label class="checkbox-item"><input type="checkbox" name="hsts_enabled" value="1"<?= $hstsChecked ?>><span>HTTPS üzerinde HSTS (<code>Strict-Transport-Security</code>) başlığını zorla</span></label>
 <label class="checkbox-item"><input type="checkbox" name="hsts_include_subdomains" value="1"<?= $hstsSubChecked ?>><span>HSTS <code>includeSubDomains</code> bayrağını ekle (yalnızca tüm alt alanlar HTTPS ise)</span></label>
-<div class="sub-path">Gizli Admin Yolu: <code><?= $e($adminPath) ?></code> &bull; Kademeli Engel: 5 hata → 15 dk, 10 hata → 1 saat.</div>
+<div class="help">Gizli Admin Yolu: <code><?= $e($adminPath) ?></code> &bull; Kademeli Engel: 5 hata → 15 dk, 10 hata → 1 saat.</div>
 <button type="submit" class="btn btn-primary">Güvenlik Politikalarını Kaydet</button>
 </form>
 </article>
@@ -90,9 +90,9 @@ declare(strict_types=1);
 <div class="card-header">
 <h2 class="card-title">Oturum Güvenliği</h2>
 </div>
-<p class="sub-path">Hesabınızla açık olan diğer tüm tarayıcı ve cihaz oturumlarını anında sonlandırabilirsiniz.</p>
+<p class="help">Hesabınızla açık olan diğer tüm tarayıcı ve cihaz oturumlarını anında sonlandırabilirsiniz.</p>
 <form method="post" action="<?= $e($adminPath . '/security/sessions/revoke') ?>" data-confirm="Tüm cihazlardaki aktif oturumlarınız kapatılacak ve yeniden giriş yapmanız gerekecek. Devam edilsin mi?">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<button type="submit" class="btn btn-danger btn-sm">Tüm Cihazlarda Oturumu Kapat</button>
+<button type="submit" class="btn btn-danger-ghost btn-sm">Tüm Cihazlarda Oturumu Kapat</button>
 </form>
 </article>

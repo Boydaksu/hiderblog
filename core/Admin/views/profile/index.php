@@ -19,7 +19,7 @@ $e = static fn(string $v): string => \Core\Response::escape($v);
 $locale = ($defaultLocale ?? 'tr') !== '' ? (string) ($defaultLocale ?? 'tr') : 'tr';
 $authorSlug = trim((string) ($record['author_slug'] ?? ''));
 ?>
-<div class="grid-2" style="align-items:start">
+<div class="grid-2 align-start">
 <section class="card stack">
 <div class="card-header">
 <h2 class="card-title">Yazar Profili & İletişim</h2>
@@ -106,7 +106,7 @@ $authorSlug = trim((string) ($record['author_slug'] ?? ''));
 <?php endif; ?>
 
 <?php if ($user->totpEnabled): ?>
-<p class="sub-path">Kalan tek kullanımlık kurtarma kodu sayısı: <strong><?= (int) $recoveryCount ?></strong></p>
+<p class="help">Kalan tek kullanımlık kurtarma kodu sayısı: <strong><?= (int) $recoveryCount ?></strong></p>
 
 <form method="post" action="<?= $e($adminBase . '/profile/2fa/recovery-codes') ?>" class="stack-sm">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -123,13 +123,13 @@ $authorSlug = trim((string) ($record['author_slug'] ?? ''));
 <label for="p-dis-pw">2FA Kapatmak İçin Mevcut Şifre veya TOTP Kodu</label>
 <input id="p-dis-pw" name="confirm_password" type="password" required>
 </div>
-<button type="submit" class="btn btn-danger btn-sm">2FA Korumasını Kapat</button>
+<button type="submit" class="btn btn-danger-ghost btn-sm">2FA Korumasını Kapat</button>
 </form>
 <?php elseif ($totpSetup !== null): ?>
 <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center">
 <div><?= $totpSetup['qr_svg'] ?></div>
 <div class="stack-sm" style="flex:1;min-width:200px">
-<p class="sub-path">Google Authenticator / Authy ile QR kodu okutun veya gizli anahtarı manuel ekleyin:</p>
+<p class="help">Google Authenticator / Authy ile QR kodu okutun veya gizli anahtarı manuel ekleyin:</p>
 <code><?= $e($totpSetup['secret']) ?></code>
 </div>
 </div>
@@ -147,10 +147,10 @@ $authorSlug = trim((string) ($record['author_slug'] ?? ''));
 
 <section class="card stack-sm">
 <h2 class="card-title">Oturum Güvenliği</h2>
-<p class="sub-path">Diğer tarayıcılar veya cihazlar dahil tüm aktif oturumlarınızı anında sonlandırabilirsiniz.</p>
+<p class="help">Diğer tarayıcılar veya cihazlar dahil tüm aktif oturumlarınızı anında sonlandırabilirsiniz.</p>
 <form method="post" action="<?= $e($adminBase . '/security/sessions/revoke') ?>" data-confirm="Tüm cihazlardaki aktif oturumlar kapatılacak ve yeniden giriş yapmanız gerekecek. Devam edilsin mi?">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<button type="submit" class="btn btn-danger btn-sm">Tüm Cihazlarda Oturumu Kapat</button>
+<button type="submit" class="btn btn-danger-ghost btn-sm">Tüm Cihazlarda Oturumu Kapat</button>
 </form>
 </section>
 </div>

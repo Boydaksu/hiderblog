@@ -55,7 +55,7 @@ $statusBadge = static function (string $status): array {
 <div class="card-header">
 <div>
 <h2 class="card-title">İnceleme Bekleyen Yazılar (<?= count($pendingRows) ?>)</h2>
-<p class="sub-path" style="margin:.2rem 0 0">Yazarların onaya gönderdiği içerikleri dahili editoryal notlarla birlikte inceleyip tek tıkla yayınlayın.</p>
+<p class="help" style="margin:.2rem 0 0">Yazarların onaya gönderdiği içerikleri dahili editoryal notlarla birlikte inceleyip tek tıkla yayınlayın.</p>
 </div>
 </div>
 <?php if ($pendingRows === []): ?>

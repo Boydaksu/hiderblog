@@ -27,7 +27,7 @@ $authorSlug = trim((string) ($item['author_slug'] ?? ''));
 <a href="/<?= $e($locale) ?>/author/<?= $e($authorSlug) ?>" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Yazar Sayfasını Gör</a>
 <?php endif; ?>
 </div>
-<form method="post" action="<?= $e($action) ?>" class="grid-2" style="align-items:start">
+<form method="post" action="<?= $e($action) ?>" class="grid-2 align-start">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 
 <section class="card stack">

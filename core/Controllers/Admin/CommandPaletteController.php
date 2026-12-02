@@ -284,7 +284,7 @@ final class CommandPaletteController
                 ['nav.plugins', 'Eklentiler & Panic Shield', '3. parti eklenti yönetimi', 'plugins eklenti panic shield', '/plugins'],
                 ['nav.import', 'WordPress Göç (WXR)', 'XML içe aktarım motoru', 'wordpress wxr xml import goc', '/import'],
                 ['nav.backups', 'Yedekleme Merkezi', 'İndirilebilir .zip yedekler', 'backups yedek arsiv', '/backups'],
-                ['nav.orphan_media', 'Yetim Medya (Orphan) Temizleyici', 'Kullanılmayan medya kayıtlarını ve disk dosyalarını temizle', 'orphan yetim medya temizle disk', '/media/orphans'],
+                ['nav.orphan_media', 'Kullanılmayan medya dosyaları', 'Kullanılmayan medya kayıtlarını ve disk dosyalarını temizle', 'orphan yetim medya temizle disk', '/media/orphans'],
                 ['nav.database', 'Veritabanı & WAL Sağlığı', 'SQLite WAL, VACUUM ve PRAGMA araçları', 'database veritabani sqlite wal vacuum', '/database'],
                 ['nav.cron', 'Hibrit Cron Ayarları', 'CLI, Pseudo-Cron ve Webhook token', 'cron zamanlayici webhook', '/cron'],
                 ['nav.api', 'Headless REST API (/api/v1/)', 'Bearer token yönetimi', 'api token headless rest', '/api-tokens'],

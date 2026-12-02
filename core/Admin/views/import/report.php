@@ -57,7 +57,7 @@ Alan adını taşıdıktan sonra CSV'deki eski adresleri bir tarayıcıda ya da 
 </tbody>
 </table>
 <?php if ($total > count($rows)): ?>
-<p class="sub-path">İlk <?= $e((string) count($rows)) ?> satır gösteriliyor; tamamı CSV'de.</p>
+<p class="help">İlk <?= $e((string) count($rows)) ?> satır gösteriliyor; tamamı CSV'de.</p>
 <?php endif; ?>
 <?php endif; ?>
 </section>

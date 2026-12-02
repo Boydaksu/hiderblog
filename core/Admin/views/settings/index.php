@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 $e = static fn(string $v): string => \Core\Response::escape($v);
 ?>
-<div class="grid-2" style="align-items:start">
+<div class="grid-2 align-start">
 <section class="card stack">
 <h2 class="card-title">Genel Site Ayarları</h2>
 <form method="post" action="<?= $e($adminBase . '/settings/general') ?>" class="stack">
@@ -67,32 +67,38 @@ $e = static fn(string $v): string => \Core\Response::escape($v);
 <section class="card stack">
 <div class="card-header">
 <h2 class="card-title">Modül Yöneticisi</h2>
-<span class="badge badge-muted"><?= count($modules) ?> modül</span>
+<span class="badge badge-neutral"><?= count(array_filter($modules, static fn(array $m): bool => $m['available'])) ?> modül</span>
 </div>
-<p class="sub-path">İsteğe bağlı ve geliştirme modüllerini panelden açıp kapatabilirsiniz. <code>config.php</code> içinde tanımlanan modüller güvenlik amacıyla kilitlenir.</p>
+<p class="help">Kullanmadığınız modülü kapatın; menüsü, adresleri ve sayfadaki etkisi kalkar, verisi silinmez. <code>config.php</code> içinde ayarlanan modüller buradan değiştirilemez.</p>
 
 <form method="post" action="<?= $e($adminBase . '/settings/modules') ?>" class="stack">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 
-<div class="stack-sm">
-<?php foreach ($modules as $id => $m):
+<?php
+$moduleRow = static function (string $id, array $m) use ($e): void {
     $disabled = !$m['available'] || $m['config_locked'];
-    $tierBadge = $m['tier'] === 'optional'
-        ? '<span class="badge badge-ok">Varsayılan Açık</span>'
-        : '<span class="badge badge-muted">Dondurulmuş</span>';
-?>
-<div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.55rem .7rem;border:1px solid var(--border);border-radius:var(--radius)">
-<label style="display:flex;align-items:center;gap:.6rem;cursor:<?= $disabled ? 'not-allowed' : 'pointer' ?>;flex:1">
+    ?>
+<label class="module-row<?= $disabled ? ' is-disabled' : '' ?>">
 <input type="checkbox" name="modules[<?= $e($id) ?>]" value="1"<?= $m['enabled'] ? ' checked' : '' ?><?= $disabled ? ' disabled' : '' ?>>
-<span>
-<strong><?= $e($m['label']) ?></strong>
-<span class="sub-path"><code><?= $e($id) ?></code><?php if (!$m['available']): ?> &bull; Bu sürümde yüklü değil<?php elseif ($m['config_locked']): ?> &bull; config.php ile kilitli<?php endif; ?></span>
-</span>
+<span class="grow"><strong><?= $e($m['label']) ?></strong> <code><?= $e($id) ?></code><?php if ($m['config_locked']): ?><span class="help">config.php ile kilitli</span><?php endif ?></span>
+<?php if ($m['tier'] !== 'optional'): ?><span class="badge badge-neutral">Dondurulmuş</span><?php endif ?>
 </label>
-<?= $tierBadge ?>
+<?php
+};
+$installed = array_filter($modules, static fn(array $m): bool => $m['available']);
+$missing = array_diff_key($modules, $installed);
+?>
+<div class="stack-sm">
+<?php foreach ($installed as $id => $m) { $moduleRow($id, $m); } ?>
 </div>
-<?php endforeach; ?>
+<?php if ($missing !== []): ?>
+<details class="stack-sm">
+<summary class="help">Bu sürümde yüklü olmayan modüller (<?= count($missing) ?>)</summary>
+<div class="stack-sm">
+<?php foreach ($missing as $id => $m) { $moduleRow($id, $m); } ?>
 </div>
+</details>
+<?php endif ?>
 
 <button type="submit" class="btn btn-primary">Modül Durumlarını Kaydet</button>
 </form>

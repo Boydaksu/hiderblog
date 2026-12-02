@@ -6,7 +6,9 @@ declare(strict_types=1);
  * Admin view (TaxonomyController::renderPage). Values are prepared by the controller.
  *
  * @var callable(mixed): string $e
- * @var mixed $baseUrl
+ * @var \Core\Admin\AdminView $view
+ * @var string $baseUrl
+ * @var string $typeFilterValue
  * @var mixed $catSel
  * @var mixed $csrf
  * @var mixed $editing
@@ -26,11 +28,8 @@ declare(strict_types=1);
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Kategoriler &amp; Etiketler (<?= $e((string) count($items)) ?>)</h2>
-<div class="chip-row">
-<a href="<?= $e($baseUrl) ?>" class="btn btn-ghost btn-sm">Tümü</a>
-<a href="<?= $e($baseUrl . '?type=category') ?>" class="btn btn-ghost btn-sm">Kategoriler</a>
-<a href="<?= $e($baseUrl . '?type=tag') ?>" class="btn btn-ghost btn-sm">Etiketler</a>
-</div>
+<?php $typeUrl = static fn(string $t): string => $t === '' ? $baseUrl : $baseUrl . '?type=' . $t; ?>
+<?= $view->template('partials/filters', ['links' => ['Tümü' => $typeUrl(''), 'Kategoriler' => $typeUrl('category'), 'Etiketler' => $typeUrl('tag')], 'current' => $typeUrl($typeFilterValue)]) ?>
 </div>
 <?php if ($rows === []): ?>
 <div class="empty-state">Henüz kategori veya etiket eklenmemiş.</div>

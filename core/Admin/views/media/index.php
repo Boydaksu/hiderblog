@@ -20,24 +20,24 @@ declare(strict_types=1);
 ?>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Görsel Yükle (Otomatik WebP / AVIF &amp; srcset)</h2>
-<div class="chip-row"><span class="badge badge-neutral">Motor: <?= $e(strtoupper($caps['driver'])) ?></span><?php if ($caps['webp']): ?><span class="badge badge-ok">WebP Aktif</span><?php else: ?><span class="badge badge-warn">WebP Yok</span><?php endif ?><?php if ($caps['avif']): ?><span class="badge badge-ok">AVIF Aktif</span><?php else: ?><span class="badge badge-neutral">AVIF Desteksiz</span><?php endif ?><span class="badge <?= $remoteActive ? 'badge-ok' : 'badge-neutral' ?>"><?= $e($driverLabel) ?></span><?php if ($canManage): ?><a href="<?= $e($baseUrl . '/orphans') ?>" class="btn btn-ghost btn-sm">Yetim Medya Temizleyici</a><?php endif ?></div>
+<h2 class="card-title">Dosya yükle</h2>
+<div class="chip-row"><?php if (!$caps['webp']): ?><span class="badge badge-warn">WebP desteği yok</span><?php endif ?><?php if ($canManage): ?><a href="<?= $e($baseUrl . '/orphans') ?>" class="btn btn-ghost btn-sm">Kullanılmayan dosyalar</a><?php endif ?></div>
 </div>
 
 <form method="post" action="<?= $e($baseUrl . '/upload') ?>" enctype="multipart/form-data" id="media-upload-form" class="dropzone">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <div class="grid-2 w-full">
 <div class="field">
-<label for="media-file">Görsel veya PDF Seçin / Sürükle-Bırak (Çoklu destekli, maks. 12 MB)</label>
+<label for="media-file">Görsel ya da PDF (birden çok seçebilir veya sürükleyebilirsiniz, en çok 12 MB)</label>
 <input id="media-file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,application/pdf" multiple required>
 </div>
 <div class="field">
-<label for="media-alt">Alt Metni (SEO &amp; Erişilebilirlik)</label>
+<label for="media-alt">Alternatif metin</label>
 <input id="media-alt" name="alt_text" type="text" maxlength="255" placeholder="Görseli kısaca betimleyin...">
 </div>
 </div>
 <div class="row-actions" style="justify-content:space-between;width:100%">
-<span class="sub-path" id="upload-status" aria-live="polite">Mobil (480w), Tablet (800w) ve Masaüstü (1280w) srcset otomatik üretilir.</span>
+<span class="help" id="upload-status" aria-live="polite">Görseller <?= $caps['webp'] ? 'WebP' . ($caps['avif'] ? ' ve AVIF' : '') . ' biçimine çevrilir ve' : '' ?> telefon, tablet ve masaüstü için üç boyutta kaydedilir. Depo: <?= $e($driverLabel) ?>.</span>
 <button type="submit" class="btn btn-primary">Yükle &amp; Optimize Et</button>
 </div>
 </form>
@@ -45,7 +45,7 @@ declare(strict_types=1);
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Medya Kütüphanesi (<?= $listing['total'] ?>)</h2>
+<h2 class="card-title">Kütüphane <span class="count">(<?= $listing['total'] ?>)</span></h2>
 <form method="get" action="<?= $e($baseUrl) ?>" class="row-actions">
 <input type="search" name="q" value="<?= $e($search) ?>" placeholder="Dosya veya alt metin ara..." style="width:220px">
 <button type="submit" class="btn btn-ghost btn-sm">Ara</button>

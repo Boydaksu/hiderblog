@@ -21,7 +21,7 @@ $statusLabels = [
     'new' => ['label' => 'Yeni', 'badge' => 'badge-info'],
     'read' => ['label' => 'Okundu', 'badge' => 'badge-neutral'],
     'replied' => ['label' => 'Yanıtlandı', 'badge' => 'badge-ok'],
-    'spam' => ['label' => 'Spam', 'badge' => 'badge-danger'],
+    'spam' => ['label' => 'Spam', 'badge' => 'badge-err'],
 ];
 ?>
 <section class="card stack-md">
@@ -32,11 +32,11 @@ $statusLabels = [
 <a href="<?= $e($baseUrl . '?status=new') ?>" class="badge <?= $activeStatus === 'new' ? 'badge-ok' : 'badge-info' ?>">Yeni (<?= (int) $counts['new'] ?>)</a>
 <a href="<?= $e($baseUrl . '?status=read') ?>" class="badge <?= $activeStatus === 'read' ? 'badge-ok' : 'badge-neutral' ?>">Okundu (<?= (int) $counts['read'] ?>)</a>
 <a href="<?= $e($baseUrl . '?status=replied') ?>" class="badge <?= $activeStatus === 'replied' ? 'badge-ok' : 'badge-neutral' ?>">Yanıtlandı (<?= (int) $counts['replied'] ?>)</a>
-<a href="<?= $e($baseUrl . '?status=spam') ?>" class="badge <?= $activeStatus === 'spam' ? 'badge-ok' : 'badge-danger' ?>">Spam (<?= (int) $counts['spam'] ?>)</a>
+<a href="<?= $e($baseUrl . '?status=spam') ?>" class="badge <?= $activeStatus === 'spam' ? 'badge-ok' : 'badge-err' ?>">Spam (<?= (int) $counts['spam'] ?>)</a>
 </div>
 </div>
 
-<p class="sub-path" style="margin:0">Yazı veya sayfaların içine <code>:::contact-form</code> ya da <code>[contact-form]</code> ekleyerek ön yüz iletişim formunu gömebilirsiniz.</p>
+<p class="help" style="margin:0">Yazı veya sayfaların içine <code>:::contact-form</code> ya da <code>[contact-form]</code> ekleyerek ön yüz iletişim formunu gömebilirsiniz.</p>
 
 <form method="get" action="<?= $e($baseUrl) ?>" class="filter-bar" role="search">
 <?php if ($activeStatus !== ''): ?><input type="hidden" name="status" value="<?= $e($activeStatus) ?>"><?php endif; ?>

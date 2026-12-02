@@ -7,6 +7,7 @@ declare(strict_types=1);
  *  - başlıklı (thead) her liste tablosu `table-cards` sınıfını taşır ve her hücrede `data-label` vardır
  *    (telefonda kart görünümü; anahtar-değer tabloları thead'siz yazılır ve muaftır)
  *  - uyarı kutusunun içeriği `<span>` içindedir (kalın başlık ayrı sütuna kaymaz)
+ *  - şablonda kullanılan her sınıf admin.css'te tanımlı (tanımsız sınıf = stilsiz ekran)
  *  - formlarda etkisiz `style="margin:0"` yok; satır içi stil sayısı artmaz (yerine admin.css sınıfları)
  */
 
@@ -18,7 +19,7 @@ $assert = static function (string $name, bool $cond, string $detail = '') use (&
 };
 
 // Satır içi stil üst sınırı: yalnızca azalabilir. Bir stili kaldırdığında bu sayıyı da düşür.
-$inlineStyleCeiling = 129;
+$inlineStyleCeiling = 124;
 
 $views = [];
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($repoRoot . '/core/Admin/views', FilesystemIterator::SKIP_DOTS)) as $file) {
@@ -77,6 +78,22 @@ foreach (['.hint', '.w-full', '.grow', '.split-row', '.code-block', '.alert-stac
     }
 }
 $assert('admin_css_has_helpers', $missing === [], implode(', ', $missing));
+
+preg_match_all('/\.([a-zA-Z][\w-]*)/', $css, $cssClasses);
+$defined = array_flip($cssClasses[1]);
+$undefined = [];
+foreach ($views as $rel => $src) {
+    preg_match_all('/class="([^"]*)"/', $src, $attrs);
+    foreach ($attrs[1] as $value) {
+        // PHP ile üretilen kısımlar denetlenmez; yalnızca sabit sınıf adları.
+        foreach (preg_split('/\s+/', (string) preg_replace('/<\?.*?\?>/s', ' ', $value)) ?: [] as $class) {
+            if (preg_match('/^[a-zA-Z][\w-]*$/', $class) === 1 && !isset($defined[$class])) {
+                $undefined[$class] = $rel;
+            }
+        }
+    }
+}
+$assert('view_classes_defined_in_css', $undefined === [], json_encode($undefined, JSON_UNESCAPED_SLASHES) ?: '');
 
 $passed = count(array_filter($checks, static fn(array $c): bool => $c['ok']));
 $failed = count($checks) - $passed;
