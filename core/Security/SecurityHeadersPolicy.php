@@ -6,6 +6,7 @@ namespace Core\Security;
 
 use Core\Config;
 use Core\Database;
+use Core\Event;
 use Core\Performance\SpeculationRules;
 use Core\Request;
 use Core\Response;
@@ -319,6 +320,16 @@ final class SecurityHeadersPolicy
                 $frameSources[] = 'https://challenges.cloudflare.com';
             }
 
+            // Modules (e.g. ads) whose admin-entered HTML loads third-party scripts add their
+            // sources here; anything that is not a plain https origin or a hash is dropped.
+            $connectSources = ["'self'"];
+            $extra = Event::apply('security.csp_sources', [], $request);
+            if (is_array($extra)) {
+                $scriptSrc = self::mergeSources($scriptSrc, $extra['script-src'] ?? []);
+                $frameSources = self::mergeSources($frameSources, $extra['frame-src'] ?? []);
+                $connectSources = self::mergeSources($connectSources, $extra['connect-src'] ?? []);
+            }
+
             $frameSrc = 'frame-src ' . implode(' ', $frameSources);
 
             $directives = [
@@ -331,7 +342,7 @@ final class SecurityHeadersPolicy
                 "style-src 'self' 'unsafe-inline'",
                 "img-src 'self' data: https:",
                 "font-src 'self' data:",
-                "connect-src 'self'",
+                'connect-src ' . implode(' ', $connectSources),
                 $frameSrc,
             ];
         }
@@ -375,6 +386,37 @@ final class SecurityHeadersPolicy
         } catch (Throwable) {
             return false;
         }
+    }
+
+    /**
+     * @param list<string> $base
+     * @return list<string>
+     */
+    private static function mergeSources(array $base, mixed $extra): array
+    {
+        if (!is_array($extra)) {
+            return $base;
+        }
+        foreach ($extra as $source) {
+            if (is_string($source) && self::isSafeCspSource($source) && !in_array($source, $base, true)) {
+                $base[] = $source;
+            }
+        }
+
+        return $base;
+    }
+
+    /**
+     * Accepts `https://host[:port]`, `https://*.host` and `'sha256-…'` only, so a module can
+     * never inject `'unsafe-inline'`, a bare `*` or a directive separator into the header.
+     */
+    public static function isSafeCspSource(string $source): bool
+    {
+        if (preg_match('~^https://(\*\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d{1,5})?$~D', $source) === 1) {
+            return true;
+        }
+
+        return preg_match('~^\'sha(256|384|512)-[A-Za-z0-9+/]+={0,2}\'$~D', $source) === 1;
     }
 
     private static function sanitizeHeaderValue(string $value): string

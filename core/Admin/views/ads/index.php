@@ -132,6 +132,11 @@ declare(strict_types=1);
 <label for="ads-head-code">AdSense Auto-Ads / <code>&lt;head&gt;</code> Reklam Kodu</label>
 <textarea id="ads-head-code" name="ads_head_code" rows="3" maxlength="10000" style="font-family:var(--font-mono);font-size:.82rem" placeholder="&lt;script async src=&quot;...&quot;&gt;&lt;/script&gt;"><?= $e((string) ($settings['ads_head_code'] ?? '')) ?></textarea>
 </div>
+<?php if (!empty($customCsp)): ?>
+<p class="alert alert-warn">Güvenlik ayarlarında özel bir Content-Security-Policy tanımlı. Reklam kodlarının script, iframe ve bağlantı kaynakları bu politikaya otomatik <strong>eklenmez</strong>; reklam ağının alan adlarını özel politikaya kendiniz eklemelisiniz.</p>
+<?php else: ?>
+<p class="help">Bu koddaki ve aktif slotlardaki script/iframe kaynakları ön yüzün güvenlik politikasına (CSP) otomatik eklenir. AdSense kodu algılanırsa Google reklam alan adlarına da izin verilir.</p>
+<?php endif; ?>
 <button type="submit" class="btn btn-primary">Reklam Ayarlarını Kaydet</button>
 </form>
 </article>

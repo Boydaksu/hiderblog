@@ -60,7 +60,15 @@ Ardından şunları yapın:
   ```
   Yol hosting'inize göre değişir; `php doctor.php` size doğru yolu önerir. Cron olmadan zamanlanmış yazılar ve e-bülten yalnızca sitede ziyaretçi varken ilerler.
 - **İki adımlı doğrulamayı (2FA) açın:** admin → Güvenlik.
-- **E-bülten kullanacaksanız:** admin → E-Bülten'den SMTP ayarlarını girip deneme e-postası gönderin.
+- **E-postayı açın.** Güvenlik için kurulum e-posta gönderimini kapalı başlatır; kapalıyken şifre sıfırlama, bülten onayı/kampanyası ve iletişim formu bildirimleri **hiç gitmez**. `config.php` içinde:
+  ```php
+  'safety' => [
+      // ...
+      'allow_outbound_dispatches' => true,
+  ],
+  ```
+  Sonra admin → E-Bülten'den SMTP (ya da Resend/SES) ayarlarını girip deneme e-postası gönderin. SMTP girilmezse PHP `mail()` kullanılır; paylaşımlı hostingte bu e-postalar çoğu zaman spam'e düşer. `php doctor.php` ve panel ana sayfası e-posta kapalıyken uyarır.
+- **Reklam kodu:** admin → Reklamlar'a girdiğiniz AdSense ve slot kodlarının script/iframe adresleri güvenlik politikasına (CSP) otomatik eklenir. Güvenlik ayarlarına kendi CSP'nizi yazdıysanız bu otomatik ekleme yapılmaz.
 - **Search Console:** `https://alanadiniz.com/sitemap.xml` adresini ekleyin.
 
 ## 6. İçeriği taşıma

@@ -146,22 +146,15 @@ final class TransactionalMailer
             return null;
         }
 
-        $driverName = strtolower(trim($nl['nl_driver'] ?? 'smtp'));
-        $driver = \Modules\Newsletter\MailDriver::fromString($driverName);
+        $driver = $this->configuredDriver($nl);
+        if ($driver === null) {
+            return null;
+        }
 
         $smtpHost = trim($nl['nl_smtp_host'] ?? '');
         $resendKey = $this->decryptSetting($nl['nl_resend_key'] ?? '');
         $sesAccess = trim($nl['nl_ses_access_key'] ?? '');
         $sesSecret = $this->decryptSetting($nl['nl_ses_secret_key'] ?? '');
-
-        $hasCredentials = match ($driver) {
-            \Modules\Newsletter\MailDriver::SMTP => $smtpHost !== '',
-            \Modules\Newsletter\MailDriver::RESEND => $resendKey !== '',
-            \Modules\Newsletter\MailDriver::SES => $sesAccess !== '' && $sesSecret !== '',
-        };
-        if (!$hasCredentials) {
-            return null;
-        }
 
         $fromEmail = trim($nl['nl_from_email'] ?? '');
         if (filter_var($fromEmail, FILTER_VALIDATE_EMAIL) === false) {
@@ -208,6 +201,63 @@ final class TransactionalMailer
     /**
      * @return array<string, string>
      */
+    /**
+     * How (and whether) e-mail actually leaves this site: used by doctor.php and the dashboard so
+     * a switched-off outbound gate is never silent.
+     *
+     * @return array{state: 'off'|'driver'|'php_mail'|'none', detail: string}
+     */
+    public function deliveryStatus(): array
+    {
+        if ($this->transport !== null) {
+            return ['state' => 'driver', 'detail' => 'Özel taşıyıcı (test).'];
+        }
+
+        if (!SafetyFlags::fromConfig($this->config)->outboundDispatchesAllowed()) {
+            return [
+                'state' => 'off',
+                'detail' => "Gönderim kilidi açılmamış; config.php içinde 'safety' => ['allow_outbound_dispatches' => true] yapılmadıkça "
+                    . 'şifre sıfırlama, bülten onayı/kampanyası ve iletişim formu bildirimleri gönderilmez.',
+            ];
+        }
+
+        $driver = $this->db !== null && class_exists(\Modules\Newsletter\MailDriver::class)
+            ? $this->configuredDriver($this->loadMailSettings())
+            : null;
+        if ($driver !== null) {
+            return ['state' => 'driver', 'detail' => strtoupper($driver->value) . ' ile gönderiliyor.'];
+        }
+
+        if (function_exists('mail')) {
+            return [
+                'state' => 'php_mail',
+                'detail' => 'SMTP/Resend/SES ayarlanmamış; PHP mail() kullanılıyor (spam klasörüne düşebilir). E-Bülten → Gönderim ayarlarından SMTP girin.',
+            ];
+        }
+
+        return ['state' => 'none', 'detail' => 'Ne SMTP/Resend/SES ayarı ne de PHP mail() var; e-posta gönderilemez.'];
+    }
+
+    /**
+     * @param array<string, string> $nl
+     */
+    private function configuredDriver(array $nl): ?\Modules\Newsletter\MailDriver
+    {
+        if ($nl === [] || !class_exists(\Modules\Newsletter\MailDriver::class)) {
+            return null;
+        }
+
+        $driver = \Modules\Newsletter\MailDriver::fromString(strtolower(trim($nl['nl_driver'] ?? 'smtp')));
+        $hasCredentials = match ($driver) {
+            \Modules\Newsletter\MailDriver::SMTP => trim($nl['nl_smtp_host'] ?? '') !== '',
+            \Modules\Newsletter\MailDriver::RESEND => $this->decryptSetting($nl['nl_resend_key'] ?? '') !== '',
+            \Modules\Newsletter\MailDriver::SES => trim($nl['nl_ses_access_key'] ?? '') !== ''
+                && $this->decryptSetting($nl['nl_ses_secret_key'] ?? '') !== '',
+        };
+
+        return $hasCredentials ? $driver : null;
+    }
+
     private function loadMailSettings(): array
     {
         if ($this->db === null) {

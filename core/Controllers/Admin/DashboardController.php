@@ -22,6 +22,7 @@ use Core\Performance\SpeculationRules;
 use Core\Request;
 use Core\Response;
 use Core\Security;
+use Core\Security\TransactionalMailer;
 use Core\Session;
 
 /**
@@ -43,6 +44,7 @@ final class DashboardController
         private readonly MaintenanceMode $maintenance,
         private readonly ?ModuleRegistry $modules = null,
         private readonly ?SchemaUpdater $schema = null,
+        private readonly ?TransactionalMailer $mailer = null,
     ) {}
 
     public function purgeCache(Request $request): Response
@@ -175,6 +177,17 @@ final class DashboardController
             }
         }
 
+        $mailBanner = '';
+        if ($this->mailer !== null && $isAdmin) {
+            $mail = $this->mailer->deliveryStatus();
+            if ($mail['state'] === 'off' || $mail['state'] === 'none') {
+                $mailBanner = sprintf(
+                    '<div class="alert alert-warn" role="status"><span><strong>E-posta gönderilmiyor:</strong> %s</span></div>',
+                    Response::escape($mail['detail']),
+                );
+            }
+        }
+
         $decayBanner = '';
         $decayOn = $this->modules?->enabled('decay') ?? true;
         $decaySummary = $decayOn ? $this->decay->scan(['limit' => 5])['summary'] : ['critical_count' => 0, 'high_count' => 0];
@@ -201,7 +214,7 @@ final class DashboardController
         }
 
         return $this->view->page('Kontrol Paneli', 'dashboard', [
-            'banners' => $integrityBanner . $schemaBanner . $decayBanner,
+            'banners' => $integrityBanner . $schemaBanner . $mailBanner . $decayBanner,
             'widgets' => $widgets,
             'adminBase' => $this->config->adminPath,
             'csrf' => $this->session->csrfToken,

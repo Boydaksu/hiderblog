@@ -61,7 +61,7 @@ Bunlara ek olarak:
 - Tam revizyon geçmişi ve geri alma, zamanlanmış yayın.
 - Yazı serileri, kategoriler, etiketler, menü yönetimi.
 - Çok dilli içerik (TR/EN) ve çeviri bağlantıları.
-- Yazar → editör onayı → yayın akışı.
+- Yazar → editör onayı → yayın akışı; aylık **yayın takvimi** ve dahili editör notu.
 - **Editörde SEO paneli:** Google önizlemesi, karakter sayaçları ve canlı kontrol listesi (başlık/açıklama uzunluğu, ara başlıklar, alt metni eksik görseller, iç bağlantı, öne çıkan görsel).
 
 ### SEO ve görünürlük
@@ -111,16 +111,19 @@ Bunlara ek olarak:
   - TOTP iki adımlı doğrulama
   - denetim günlüğü
   - kurulum kilidi
-- **Kapalı başlayan riskli özellikler:** dış ağ erişimi gibi.
+- **Kapalı başlayan riskli özellikler:** dış ağ erişimi ve e-posta gönderimi gibi (canlıya çıkışta `config.php`'den açılır; `php doctor.php` hatırlatır).
 
 ### İsteğe bağlı modüller
 Panelden açılıp kapanır; kapalı modülün rotası, menüsü ve sorgusu yüklenmez.
 
 | Modül | Ne yapar |
 |---|---|
-| Reklam | Yazı içi ve kenar reklam alanları; sayfa önbelleğiyle uyumlu |
-| Affiliate | `/go/` kısa bağlantıları, tıklama sayımı, `nofollow sponsored` |
-| E-bülten | Abone listesi, kuyrukla gönderim |
+| Reklam | Yazı içi ve kenar reklam alanları, AdSense/Auto-Ads `<head>` kodu, yazı/kategori hariç tutma; kod kaynakları CSP'ye otomatik eklenir, sayfa önbelleğiyle uyumlu |
+| Affiliate | `/go/` kısa bağlantıları, tıklama sayımı, `nofollow sponsored`, yasal bilgilendirme kutusu, CSV dışa aktarma, kırık hedef taraması |
+| E-bülten | Abone listesi, kuyrukla gönderim (SMTP/Resend/SES), haftalık otomatik özet |
+| İletişim | `:::contact-form` bloğu, spam korumalı form, panelde gelen kutusu ve e-posta bildirimi |
+| Tepkiler | Yazı altında çerezsiz tepki düğmeleri, bağlantı kopyalama, okuma ilerleme çubuğu |
+| Kod ve gömüler | Sunucu tarafı kod vurgulama + kopyalama, YouTube/Vimeo/CodePen `:::embed`, görsel lightbox |
 | WordPress içe aktarma | WXR dosyasından yazı, sayfa, görsel, yorum ve yönlendirme |
 | Çerezsiz analitik | Sayfa görüntüleme ve okuma süresi; çerez ve ham IP yok |
 

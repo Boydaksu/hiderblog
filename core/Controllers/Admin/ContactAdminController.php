@@ -11,6 +11,7 @@ use Core\Enums\HttpStatus;
 use Core\Request;
 use Core\Response;
 use Core\Session;
+use Core\Security\TransactionalMailer;
 use Modules\Contact\ContactManager;
 
 /**
@@ -24,6 +25,7 @@ final class ContactAdminController
         private readonly Config $config,
         private readonly AdminView $view,
         private readonly ContactManager $contacts,
+        private readonly ?TransactionalMailer $mailer = null,
     ) {}
 
     public function index(Request $request): Response
@@ -60,6 +62,7 @@ final class ContactAdminController
             'counts' => $counts,
             'settings' => $settings,
             'canManageSettings' => $user->role->canManageSettings(),
+            'mailStatus' => $this->mailer?->deliveryStatus(),
         ], $user, ['activeNav' => 'contact']);
     }
 

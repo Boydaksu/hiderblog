@@ -11,6 +11,7 @@ use Core\Database;
 use Core\Database\Migrator;
 use Core\Enums\DatabaseDriver;
 use Core\Installer;
+use Core\Security\TransactionalMailer;
 use Throwable;
 
 /**
@@ -127,6 +128,16 @@ final class HealthCheck
             $this->add('cron', 'Zamanlanmış görevler (cron)', $h['warnings'] === [] ? self::OK : self::WARN, $h['warnings'] === [] ? 'gerçek cron çalışıyor' : implode(' ', $h['warnings']) . ' Öneri: */5 * * * * php ' . $base . '/cron.php');
         } catch (Throwable $e) {
             $this->add('cron', 'Zamanlanmış görevler (cron)', self::WARN, $e->getMessage());
+        }
+
+        // --- outgoing e-mail
+        try {
+            /** @var TransactionalMailer $mailer */
+            $mailer = $this->app->make(TransactionalMailer::class);
+            $mail = $mailer->deliveryStatus();
+            $this->add('mail', 'E-posta gönderimi', $mail['state'] === 'driver' ? self::OK : self::WARN, $mail['detail']);
+        } catch (Throwable $e) {
+            $this->add('mail', 'E-posta gönderimi', self::WARN, $e->getMessage());
         }
 
         $fails = count(array_filter($this->checks, static fn(array $c): bool => $c['level'] === self::FAIL));

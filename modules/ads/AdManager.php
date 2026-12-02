@@ -669,6 +669,20 @@ final class AdManager
             return $base . "\n" . $this->headCode;
         }, priority: 20);
 
+        Event::filter('security.csp_sources', function (mixed $sources): mixed {
+            if (!is_array($sources)) {
+                return $sources;
+            }
+            foreach ($this->cspSources() as $directive => $list) {
+                $sources[$directive] = array_values(array_unique(array_merge(
+                    is_array($sources[$directive] ?? null) ? $sources[$directive] : [],
+                    $list,
+                )));
+            }
+
+            return $sources;
+        }, priority: 20);
+
         $purgePages = static function () use ($app): void {
             if (!$app->has(Cache::class)) {
                 return;
@@ -682,6 +696,116 @@ final class AdManager
         Event::listen('ad_slot.after_save', $purgePages, priority: 10);
         Event::listen('ad_slot.after_delete', $purgePages, priority: 10);
         Event::listen('ad_settings.after_save', $purgePages, priority: 10);
+    }
+
+    /**
+     * Hosts that AdSense / Auto-Ads load further scripts, frames and beacons from. Added only
+     * when the entered ad code is actually an AdSense tag.
+     */
+    private const array ADSENSE_HOSTS = [
+        'https://pagead2.googlesyndication.com',
+        'https://*.googlesyndication.com',
+        'https://*.doubleclick.net',
+        'https://*.googleadservices.com',
+        'https://*.google.com',
+        'https://*.adtrafficquality.google',
+        'https://www.googletagservices.com',
+        'https://fundingchoicesmessages.google.com',
+    ];
+
+    /**
+     * Content-Security-Policy sources needed by the active ad code (head code + active slots).
+     *
+     * The public CSP has no nonce (pages are cached), so an admin-entered `<script>` only runs
+     * if its origin (external) or SHA-256 hash (inline) is in `script-src`.
+     *
+     * @return array{script-src: list<string>, frame-src: list<string>, connect-src: list<string>}
+     */
+    public function cspSources(): array
+    {
+        $out = ['script-src' => [], 'frame-src' => [], 'connect-src' => []];
+        if (!$this->isEnabled) {
+            return $out;
+        }
+
+        $html = $this->headCode;
+        try {
+            foreach ($this->activeSlots() as $slot) {
+                $html .= "\n" . $slot->htmlCode;
+            }
+        } catch (Throwable) {
+            // Missing table before migration: head code alone still counts.
+        }
+        if (trim($html) === '') {
+            return $out;
+        }
+
+        $add = static function (string $directive, string $source) use (&$out): void {
+            if (!in_array($source, $out[$directive], true)) {
+                $out[$directive][] = $source;
+            }
+        };
+
+        if (preg_match_all('~<script\b([^>]*)>(.*?)</script\s*>~is', $html, $scripts, PREG_SET_ORDER) > 0) {
+            foreach ($scripts as $m) {
+                $attrs = $m[1];
+                $body = $m[2];
+                if (preg_match('~\bsrc\s*=\s*["\']?([^"\'\s>]+)~i', $attrs, $src) === 1) {
+                    $origin = self::httpsOrigin($src[1]);
+                    if ($origin !== null) {
+                        $add('script-src', $origin);
+                    }
+                    continue;
+                }
+                if (preg_match('~\btype\s*=\s*["\']?application/(ld\+)?json~i', $attrs) === 1) {
+                    continue; // data blocks are not executed, CSP does not apply
+                }
+                if (trim($body) !== '') {
+                    $add('script-src', "'sha256-" . base64_encode(hash('sha256', $body, true)) . "'");
+                }
+            }
+        }
+
+        if (preg_match_all('~<iframe\b[^>]*\bsrc\s*=\s*["\']?([^"\'\s>]+)~i', $html, $frames) > 0) {
+            foreach ($frames[1] as $url) {
+                $origin = self::httpsOrigin($url);
+                if ($origin !== null) {
+                    $add('frame-src', $origin);
+                }
+            }
+        }
+
+        if (preg_match('~adsbygoogle|googlesyndication\.com~i', $html) === 1) {
+            foreach (self::ADSENSE_HOSTS as $host) {
+                $add('script-src', $host);
+                $add('frame-src', $host);
+                $add('connect-src', $host);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * `https://host[:port]` for an absolute or protocol-relative https URL, null otherwise
+     * (plain http would be mixed content on an https site).
+     */
+    private static function httpsOrigin(string $url): ?string
+    {
+        $url = html_entity_decode(trim($url), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if (str_starts_with($url, '//')) {
+            $url = 'https:' . $url;
+        }
+        $parts = parse_url($url);
+        if (!is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'https' || !isset($parts['host'])) {
+            return null;
+        }
+        $origin = 'https://' . strtolower((string) $parts['host']);
+        if (isset($parts['port'])) {
+            $origin .= ':' . (int) $parts['port'];
+        }
+
+        return $origin;
     }
 
     public function resetRuntimeCache(): void

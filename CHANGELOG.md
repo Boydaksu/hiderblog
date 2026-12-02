@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayımlanmamış
+
+- **Reklam kodu artık ön yüzde çalışıyor:** ön yüz CSP'si nonce kullanmadığı için AdSense/Auto-Ads ve slot script'leri engelleniyordu. `AdManager::cspSources()` aktif reklam kodlarındaki script/iframe kökenlerini ve satır içi script özetlerini (`sha256`) yeni `security.csp_sources` filtresiyle CSP'ye ekliyor; AdSense algılanırsa Google reklam alan adları da izinleniyor. Yalnızca `https://köken` ve hash kabul edilir. Özel CSP tanımlıysa reklam ekranı uyarır.
+- **E-posta kapalıysa artık sessiz değil:** `TransactionalMailer::deliveryStatus()`; `php doctor.php` "E-posta gönderimi" kontrolü, panel ana sayfasında ve iletişim gelen kutusunda uyarı. `deploy/CANLIYA-CIKIS.md` ve `config.example.php` `allow_outbound_dispatches` adımını anlatıyor.
+- CLAUDE.md ve README yeni modüllere (contact, reactions, code_embeds, takvim) göre güncellendi.
+
 ## 2.3.0 (2026-12-02)
 
 Gelir Optimizasyonu, Editoryal Takvim & Haftalık E-Bülten Özeti:
@@ -48,7 +54,7 @@ Faz 4 — Modüller, Plugin SDK v1, Operasyonel Dayanıklılık, Refactoring ve 
 
 ### Operasyon, Yedekleme, Refactoring & CI/CD
 - **Yedekleme & Log İzleme:** `Response::file()` 64 KB akışlı indirme, SecretVault `.hbenc` AEAD şifreli yedeklerin panel/CLI üzerinden yönetimi, `pruneOldBackups()` saklama politikası (`backup.php create --encrypt` ve `backup.php prune`), `scheduled_backup` cron görevi, `App::log()` gizli alan maskelemesi + 5 MB rotasyonu ve `/logs` günlük görüntüleyici eklendi.
-- **`SeoEngine` Modülerleştirmesi & CI/CD:** `Core\Seo\SitemapGenerator` ve `Core\Seo\JsonLdBuilder` sınıfları ayrıştırıldı ve [ci.yml](file:///.github/workflows/ci.yml) iş akışı eklendi.
+- **`SeoEngine` Modülerleştirmesi & CI/CD:** `Core\Seo\SitemapGenerator` ve `Core\Seo\JsonLdBuilder` sınıfları ayrıştırıldı ve `.github/workflows/ci.yml` iş akışı eklendi.
 
 ## 1.3.0 (2026-12-02)
 

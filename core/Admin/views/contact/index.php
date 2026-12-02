@@ -14,6 +14,7 @@ declare(strict_types=1);
  * @var array{items: list<array<string, mixed>>, total: int, page: int, per_page: int, total_pages: int} $listing
  * @var array{all: int, new: int, read: int, replied: int, spam: int} $counts
  * @var array{notify_enabled: bool, notify_email: string} $settings
+ * @var array{state: string, detail: string}|null $mailStatus
  * @var bool $canManageSettings
  */
 $statusLabels = [
@@ -113,6 +114,9 @@ $href = $baseUrl . ($qParams !== [] ? '?' . http_build_query($qParams) : '');
 <div class="card-header">
 <h2 class="card-title">E-posta Bildirim Ayarları</h2>
 </div>
+<?php if (is_array($mailStatus ?? null) && in_array($mailStatus['state'], ['off', 'none'], true)): ?>
+<p class="alert alert-warn">Bildirimler şu an gönderilemez. <?= $e($mailStatus['detail']) ?> Mesajlar yine de bu gelen kutusuna kaydedilir.</p>
+<?php endif; ?>
 <form method="post" action="<?= $e($baseUrl . '/settings') ?>" class="stack-sm">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <label class="checkbox-item">

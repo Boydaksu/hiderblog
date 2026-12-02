@@ -49,7 +49,7 @@ return [
         'allow_raw_html_preview' => false,       // ST95 R01.01 (SEC-01): verified safe with HtmlSanitizer; set true to enable raw HTML admin preview
         'allow_outbound_http' => false,          // ST95 R00.03: re-enable in R01.04 (SEC-04) after SafeHttpClient SSRF protection
         'allow_unverified_plugins' => false,     // ST95 R01.07 (SEC-15): stays false (trusted-PHP model) until R07 signed plugin contract
-        'allow_outbound_dispatches' => false,    // ST95 R00.03: re-enable in R02.01 (SEC-12) after SafeHttpClient & queue policy
+        'allow_outbound_dispatches' => false,    // true yapılmadıkça HİÇBİR e-posta gitmez (şifre sıfırlama, bülten, iletişim bildirimi); canlıda açın
     ],
     'security' => [
         'admin_path' => 'yonetim-x9k2',

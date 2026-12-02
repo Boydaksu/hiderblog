@@ -21,7 +21,7 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 
 ## Dizinler
 - `core/`: çekirdek (App/DI, Router, Database + QueryBuilder, Auth, Security/*, Content/*, Cache, Cron, Media, SEO, Admin controller'ları)
-- `modules/`: opsiyonel modül kodu (ads, affiliate, newsletter, wp_importer, analytics; dondurulmuş: ai_assistant, webhooks)
+- `modules/`: opsiyonel modül kodu (ads, affiliate, newsletter, wp_importer, analytics, contact, reactions, code_embeds; dondurulmuş: ai_assistant, webhooks)
 - `core/Modules/ModuleRegistry.php`: modül açık/kapalı kararlarının tek kaynağı. Yeni bir özellik eklerken rotasını, hook'unu ve menüsünü buradaki `enabled()` ile koşullandır.
 - `themes/default`: ön yüz teması; `public/`: tek web kökü (index.php, assets, uploads)
 - `storage/`: çalışma verisi (DB, cache, session, log, `test-output/`); hiçbiri commit edilmez
@@ -29,7 +29,8 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - `tools/`: test runner, release builder, secret scan, SBOM; `build/`: release allowlist + manifestler
 
 ## Modüller
-- Açık: ads, affiliate, newsletter, wp_import, analytics. Dondurulmuş: ai, api, webhooks, updater, plugins, paywall, s3, og_image, speculation, decay.
+- Açık: ads, affiliate, newsletter, wp_import, analytics, contact (iletişim formu + gelen kutusu), reactions (tepkiler + okuma çubuğu), code_embeds (kod vurgulama, `:::embed`, lightbox). Dondurulmuş: ai, api, webhooks, updater, plugins, paywall, s3, og_image, speculation, decay.
+- Modül açık/kapalı: `config.php` `modules.<id>` (kilitler) > panel ayarı `module_enabled_<id>` > tier varsayılanı.
 - Dondurulmuş modülün kodu repoda kalır. `release_excluded` olanlar ZIP'e girmez (`build/release-allowlist.json`).
 - Güvenlik testleri dondurulmuş modülleri `tests/fixtures/modules_all_on.php` + `frozen_modules_overlay.php` ile açarak test eder.
 
@@ -50,7 +51,8 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 ## Tema
 - Varsayılan tema "sade editoryal": renkler `themes/default/assets/style.css` başındaki token'larda; kontrastı `tests/ui/theme_test.php` denetler (AA ≥ 4.5:1).
 - Renk modu admin ayarı (`theme_color_mode`: light/dark/auto, varsayılan light) → `<html data-theme>`. Koyu palet CSS'te iki kopya (`[data-theme="dark"]` ve auto + `prefers-color-scheme`); ikisi aynı kalmalı, test denetler.
-- Ön yüzde tek script `themes/default/assets/theme-mode.js` (açık/koyu düğmesi, `localStorage`); başka JS yok (mobil menü checkbox ile). Satır içi `<script>` yalnızca JSON-LD ve analitik beacon.
+- Ön yüzde tek script `themes/default/assets/theme-mode.js` (açık/koyu düğmesi, kod kopyalama, lightbox, tepkiler); başka JS dosyası yok (mobil menü checkbox ile). Satır içi `<script>` yalnızca JSON-LD ve analitik beacon.
+- Ön yüz CSP'sinde nonce yok (sayfalar önbellekli): script'lere köken ya da SHA-256 özetiyle izin verilir. Bir modül dış kaynak gerektiriyorsa `security.csp_sources` filtresine ekler (`AdManager::cspSources` örneği); yalnızca `https://köken` ve `'sha256-…'` kabul edilir.
 - Sayfa önbelleği tema dosyalarının parmak izini saklar (`Cache::themeFingerprint`); tema değişince eski sayfalar kendiliğinden düşer. Herkese açık HTML tarayıcıda her seferinde doğrulanır (`max-age=0, s-maxage=…`).
 
 ## Arka plan işleri
@@ -63,6 +65,7 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - SQL her zaman QueryBuilder ya da parametreli sorgu ile. HTML çıktısı escape edilir, kullanıcı HTML'i `HtmlSanitizer`'dan geçer.
 - Yetki kontrolü `AuthorizationPolicy`'de, içerik görünürlüğü `ContentAccessPolicy`'de; controller'larda kopyalanmaz.
 - Dış HTTP isteği yalnızca `SafeHttpClient` ile. Riskli özellikler `SafetyFlags` ile kapalı başlar.
+- E-posta yalnızca `TransactionalMailer` ile; `safety.allow_outbound_dispatches` kapalıyken hiçbir e-posta gitmez. Durum `TransactionalMailer::deliveryStatus()` ile okunur (doctor + panel uyarısı buna bakar).
 - Commit öncesi `php tools/test_runner.php` yeşil olmalı. Commit mesajları Türkçe, kısa.
 - Kod yorumlarındaki `ST95`, `R01.xx`, `SEC-xx` etiketleri eski bir sürecin izleridir; dosyaya dokunurken sadeleştirilebilir.
 
@@ -74,3 +77,6 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 
 ## Bilinen açıklar (sıradaki aşamalar)
 - Admin ekranlarının çoğunun görsel tasarımı eski (yapı şablonda, tasarım yenilenmedi).
+- Bazı controller'larda hâlâ satır içi HTML (PostController, MediaController, Engagement…) ve `role->can…` kontrolleri var; dokunulduğunda şablona / `AuthorizationPolicy`'ye taşı.
+- Affiliate kırık link taraması istek içinde senkron çalışıyor (JobQueue'ya taşınmalı); takvim günleri UTC'ye göre hesaplanıyor.
+- MySQL/MariaDB yolu CI'da test edilmiyor (yalnızca SQLite).

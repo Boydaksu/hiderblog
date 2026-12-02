@@ -10,6 +10,7 @@ use Core\Config;
 use Core\Enums\HttpStatus;
 use Core\Request;
 use Core\Response;
+use Core\Security\SecurityHeadersPolicy;
 use Core\Session;
 use InvalidArgumentException;
 use Modules\Ads\AdDevice;
@@ -37,6 +38,7 @@ final class AdsAdminController
         private readonly Config $config,
         private readonly AdminView $view,
         private readonly AdManager $ads,
+        private readonly SecurityHeadersPolicy $headers,
     ) {}
 
     public function index(Request $request): Response
@@ -157,7 +159,9 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 JS);
 
-        $content = $this->view->template('ads/index', compact('baseUrl', 'cancelEditLink', 'csrf', 'deviceOptions', 'enabledChecked', 'formAction', 'formHeading', 'inlineScript', 'modeLabel', 'onPagesChecked', 'paraHiddenStyle', 'positionOptions', 'responsiveSelected', 'serverSelected', 'settings', 'slotActiveChecked', 'slotHtml', 'slotName', 'slotParaIdx', 'slots', 'stats', 'submitLabel', 'tableHtml'));
+        $customCsp = $this->headers->resolveSettings()['csp'] !== '';
+
+        $content = $this->view->template('ads/index', compact('baseUrl', 'customCsp', 'cancelEditLink', 'csrf', 'deviceOptions', 'enabledChecked', 'formAction', 'formHeading', 'inlineScript', 'modeLabel', 'onPagesChecked', 'paraHiddenStyle', 'positionOptions', 'responsiveSelected', 'serverSelected', 'settings', 'slotActiveChecked', 'slotHtml', 'slotName', 'slotParaIdx', 'slots', 'stats', 'submitLabel', 'tableHtml'));
 
         return $this->view->render('Akıllı Reklam Yöneticisi', $content, $user, [
             'activeNav' => 'ads',
