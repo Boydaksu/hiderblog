@@ -2,7 +2,7 @@
 
 ## 1.1.0 (2026-12-02)
 
-Ön yüz yenilemesi, SEO ve WordPress göçü. Güncellemeden sonra `php migrate.php` çalıştırın (yeni migration: `0007_import_source_url`).
+Ön yüz yenilemesi, SEO ve WordPress göçü. Proje MIT lisansıyla açık kaynak oldu (`LICENSE`, pakette de var). Güncellemeden sonra `php migrate.php` çalıştırın (yeni migration: `0007_import_source_url`).
 
 ### Ön yüz
 - **Renk modu:** site artık varsayılan olarak açık temayla açılıyor (eskiden cihaz koyu moddaysa site de koyu oluyordu). Admin → Temalar → Görünüm'den Açık / Koyu / Otomatik seçilebiliyor (`theme_color_mode`); kaydedince sayfa önbelleği temizleniyor. Koyu palet daha yumuşak (`#151412` → `#1d1c1a`).

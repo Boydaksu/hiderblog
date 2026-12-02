@@ -8,6 +8,7 @@ WordPress'te onlarca eklentiyle kurulan SEO, önbellek, yedek, güvenlik ve gö�
 ![Bağımlılık yok](https://img.shields.io/badge/%C3%BCretim%20ba%C4%9F%C4%B1ml%C4%B1l%C4%B1%C4%9F%C4%B1-yok-2f6b3a)
 ![Veritabanı](https://img.shields.io/badge/veritaban%C4%B1-SQLite%20%7C%20MariaDB-a8361a)
 ![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.1.0-1c1b19)
+![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-5f5b54)
 
 <p>
   <img src="docs/screenshots/ana-sayfa.png" alt="HiderBlog ana sayfası: büyük görselli manşet ve yazı ızgarası" width="74%">
@@ -29,6 +30,7 @@ WordPress'te onlarca eklentiyle kurulan SEO, önbellek, yedek, güvenlik ve gö�
 - [Komut satırı araçları](#komut-satırı-araçları)
 - [Geliştirme](#geliştirme)
 - [Proje yapısı](#proje-yapısı)
+- [Lisans](#lisans)
 
 ---
 
@@ -269,6 +271,12 @@ deploy/          Canlıya kurulum rehberleri ve sunucu örnekleri
 tests/           Kabul ve özellik testleri
 tools/           Test çalıştırıcı, sürüm paketi, gizli anahtar taraması, arayüz kontrolü
 ```
+
+## Lisans
+
+HiderBlog [MIT lisansı](LICENSE) ile dağıtılır. Kodu kişisel ya da ticari amaçla kullanabilir, değiştirebilir ve dağıtabilirsiniz; tek koşul, telif ve lisans notunun kopyalarda korunmasıdır. Yazılım "olduğu gibi" sunulur, herhangi bir garanti verilmez.
+
+Copyright © 2026 Boydaksu
 
 ---
 

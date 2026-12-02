@@ -2,6 +2,7 @@
   "schema_version": 1,
   "description": "HiderBlog Clean Production Release Allowlist",
   "include_files": [
+    "LICENSE",
     "config.example.php",
     "cron.php",
     "install.php",
@@ -36,6 +37,7 @@
     "themes/default-child"
   ],
   "required_files": [
+    "LICENSE",
     "config.example.php",
     "cron.php",
     "install.php",

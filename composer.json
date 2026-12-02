@@ -2,7 +2,7 @@
   "name": "hiderblog/hiderblog",
   "description": "HiderBlog modular PHP 8.4+ publishing engine (zero production install dependency; dev/build toolchain governed by ADR-0002)",
   "type": "project",
-  "license": "proprietary",
+  "license": "MIT",
   "require": {
     "php": ">=8.4"
   },
