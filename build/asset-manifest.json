@@ -1,6 +1,6 @@
 {
     "schema_version": 1,
-    "generated_at_utc": "2026-12-02T15:45:41+00:00",
+    "generated_at_utc": "2026-12-02T16:08:30+00:00",
     "generator": "tools/generate_sbom_and_assets.php",
     "budgets_baseline_note": "Numerical budgets defined in ADR-0002 from R00.02 baseline measurements.",
     "assets": {
@@ -20,10 +20,10 @@
         },
         "public/assets/editor.js": {
             "path": "public/assets/editor.js",
-            "bytes": 50891,
-            "gzip_bytes": 11305,
-            "sha256": "978ae33ce94696b872d18334e7aa697f4d7f8dd426ae6c6f994d49fb4d5dbe70",
-            "version_hash": "978ae33ce946"
+            "bytes": 51017,
+            "gzip_bytes": 11353,
+            "sha256": "49baa5a6d942e828f5506bf423263b33c607ab7f47d967b8a54b026667c4231d",
+            "version_hash": "49baa5a6d942"
         },
         "public/assets/autosave.js": {
             "path": "public/assets/autosave.js",
@@ -41,17 +41,17 @@
         },
         "themes/default/assets/style.css": {
             "path": "themes/default/assets/style.css",
-            "bytes": 37683,
-            "gzip_bytes": 7145,
-            "sha256": "b68897332c7059f8cf9cdffefdc33ab5eb5ec349a43f319e8ac2a3e90a4acc06",
-            "version_hash": "b68897332c70"
+            "bytes": 41597,
+            "gzip_bytes": 7935,
+            "sha256": "67ba95c0729f0171e2676c66d1d3883ecb32f11806dea7a4dc672ecf19796281",
+            "version_hash": "67ba95c0729f"
         },
         "themes/default/assets/theme-mode.js": {
             "path": "themes/default/assets/theme-mode.js",
-            "bytes": 6266,
-            "gzip_bytes": 1756,
-            "sha256": "24d997bb1946f5d81b6c5f99ff24aa5015a8b144f4825f297be09b558cc28f3c",
-            "version_hash": "24d997bb1946"
+            "bytes": 12152,
+            "gzip_bytes": 2896,
+            "sha256": "7567d29c852e6f28e1e845975784cd8f61e73e3550221ff8fd821c828b0d9ae6",
+            "version_hash": "7567d29c852e"
         }
     }
 }

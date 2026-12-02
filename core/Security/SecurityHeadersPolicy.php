@@ -312,6 +312,7 @@ final class SecurityHeadersPolicy
                 'https://www.youtube.com',
                 'https://www.youtube-nocookie.com',
                 'https://player.vimeo.com',
+                'https://codepen.io',
             ];
             if ($this->hasTurnstileConfigured()) {
                 $scriptSrc[] = 'https://challenges.cloudflare.com';

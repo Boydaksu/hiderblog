@@ -135,5 +135,135 @@
                 });
             })(copyBtns[c]);
         }
+
+        // Code block clipboard copy (modules/code_embeds)
+        var codeCopyBtns = document.querySelectorAll('[data-code-copy]');
+        for (var cc = 0; cc < codeCopyBtns.length; cc++) {
+            (function (btn) {
+                var originalLabel = btn.textContent || 'Kopyala';
+                var copiedLabel = btn.getAttribute('data-copied-label') || 'Kopyalandı!';
+                var timer = null;
+                btn.addEventListener('click', function () {
+                    var wrapper = btn.closest('[data-code-block]');
+                    var codeEl = wrapper ? wrapper.querySelector('pre code') : null;
+                    if (!codeEl) {
+                        return;
+                    }
+                    var codeText = codeEl.textContent || '';
+                    var markCopied = function () {
+                        btn.classList.add('is-copied');
+                        btn.textContent = copiedLabel;
+                        if (timer) {
+                            clearTimeout(timer);
+                        }
+                        timer = setTimeout(function () {
+                            btn.classList.remove('is-copied');
+                            btn.textContent = originalLabel;
+                        }, 2000);
+                    };
+                    var fallbackCopy = function () {
+                        try {
+                            var ta = document.createElement('textarea');
+                            ta.value = codeText;
+                            ta.setAttribute('readonly', '');
+                            ta.style.position = 'fixed';
+                            ta.style.left = '-9999px';
+                            document.body.appendChild(ta);
+                            ta.select();
+                            document.execCommand('copy');
+                            document.body.removeChild(ta);
+                            markCopied();
+                        } catch (e) { /* clipboard blocked */ }
+                    };
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(codeText).then(markCopied).catch(fallbackCopy);
+                    } else {
+                        fallbackCopy();
+                    }
+                });
+            })(codeCopyBtns[cc]);
+        }
+
+        // Accessible <dialog> image lightbox (modules/code_embeds)
+        var lightbox = document.getElementById('hb-lightbox');
+        if (lightbox && typeof lightbox.showModal === 'function') {
+            var lbImg = lightbox.querySelector('[data-lightbox-img]');
+            var lbCaption = lightbox.querySelector('[data-lightbox-caption]');
+            var zoomLabel = lightbox.getAttribute('data-zoom-label') || 'Görseli büyüt';
+
+            if (!('closedBy' in HTMLDialogElement.prototype)) {
+                lightbox.addEventListener('click', function (event) {
+                    if (event.target !== lightbox) {
+                        return;
+                    }
+                    var rect = lightbox.getBoundingClientRect();
+                    var isDialogContent = (
+                        rect.top <= event.clientY &&
+                        event.clientY <= rect.top + rect.height &&
+                        rect.left <= event.clientX &&
+                        event.clientX <= rect.left + rect.width
+                    );
+                    if (isDialogContent) {
+                        return;
+                    }
+                    lightbox.close();
+                });
+            }
+
+            lightbox.addEventListener('close', function () {
+                if (lbImg) {
+                    lbImg.removeAttribute('src');
+                }
+            });
+
+            var openLightbox = function (img) {
+                if (!lbImg) {
+                    return;
+                }
+                var src = img.currentSrc || img.getAttribute('src') || '';
+                if (src === '') {
+                    return;
+                }
+                lbImg.src = src;
+                lbImg.alt = img.alt || '';
+                if (lbCaption) {
+                    var fig = img.closest('figure');
+                    var figCap = fig ? fig.querySelector('figcaption') : null;
+                    var captionText = figCap ? (figCap.textContent || '').trim() : (img.alt || '').trim();
+                    lbCaption.textContent = captionText;
+                    lbCaption.hidden = captionText === '';
+                }
+                lightbox.showModal();
+            };
+
+            var proseImages = document.querySelectorAll('.prose img');
+            for (var pi = 0; pi < proseImages.length; pi++) {
+                (function (img) {
+                    if (img.closest('a')) {
+                        return;
+                    }
+                    img.classList.add('hb-zoomable');
+                    if (!img.hasAttribute('tabindex')) {
+                        img.setAttribute('tabindex', '0');
+                    }
+                    if (!img.hasAttribute('role')) {
+                        img.setAttribute('role', 'button');
+                    }
+                    if (!img.hasAttribute('aria-label')) {
+                        var altText = (img.alt || '').trim();
+                        img.setAttribute('aria-label', altText !== '' ? zoomLabel + ': ' + altText : zoomLabel);
+                    }
+                    img.addEventListener('click', function () {
+                        openLightbox(img);
+                    });
+                    img.addEventListener('keydown', function (ev) {
+                        if (ev.key === 'Enter' || ev.key === ' ') {
+                            ev.preventDefault();
+                            openLightbox(img);
+                        }
+                    });
+                })(proseImages[pi]);
+            }
+        }
     });
 })();

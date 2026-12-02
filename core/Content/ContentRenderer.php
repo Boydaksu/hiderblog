@@ -132,6 +132,46 @@ final class ContentRenderer
                 continue;
             }
 
+            // 1aa. Built-in embed directive (:::embed https://... Title :::)
+            if (preg_match('/^:::\s*embed(?:\s+(.*))?$/i', $trimmed, $embedMatch) === 1) {
+                $headerRest = trim((string) ($embedMatch[1] ?? ''));
+                $embedUrl = '';
+                $embedTitle = '';
+
+                if ($headerRest !== '' && preg_match('#^https?://#i', $headerRest) === 1) {
+                    $parts = preg_split('/\s+/', $headerRest, 2) ?: [$headerRest];
+                    $embedUrl = trim((string) ($parts[0] ?? ''));
+                    $embedTitle = trim((string) ($parts[1] ?? ''));
+                    $i++;
+                    if ($i < $count && trim($lines[$i]) === ':::') {
+                        $i++;
+                    }
+                } else {
+                    $embedTitle = $headerRest;
+                    $i++;
+                    while ($i < $count) {
+                        $inner = trim($lines[$i]);
+                        $i++;
+                        if ($inner === ':::') {
+                            break;
+                        }
+                        if ($embedUrl === '' && preg_match('#^https?://\S+#i', $inner) === 1) {
+                            $parts = preg_split('/\s+/', $inner, 2) ?: [$inner];
+                            $embedUrl = trim((string) ($parts[0] ?? ''));
+                            if ($embedTitle === '' && !empty($parts[1])) {
+                                $embedTitle = trim((string) $parts[1]);
+                            }
+                        }
+                    }
+                }
+
+                $embedHtml = $this->renderEmbedBlock(['url' => $embedUrl, 'title' => $embedTitle]);
+                if ($embedHtml !== '') {
+                    $out[] = $embedHtml;
+                }
+                continue;
+            }
+
             // 1b. Custom block container: ":::type Optional title" ... ":::"
             if (preg_match('/^:::\s*([a-z]+)\s*(.*)$/i', $trimmed, $dirMatch) === 1 && isset(self::DIRECTIVES[strtolower($dirMatch[1])])) {
                 $type = strtolower($dirMatch[1]);
@@ -285,6 +325,7 @@ final class ContentRenderer
                     || preg_match('/^\d+\.\s+/', $cur) === 1
                     || preg_match('/^(?:\[paywall\]|<!--\s*(?:paywall|more)\s*-->)$/i', $cur) === 1
                     || preg_match('/^:::\s*contact-form\b/i', $cur) === 1
+                    || preg_match('/^:::\s*embed\b/i', $cur) === 1
                     || ($paraLines !== [] && preg_match('/^:::\s*([a-z]+)/i', $cur, $dm) === 1 && isset(self::DIRECTIVES[strtolower($dm[1])]))
                 ) {
                     break;
@@ -407,6 +448,7 @@ final class ContentRenderer
                 'quote' => $this->renderQuoteBlock($data),
                 'image' => $this->renderImageBlock($data),
                 'faq' => $this->renderFaqBlock($data),
+                'embed' => $this->renderEmbedBlock($data),
                 'paywall' => ContentLocker::MARKER_HTML,
                 'divider' => '<hr>',
                 default => '',
@@ -445,6 +487,7 @@ final class ContentRenderer
                 'quote' => '> ' . str_replace("\n", "\n> ", trim((string) ($data['text'] ?? ''))),
                 'image' => sprintf('![%s](%s)', trim((string) ($data['alt'] ?? '')), trim((string) ($data['url'] ?? ''))),
                 'faq' => sprintf("### %s\n\n%s", trim((string) ($data['question'] ?? '')), trim((string) ($data['answer'] ?? ''))),
+                'embed' => trim(sprintf(':::embed %s %s', trim((string) ($data['url'] ?? '')), trim((string) ($data['title'] ?? '')))),
                 'paywall' => '[paywall]',
                 'divider' => '---',
                 default => '',
@@ -857,6 +900,29 @@ final class ContentRenderer
             '<details class="faq-item"><summary>%s</summary><div class="faq-answer"><p>%s</p></div></details>',
             Response::escape($question),
             $this->parseInline($answer),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function renderEmbedBlock(array $data): string
+    {
+        $cleanUrl = HtmlSanitizer::cleanUrl((string) ($data['url'] ?? ''));
+        if (!preg_match('#^https?://#i', $cleanUrl)) {
+            return '';
+        }
+
+        $title = trim((string) ($data['title'] ?? ''));
+        $label = $title !== '' ? $title : $cleanUrl;
+
+        return sprintf(
+            '<div class="hb-embed-placeholder" data-embed-url="%s" data-embed-title="%s">'
+            . '<a href="%s" rel="noopener noreferrer nofollow" target="_blank">%s</a></div>',
+            Response::escape($cleanUrl),
+            Response::escape($title),
+            Response::escape($cleanUrl),
+            Response::escape($label),
         );
     }
 

@@ -104,6 +104,7 @@ declare(strict_types=1);
 <button type="button" data-md-action="link" title="Bağlantı (Ctrl+K)">Link</button>
 <button type="button" data-md-action="image" title="Görsel bağlantısı ekle">Görsel</button>
 <button type="button" data-open-media-picker="content" title="Medya kütüphanesinden seç veya dosya yükle">Medya Ekle</button>
+<button type="button" data-md-action="embed" title="Video / CodePen göm (:::embed)">Embed</button>
 <button type="button" data-md-action="table" title="Tablo">Tablo</button>
 <button type="button" data-md-action="hr" title="Ayırıcı çizgi">&mdash;</button>
 <?= $paywallToolbarBtn ?>

@@ -56,7 +56,7 @@ $copyTree = static function (string $src, string $dst) use (&$copyTree): void {
 };
 
 $frozen = ['ai', 'api', 'webhooks', 'updater', 'plugins', 'paywall', 's3', 'og_image', 'speculation', 'decay'];
-$optional = ['ads', 'affiliate', 'newsletter', 'wp_import', 'analytics', 'contact', 'reactions'];
+$optional = ['ads', 'affiliate', 'newsletter', 'wp_import', 'analytics', 'contact', 'reactions', 'code_embeds'];
 
 // ---------------------------------------------------------------------------
 // 1. Registry unit behaviour

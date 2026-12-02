@@ -36,6 +36,7 @@ final class ModuleRegistry
         'analytics' => ['label' => 'Çerezsiz Analitik', 'tier' => self::TIER_OPTIONAL, 'admin_prefixes' => ['/analytics'], 'release_excluded' => false, 'probe_class' => null],
         'contact' => ['label' => 'İletişim Formu & Gelen Kutusu', 'tier' => self::TIER_OPTIONAL, 'admin_prefixes' => ['/contact'], 'release_excluded' => false, 'probe_class' => null],
         'reactions' => ['label' => 'Okuyucu Tepkileri & Paylaşım', 'tier' => self::TIER_OPTIONAL, 'admin_prefixes' => ['/reactions'], 'release_excluded' => false, 'probe_class' => null],
+        'code_embeds' => ['label' => 'Kod Vurgulama, Lightbox & Gömüler', 'tier' => self::TIER_OPTIONAL, 'admin_prefixes' => [], 'release_excluded' => false, 'probe_class' => null],
 
         // --- frozen (off by default) ---
         'ai' => ['label' => 'AI Asistanı', 'tier' => self::TIER_FROZEN, 'admin_prefixes' => ['/ai'], 'release_excluded' => true, 'probe_class' => \Modules\AiAssistant\AiAssistant::class],

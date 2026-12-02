@@ -58,6 +58,7 @@ use Modules\Ads\AdManager;
 use Modules\Affiliate\AffiliateManager;
 use Modules\AiAssistant\AiAssistant;
 use Modules\Analytics\AnalyticsEngine;
+use Modules\CodeEmbeds\CodeEmbedsManager;
 use Modules\Contact\ContactManager;
 use Modules\Newsletter\NewsletterManager;
 use Modules\Reactions\ReactionManager;
@@ -74,7 +75,7 @@ use Throwable;
  */
 final class App
 {
-    public const string VERSION = '2.1.0';
+    public const string VERSION = '2.2.0';
 
     public private(set) string $basePath;
 
@@ -571,6 +572,9 @@ final class App
         });
         $this->singleton('decay', static fn(self $app): ContentDecayRadar => $app->make(ContentDecayRadar::class));
 
+        $this->singleton(CodeEmbedsManager::class, static fn(): CodeEmbedsManager => new CodeEmbedsManager());
+        $this->singleton('code_embeds', static fn(self $app): CodeEmbedsManager => $app->make(CodeEmbedsManager::class));
+
         $this->singleton(NewsletterManager::class, static function (self $app): NewsletterManager {
             /** @var Database $db */
             $db = $app->make(Database::class);
@@ -867,6 +871,12 @@ final class App
                 /** @var ContactManager $contact */
                 $contact = $this->make(ContactManager::class);
                 $contact->registerHooks($this);
+            }
+
+            if ($modules->enabled('code_embeds')) {
+                /** @var CodeEmbedsManager $codeEmbeds */
+                $codeEmbeds = $this->make(CodeEmbedsManager::class);
+                $codeEmbeds->registerHooks($this);
             }
 
             if ($modules->enabled('ads')) {

@@ -31,6 +31,7 @@ final class Autoloader
         $loader->addNamespace('Modules\\Webhooks', $root . '/modules/webhooks');
         $loader->addNamespace('Modules\\Contact', $root . '/modules/contact');
         $loader->addNamespace('Modules\\Reactions', $root . '/modules/reactions');
+        $loader->addNamespace('Modules\\CodeEmbeds', $root . '/modules/code_embeds');
         $loader->addNamespace('Modules', $root . '/modules');
         $loader->addNamespace('Plugins', $root . '/plugins');
         $loader->addNamespace('Themes', $root . '/themes');

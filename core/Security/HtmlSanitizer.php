@@ -121,6 +121,7 @@ final class HtmlSanitizer
     private const array TRUSTED_IFRAME_PATTERNS = [
         '#^https://(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)/embed/[a-zA-Z0-9_\-\?&=]+$#i',
         '#^https://player\.vimeo\.com/video/[0-9]+(?:\?[a-zA-Z0-9_\-&=]+)?$#i',
+        '#^https://codepen\.io/[a-zA-Z0-9_\-]+/embed/[a-zA-Z0-9_\-]+(?:\?[a-zA-Z0-9_\-&=]+)?$#i',
     ];
 
     /**

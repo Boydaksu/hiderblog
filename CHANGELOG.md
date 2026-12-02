@@ -1,5 +1,14 @@
 # Değişiklik Günlüğü
 
+## 2.2.0 (2026-12-02)
+
+Teknik Blog & Zengin İçerik Paketi (`code_embeds` varsayılan açık modül):
+
+- **`code_embeds` Modülü (`modules/code_embeds/`):** `ModuleRegistry` üzerinden opsiyonel (`TIER_OPTIONAL`) olarak eklendi ve `Modules\CodeEmbeds` PSR-4 ad alanı tanımlandı.
+- **Sunucu Tarafı Kod Vurgulama & Kopyalama (`CodeHighlighter`):** PHP (`PhpToken::tokenize()`), JavaScript/TypeScript, JSON, SQL, HTML, CSS, Bash ve Python/YAML için sıfır dış bağımlılıklı, `Response::escape()` korumalı sözdizimi vurgulama ve tek tıkla panoya kopyalama başlığı (`data-code-copy`) eklendi.
+- **Güvenli Çoklu Gömü Yönergesi (`EmbedRenderer` & `:::embed`):** YouTube (`watch`, `youtu.be`, `shorts`, `?t=` -> `youtube-nocookie.com`), Vimeo (`?dnt=1`) ve CodePen (`sandbox`) bağlantıları doğrulamalı duyarlı `<iframe>` olarak işlenir; editör araç çubuğuna `Embed` düğmesi, `HtmlSanitizer` ve ön yüz CSP `frame-src` listesine `codepen.io` desteği eklendi.
+- **Erişilebilir `<dialog>` Görsel Lightbox (`theme-mode.js` & `style.css`):** `.prose img` görselleri `closedby="any"`, Safari tıklama geri dönüşü ve scroll-zinciri önleme (`overscroll-behavior: contain`) kurallarıyla tam ekran önizlenebilir hale getirildi.
+
 ## 2.1.0 (2026-12-02)
 
 Dondurulmuş Modüllerin Üretime Hazırlanması (`TIER_FROZEN` varsayılan kapalı davranışı korunarak 9 modül sertleştirildi ve tam test kapsamına alındı).

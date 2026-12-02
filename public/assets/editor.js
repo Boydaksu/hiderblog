@@ -115,6 +115,7 @@
         proscons: () => wrapSelection('\n:::pros\n', '\n:::\n\n:::cons\n- Eksi 1\n:::\n', '- Artı 1'),
         link: () => wrapSelection('[', '](https://)', 'bağlantı metni'),
         image: () => wrapSelection('![', '](/uploads/gorsel.webp)', 'görsel açıklaması'),
+        embed: () => wrapSelection('\n:::embed ', '\n:::\n', 'https://www.youtube.com/watch?v=VIDEO_ID Video açıklaması'),
         table: () => wrapSelection('\n| Başlık 1 | Başlık 2 |\n| --- | --- |\n| Değer 1 | Değer 2 |\n', '', ''),
         hr: () => wrapSelection('\n---\n', '', ''),
         paywall: () => wrapSelection('\n[paywall]\n', '', ''),
