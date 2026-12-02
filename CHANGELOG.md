@@ -1,6 +1,10 @@
 # Değişiklik Günlüğü
 
-## Yayınlanmamış — Ön yüz yenilemesi
+## 1.1.0 (2026-12-02)
+
+Ön yüz yenilemesi, SEO ve WordPress göçü. Güncellemeden sonra `php migrate.php` çalıştırın (yeni migration: `0007_import_source_url`).
+
+### Ön yüz
 - **Renk modu:** site artık varsayılan olarak açık temayla açılıyor (eskiden cihaz koyu moddaysa site de koyu oluyordu). Admin → Temalar → Görünüm'den Açık / Koyu / Otomatik seçilebiliyor (`theme_color_mode`); kaydedince sayfa önbelleği temizleniyor. Koyu palet daha yumuşak (`#151412` → `#1d1c1a`).
 - **Ana sayfa:** ilk sayfada büyük görselli manşet, altında iki yazılık ızgara, "Son yazılar" listesi ve yazı sayılarıyla "Konular". Kartlarda kategori etiketi ve okunur tarih ("30 Kasım 2026").
 - **Görselsiz yazılar:** boş yer yerine yazıya özgü renkte, baş harfli tipografik kapak.
@@ -9,20 +13,20 @@
 - **Yazı sayfası:** geniş ekranda metin sütunu + sağda yapışkan yan sütun (İçindekiler, paylaş bağlantıları, varsa kenar reklamı); başlık ve kapak görseli iki sütunu kapsıyor. Telefonda tek sütun, paylaş bağlantıları yazı sonunda. Not: kenar reklamı artık dar ekranda gösterilmiyor.
 - **Eski sayfa önbelleği düzeltildi:** önbellekteki sayfalar tema dosyalarının parmak iziyle saklanıyor; tema değişince eskiler kendiliğinden yenileniyor (yazı detayının koyu, TR'nin farklı görünmesinin nedeni buydu). HTML artık tarayıcıda 30 dk saklanmıyor, her seferinde doğrulanıyor (`max-age=0, s-maxage=…`).
 - EN ana sayfada site açıklaması Türkçe varsayılan yerine İngilizce.
-- `tools/ui/capture.php` siteyi otomatik moda alıyor, böylece koyu ekran görüntüleri gerçekten koyu paleti gösteriyor. `tests/ui/theme_test.php` yeni düzeni ve iki koyu paletin eşitliğini denetliyor (37 kontrol).
+- `tools/ui/capture.php` siteyi otomatik moda alıyor, böylece koyu ekran görüntüleri gerçekten koyu paleti gösteriyor. `tests/ui/theme_test.php` yeni düzeni ve iki koyu paletin eşitliğini denetliyor (40 kontrol).
 
-## Yayınlanmamış — WordPress göçü
+### SEO
+- **Arşiv sayfaları:** ana sayfa, kategori, etiket, yazar, seri ve arama artık tek yerden (`SeoEngine::renderArchiveHeadTags`) başlık alıyor: Open Graph/Twitter etiketleri (ilk yazının görseliyle), `og:locale`, hreflang (dil ana sayfaları arası) ve JSON-LD (WebSite + arama kutusu, CollectionPage/ProfilePage + yazı listesi, BreadcrumbList). Arama sayfası noindex, yapısal verisiz.
+- **Eksik açıklamalar:** açıklaması olmayan kategori/etiket/seri/yazar için otomatik meta açıklama; özeti olmayan yazılarda ilk paragraftan ~155 karakter (kelime sınırında).
+- **Yazılar:** `og:locale`, `article:published_time`, `article:modified_time`, `article:section`, `article:tag`.
+- **Editörde SEO paneli:** Google sonuç önizlemesi, SEO başlığı/açıklaması için karakter sayacı ve canlı kontrol listesi (başlık ve açıklama uzunluğu, kelime sayısı, ara başlıklar, alt metni eksik görseller, iç bağlantı, öne çıkan görsel, kalıcı bağlantı, noindex uyarısı). `public/assets/seo-panel.js`.
+
+### WordPress göçü
 - **Türkçe adresler düzeltildi:** WordPress yüzde-kodlu slug'ları (`t%c3%bcrk%c3%a7e`) çözülmeden aktarılıyordu; yazı ve kategori adresleri `t-c3-bcrk-c3-a7e` gibi bozuk çıkıyordu. Ayrıca eski adres yönlendirmeleri kodlu, gelen istekler çözülmüş karşılaştırıldığı için Türkçe adresli eski bağlantıların hiçbiri yönlenmiyordu. Yönlendirme yolları artık çözülmüş saklanıyor; eski kodlu kurallar da eşleşmeye devam ediyor.
 - **Ek yönlendirmeler:** kategori (iç içe `/category/ust/alt` dahil) ve etiket arşivleri, `/comments/feed`, eski görsel adresleri (`/wp-content/uploads/...` → yeni dosya) ve `/?p=123`, `/?page_id=123` kısa bağlantıları (yalnızca yayındaki yazılar).
 - **İç bağlantılar:** aktarılan yazılar arasındaki bağlantılar (eski alan adı, `www.` ya da göreli) son adımda yeni adreslere yazılıyor; okur ve Google yönlendirme zincirinden geçmiyor.
 - **Göç raporu** (Yönetim → İçe aktarma → Göç raporu): her yazının eski adresi, yeni adresi ve durumu (301 hazır / adres aynı / yönlendirme yok / yayında değil / silinmiş), sorunlular önce; CSV indirilebilir. Eski adresler `import_items.source_url`'de (migration `0007`).
 - `tests/import/wordpress_migration_test.php` (23 kontrol).
-
-## Yayınlanmamış — SEO
-- **Arşiv sayfaları:** ana sayfa, kategori, etiket, yazar, seri ve arama artık tek yerden (`SeoEngine::renderArchiveHeadTags`) başlık alıyor: Open Graph/Twitter etiketleri (ilk yazının görseliyle), `og:locale`, hreflang (dil ana sayfaları arası) ve JSON-LD (WebSite + arama kutusu, CollectionPage/ProfilePage + yazı listesi, BreadcrumbList). Arama sayfası noindex, yapısal verisiz.
-- **Eksik açıklamalar:** açıklaması olmayan kategori/etiket/seri/yazar için otomatik meta açıklama; özeti olmayan yazılarda ilk paragraftan ~155 karakter (kelime sınırında).
-- **Yazılar:** `og:locale`, `article:published_time`, `article:modified_time`, `article:section`, `article:tag`.
-- **Editörde SEO paneli:** Google sonuç önizlemesi, SEO başlığı/açıklaması için karakter sayacı ve canlı kontrol listesi (başlık ve açıklama uzunluğu, kelime sayısı, ara başlıklar, alt metni eksik görseller, iç bağlantı, öne çıkan görsel, kalıcı bağlantı, noindex uyarısı). `public/assets/seo-panel.js`.
 
 ## 1.0.1 (2026-12-01)
 - `php user.php list` ve `php user.php reset-password <kullanıcı>` eklendi: yönetim paneline giremeyenler için parola sıfırlama. Parola gizli girişle iki kez sorulur, en az 10 karakter olmalıdır; kullanıcının bütün oturumları kapatılır ve işlem denetim günlüğüne yazılır. Araç pakete dahil.
