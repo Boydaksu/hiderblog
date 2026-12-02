@@ -6,6 +6,7 @@ namespace Core\Controllers\Admin;
 
 use Core\Admin\AdminView;
 use Core\Auth;
+use Core\Auth\PasswordResetService;
 use Core\Config;
 use Core\Enums\HttpStatus;
 use Core\Request;
@@ -24,6 +25,7 @@ final class AuthController
         private readonly Config $config,
         private readonly AdminView $view,
         private readonly Security $security,
+        private readonly ?PasswordResetService $passwordReset = null,
     ) {}
 
     public function showLogin(Request $request): Response
@@ -227,5 +229,117 @@ final class AuthController
         }
 
         return Response::redirect($this->config->adminPath . '/login?logged_out=1', HttpStatus::SEE_OTHER);
+    }
+
+    public function showForgotPassword(Request $request): Response
+    {
+        if ($this->auth->check()) {
+            return Response::redirect($this->config->adminPath, HttpStatus::FOUND);
+        }
+
+        return $this->view->renderForgotPassword();
+    }
+
+    public function requestPasswordReset(Request $request): Response
+    {
+        if ($this->auth->check()) {
+            return Response::redirect($this->config->adminPath, HttpStatus::FOUND);
+        }
+
+        $email = strtolower(trim((string) ($request->input('email') ?? '')));
+        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $msg = 'Lütfen geçerli bir e-posta adresi girin.';
+            if ($request->wantsJson) {
+                return Response::json(['ok' => false, 'error' => $msg], HttpStatus::UNPROCESSABLE_ENTITY);
+            }
+            return $this->view->renderForgotPassword(null, $msg)->withStatus(HttpStatus::UNPROCESSABLE_ENTITY);
+        }
+
+        $limit = $this->security->consumeWindowLimit('pw_reset_req', $request->ip, 5, 900);
+        if (!$limit['allowed']) {
+            $msg = 'Çok fazla şifre sıfırlama isteği gönderildi. Lütfen biraz bekleyin.';
+            if ($request->wantsJson) {
+                return Response::json(['ok' => false, 'error' => $msg], HttpStatus::TOO_MANY_REQUESTS)
+                    ->withHeader('Retry-After', (string) max(60, $limit['retry_after']));
+            }
+            return $this->view->renderForgotPassword(null, $msg)->withStatus(HttpStatus::TOO_MANY_REQUESTS);
+        }
+
+        if ($this->passwordReset !== null) {
+            $this->passwordReset->requestReset($email, $request->ip);
+        }
+
+        // Hesap varlığını sızdırmamak için her zaman aynı genel onay mesajını göster
+        $notice = 'Eğer bu e-posta adresine kayıtlı bir hesap varsa, tek kullanımlık şifre sıfırlama bağlantısı gönderildi.';
+        if ($request->wantsJson) {
+            return Response::json(['ok' => true, 'message' => $notice]);
+        }
+
+        return $this->view->renderForgotPassword($notice);
+    }
+
+    public function showResetPassword(Request $request): Response
+    {
+        if ($this->auth->check()) {
+            return Response::redirect($this->config->adminPath, HttpStatus::FOUND);
+        }
+
+        $uid = (int) ($request->queryParam('uid') ?? 0);
+        $token = trim((string) ($request->queryParam('token') ?? ''));
+        $error = ($uid <= 0 || $token === '') ? 'Geçersiz veya eksik şifre sıfırlama bağlantısı.' : null;
+
+        return $this->view->renderResetPassword($uid, $token, $error);
+    }
+
+    public function completePasswordReset(Request $request): Response
+    {
+        if ($this->auth->check()) {
+            return Response::redirect($this->config->adminPath, HttpStatus::FOUND);
+        }
+
+        $uid = (int) ($request->input('uid') ?? 0);
+        $token = trim((string) ($request->input('token') ?? ''));
+        $password = (string) ($request->input('password') ?? '');
+        $confirm = (string) ($request->input('password_confirm') ?? '');
+
+        if ($uid <= 0 || $token === '') {
+            $err = 'Geçersiz veya eksik şifre sıfırlama belirteci.';
+            if ($request->wantsJson) {
+                return Response::json(['ok' => false, 'error' => $err], HttpStatus::UNPROCESSABLE_ENTITY);
+            }
+            return $this->view->renderResetPassword($uid, $token, $err)->withStatus(HttpStatus::UNPROCESSABLE_ENTITY);
+        }
+
+        if ($password === '' || $password !== $confirm) {
+            $err = 'Yeni şifre ve tekrarı eşleşmiyor.';
+            if ($request->wantsJson) {
+                return Response::json(['ok' => false, 'error' => $err], HttpStatus::UNPROCESSABLE_ENTITY);
+            }
+            return $this->view->renderResetPassword($uid, $token, $err)->withStatus(HttpStatus::UNPROCESSABLE_ENTITY);
+        }
+
+        if ($this->passwordReset === null) {
+            $err = 'Şifre sıfırlama servisi şu anda kullanılamıyor.';
+            if ($request->wantsJson) {
+                return Response::json(['ok' => false, 'error' => $err], HttpStatus::SERVICE_UNAVAILABLE);
+            }
+            return $this->view->renderResetPassword($uid, $token, $err)->withStatus(HttpStatus::SERVICE_UNAVAILABLE);
+        }
+
+        $res = $this->passwordReset->completeReset($uid, $token, $password, $request->ip);
+        if (!$res['ok']) {
+            $err = (string) ($res['error'] ?? 'Şifre sıfırlama başarısız.');
+            if ($request->wantsJson) {
+                return Response::json(['ok' => false, 'error' => $err], HttpStatus::UNPROCESSABLE_ENTITY);
+            }
+            return $this->view->renderResetPassword($uid, $token, $err)->withStatus(HttpStatus::UNPROCESSABLE_ENTITY);
+        }
+
+        $this->session->flash('success', 'Şifreniz başarıyla güncellendi. Yeni şifrenizle giriş yapabilirsiniz.');
+        if ($request->wantsJson) {
+            return Response::json(['ok' => true, 'redirect' => $this->config->adminPath . '/login']);
+        }
+
+        return Response::redirect($this->config->adminPath . '/login', HttpStatus::SEE_OTHER);
     }
 }

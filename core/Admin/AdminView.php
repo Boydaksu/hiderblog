@@ -275,7 +275,7 @@ final class AdminView
 
 <div class="auth-foot">
 <a href="/">&larr; Siteye Dön</a>
-<span>HttpOnly &bull; SameSite=Strict</span>
+<a href="{$e($adminBase . '/forgot-password')}">Şifremi Unuttum</a>
 </div>
 </section>
 </main>
@@ -350,9 +350,141 @@ HTML;
         return Response::html($html)->withNoCache();
     }
 
-    /**
-     * @return list<array{id: string, section: string, label: string, href: string, badge?: string, disabled?: bool}>
-     */
+    public function renderForgotPassword(?string $notice = null, ?string $error = null): Response
+    {
+        $e = static fn(string $v): string => Response::escape($v);
+        $adminBase = $this->config->adminPath;
+        $siteName = $this->config->appName;
+        $csrfToken = $this->session->csrfToken;
+        $themeInitScript = self::themeInitScript($this->cspNonce());
+        $noticeHtml = $notice !== null && $notice !== ''
+            ? '<div class="alert alert-ok" role="status"><span>' . $e($notice) . '</span></div>'
+            : '';
+        $errorHtml = $error !== null && $error !== ''
+            ? '<div class="alert alert-err" role="alert"><span>' . $e($error) . '</span></div>'
+            : '';
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="csrf-token" content="{$e($csrfToken)}">
+<title>Şifremi Unuttum &mdash; {$e($siteName)}</title>
+{$themeInitScript}
+<link rel="stylesheet" href="{$e($this->asset('/assets/admin.css'))}">
+</head>
+<body>
+<main class="auth-page">
+<section class="auth-card" aria-labelledby="forgot-heading">
+<div class="auth-head">
+<div>
+<span class="brand-mark">H</span>
+<h1 id="forgot-heading">Şifre Sıfırlama</h1>
+<p>Hesabınıza kayıtlı e-posta adresini girin</p>
+</div>
+<button type="button" class="btn btn-ghost" data-theme-toggle aria-pressed="false">Karanlık</button>
+</div>
+
+{$noticeHtml}
+{$errorHtml}
+
+<form method="post" action="{$e($adminBase . '/forgot-password')}" class="auth-form">
+<input type="hidden" name="_csrf" value="{$e($csrfToken)}">
+<div class="field">
+<label for="reset-email">E-posta Adresi</label>
+<input id="reset-email" name="email" type="email" autocomplete="email" autofocus required>
+</div>
+<button type="submit" class="btn btn-primary" style="width:100%;padding:.72rem">Sıfırlama Bağlantısı Gönder</button>
+</form>
+
+<div class="auth-foot">
+<a href="{$e($adminBase . '/login')}">&larr; Giriş Ekranına Dön</a>
+<span>15 dk geçerli tek kullanımlık bağlantı</span>
+</div>
+</section>
+</main>
+<script src="{$e($this->asset('/assets/admin.js'))}" defer></script>
+</body>
+</html>
+HTML;
+
+        return Response::html($html)->withNoCache();
+    }
+
+    public function renderResetPassword(int $uid, string $token, ?string $error = null): Response
+    {
+        $e = static fn(string $v): string => Response::escape($v);
+        $adminBase = $this->config->adminPath;
+        $siteName = $this->config->appName;
+        $csrfToken = $this->session->csrfToken;
+        $themeInitScript = self::themeInitScript($this->cspNonce());
+        $errorHtml = $error !== null && $error !== ''
+            ? '<div class="alert alert-err" role="alert"><span>' . $e($error) . '</span></div>'
+            : '';
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="csrf-token" content="{$e($csrfToken)}">
+<title>Yeni Şifre Belirle &mdash; {$e($siteName)}</title>
+{$themeInitScript}
+<link rel="stylesheet" href="{$e($this->asset('/assets/admin.css'))}">
+</head>
+<body>
+<main class="auth-page">
+<section class="auth-card" aria-labelledby="reset-heading">
+<div class="auth-head">
+<div>
+<span class="brand-mark">H</span>
+<h1 id="reset-heading">Yeni Şifre Belirle</h1>
+<p>En az 12 karakterli güçlü bir şifre seçin</p>
+</div>
+<button type="button" class="btn btn-ghost" data-theme-toggle aria-pressed="false">Karanlık</button>
+</div>
+
+{$errorHtml}
+
+<form method="post" action="{$e($adminBase . '/reset-password')}" class="auth-form">
+<input type="hidden" name="_csrf" value="{$e($csrfToken)}">
+<input type="hidden" name="uid" value="{$uid}">
+<input type="hidden" name="token" value="{$e($token)}">
+<div class="field">
+<label for="new-password">Yeni Şifre</label>
+<div class="password-wrap">
+<input id="new-password" name="password" type="password" minlength="12" autocomplete="new-password" autofocus required>
+<button type="button" class="password-toggle" data-password-toggle="new-password" aria-pressed="false">Göster</button>
+</div>
+</div>
+<div class="field">
+<label for="new-password-confirm">Yeni Şifre (Tekrar)</label>
+<div class="password-wrap">
+<input id="new-password-confirm" name="password_confirm" type="password" minlength="12" autocomplete="new-password" required>
+<button type="button" class="password-toggle" data-password-toggle="new-password-confirm" aria-pressed="false">Göster</button>
+</div>
+</div>
+<button type="submit" class="btn btn-primary" style="width:100%;padding:.72rem">Şifreyi Güncelle</button>
+</form>
+
+<div class="auth-foot">
+<a href="{$e($adminBase . '/login')}">&larr; Giriş Ekranına Dön</a>
+<span>Tüm cihaz oturumları yenilenir</span>
+</div>
+</section>
+</main>
+<script src="{$e($this->asset('/assets/admin.js'))}" defer></script>
+</body>
+</html>
+HTML;
+
+        return Response::html($html)->withNoCache();
+    }
     private function buildMenuItems(string $adminBase, User $user): array
     {
         $items = [
@@ -361,6 +493,12 @@ HTML;
                 'section' => 'Genel',
                 'label' => 'Kontrol Paneli',
                 'href' => $adminBase,
+            ],
+            [
+                'id' => 'profile',
+                'section' => 'Genel',
+                'label' => 'Profilim & 2FA',
+                'href' => $adminBase . '/profile',
             ],
             [
                 'id' => 'posts',
@@ -466,6 +604,12 @@ HTML;
 
         if ($user->role->canManageSettings()) {
             $items[] = [
+                'id' => 'settings',
+                'section' => 'Büyüme & Sistem',
+                'label' => 'Genel Ayarlar',
+                'href' => $adminBase . '/settings',
+            ];
+            $items[] = [
                 'id' => 'ai',
                 'section' => 'Büyüme & Sistem',
                 'label' => 'AI Asistanı (BYOK)',
@@ -530,6 +674,12 @@ HTML;
                 'section' => 'Büyüme & Sistem',
                 'label' => 'Bakım Modu (503)',
                 'href' => $adminBase . '/maintenance',
+            ];
+            $items[] = [
+                'id' => 'users',
+                'section' => 'Büyüme & Sistem',
+                'label' => 'Kullanıcılar & Roller',
+                'href' => $adminBase . '/users',
             ];
             $items[] = [
                 'id' => 'security',

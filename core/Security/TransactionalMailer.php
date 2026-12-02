@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Core\Security;
 
 use Core\Config;
+use Core\Database;
+use Core\Response;
 use RuntimeException;
+use Throwable;
 
 /**
  * Lightweight zero-dependency Transactional Mailer in Core for security/recovery
  * notifications without coupling Core to optional modules (SEC-09).
+ * When configured, automatically delegates live delivery to the active SMTP/Resend/SES transport.
  */
 final class TransactionalMailer
 {
@@ -22,6 +26,8 @@ final class TransactionalMailer
     public function __construct(
         private readonly Config $config,
         ?callable $transport = null,
+        private readonly ?Database $db = null,
+        private readonly ?SecretVault $vault = null,
     ) {
         $this->transport = $transport;
     }
@@ -29,7 +35,7 @@ final class TransactionalMailer
     /**
      * Sends a sanitized transactional security email (never exposes secrets in exceptions or logs).
      *
-     * @return array{ok: bool, dispatched: bool, error?: string}
+     * @return array{ok: bool, dispatched: bool, error?: ?string}
      */
     public function send(string $toEmail, string $subject, string $textBody, ?string $htmlBody = null): array
     {
@@ -77,22 +83,162 @@ final class TransactionalMailer
             ];
         }
 
+        $transportResult = $this->tryConfiguredDriver($cleanTo, $cleanSubject, $textBody, $htmlBody, $fromEmail);
+        if ($transportResult !== null) {
+            return $transportResult;
+        }
+
         if (!function_exists('mail')) {
             throw new RuntimeException('PHP mail() fonksiyonu bu ortamda kullanılamıyor.');
         }
 
+        $body = $textBody;
+        $mailHeaders = $headers;
+        if ($htmlBody !== null && trim($htmlBody) !== '') {
+            $boundary = 'hb_' . bin2hex(random_bytes(12));
+            $mailHeaders['MIME-Version'] = '1.0';
+            $mailHeaders['Content-Type'] = 'multipart/alternative; boundary="' . $boundary . '"';
+            $body = "--{$boundary}\r\n"
+                . "Content-Type: text/plain; charset=UTF-8\r\n"
+                . "Content-Transfer-Encoding: 8bit\r\n\r\n"
+                . $textBody . "\r\n\r\n"
+                . "--{$boundary}\r\n"
+                . "Content-Type: text/html; charset=UTF-8\r\n"
+                . "Content-Transfer-Encoding: 8bit\r\n\r\n"
+                . $htmlBody . "\r\n\r\n"
+                . "--{$boundary}--\r\n";
+        }
+
         $headerStr = '';
-        foreach ($headers as $k => $v) {
+        foreach ($mailHeaders as $k => $v) {
             $headerStr .= $k . ': ' . $v . "\r\n";
         }
 
-        $sent = @mail($cleanTo, $cleanSubject, $textBody, trim($headerStr));
+        $sent = @mail($cleanTo, $cleanSubject, $body, trim($headerStr));
 
         return [
             'ok' => $sent,
             'dispatched' => $sent,
             'error' => $sent ? null : 'Sistem posta aktarıcısı e-postayı kabul etmedi.',
         ];
+    }
+
+    /**
+     * @return array{ok: bool, dispatched: bool, error?: ?string}|null Returns null when no SMTP/API driver is configured
+     */
+    private function tryConfiguredDriver(
+        string $toEmail,
+        string $subject,
+        string $textBody,
+        ?string $htmlBody,
+        string $fallbackFromEmail,
+    ): ?array {
+        if (
+            $this->db === null
+            || !class_exists(\Modules\Newsletter\MailTransport::class)
+            || !class_exists(\Modules\Newsletter\MailDriver::class)
+        ) {
+            return null;
+        }
+
+        $nl = $this->loadMailSettings();
+        if ($nl === []) {
+            return null;
+        }
+
+        $driverName = strtolower(trim($nl['nl_driver'] ?? 'smtp'));
+        $driver = \Modules\Newsletter\MailDriver::fromString($driverName);
+
+        $smtpHost = trim($nl['nl_smtp_host'] ?? '');
+        $resendKey = $this->decryptSetting($nl['nl_resend_key'] ?? '');
+        $sesAccess = trim($nl['nl_ses_access_key'] ?? '');
+        $sesSecret = $this->decryptSetting($nl['nl_ses_secret_key'] ?? '');
+
+        $hasCredentials = match ($driver) {
+            \Modules\Newsletter\MailDriver::SMTP => $smtpHost !== '',
+            \Modules\Newsletter\MailDriver::RESEND => $resendKey !== '',
+            \Modules\Newsletter\MailDriver::SES => $sesAccess !== '' && $sesSecret !== '',
+        };
+        if (!$hasCredentials) {
+            return null;
+        }
+
+        $fromEmail = trim($nl['nl_from_email'] ?? '');
+        if (filter_var($fromEmail, FILTER_VALIDATE_EMAIL) === false) {
+            $fromEmail = $fallbackFromEmail;
+        }
+        $fromName = trim($nl['nl_from_name'] ?? '');
+        if ($fromName === '') {
+            $fromName = $this->config->appName;
+        }
+
+        $html = ($htmlBody !== null && trim($htmlBody) !== '')
+            ? $htmlBody
+            : '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif;line-height:1.65;color:#0f172a">'
+                . nl2br(Response::escape($textBody))
+                . '</div>';
+
+        try {
+            $transport = new \Modules\Newsletter\MailTransport(null, $this->config);
+            $transport->send($driver, [
+                'to' => $toEmail,
+                'subject' => $subject,
+                'html' => $html,
+                'from_email' => self::sanitizeHeaderValue($fromEmail),
+                'from_name' => self::sanitizeHeaderValue($fromName),
+            ], [
+                'site_url' => trim($nl['site_url'] ?? '') !== '' ? $nl['site_url'] : $this->config->baseUrl,
+                'smtp_host' => $smtpHost,
+                'smtp_port' => max(1, min(65535, (int) ($nl['nl_smtp_port'] ?? 587))),
+                'smtp_encryption' => $nl['nl_smtp_encryption'] ?? 'tls',
+                'smtp_user' => trim($nl['nl_smtp_user'] ?? ''),
+                'smtp_pass' => $this->decryptSetting($nl['nl_smtp_pass'] ?? ''),
+                'resend_key' => $resendKey,
+                'ses_region' => $nl['nl_ses_region'] ?? 'eu-central-1',
+                'ses_access_key' => $sesAccess,
+                'ses_secret_key' => $sesSecret,
+            ]);
+
+            return ['ok' => true, 'dispatched' => true];
+        } catch (Throwable $e) {
+            return ['ok' => false, 'dispatched' => false, 'error' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function loadMailSettings(): array
+    {
+        if ($this->db === null) {
+            return [];
+        }
+
+        try {
+            $rows = $this->db->fetchAll(
+                "SELECT setting_key, setting_value FROM settings WHERE setting_key LIKE 'nl_%' OR setting_key = 'site_url'"
+            );
+            $map = [];
+            foreach ($rows as $row) {
+                $map[(string) ($row['setting_key'] ?? '')] = (string) ($row['setting_value'] ?? '');
+            }
+            return $map;
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    private function decryptSetting(string $raw): string
+    {
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return '';
+        }
+        if ($this->vault !== null) {
+            return $this->vault->decrypt($trimmed, 'newsletter_secret');
+        }
+
+        return str_starts_with($trimmed, 'sv:v1:') || str_starts_with($trimmed, 'enc:v1:') ? '' : $trimmed;
     }
 
     private static function sanitizeHeaderValue(string $value): string

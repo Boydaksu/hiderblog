@@ -343,13 +343,16 @@ final class SeoEngine
         if ($description !== '') {
             $tags[] = '<meta property="og:description" content="' . $e(mb_substr($description, 0, 300)) . '">';
         }
-        if (!empty($options['image_url'])) {
-            $imgAbs = $this->absoluteUrl((string) $options['image_url']);
+        $imageCandidate = !empty($options['image_url'])
+            ? (string) $options['image_url']
+            : trim($this->setting('default_og_image', ''));
+        if ($imageCandidate !== '') {
+            $imgAbs = $this->absoluteUrl($imageCandidate);
             $tags[] = '<meta property="og:image" content="' . $e($imgAbs) . '">';
-            if (!empty($options['og_image_width'])) {
+            if (!empty($options['image_url']) && !empty($options['og_image_width'])) {
                 $tags[] = '<meta property="og:image:width" content="' . (int) $options['og_image_width'] . '">';
             }
-            if (!empty($options['og_image_height'])) {
+            if (!empty($options['image_url']) && !empty($options['og_image_height'])) {
                 $tags[] = '<meta property="og:image:height" content="' . (int) $options['og_image_height'] . '">';
             }
             $tags[] = '<meta name="twitter:card" content="summary_large_image">';
@@ -418,7 +421,10 @@ final class SeoEngine
         if ($description !== '') {
             $tags[] = '<meta property="og:description" content="' . $e(mb_substr($description, 0, 300)) . '">';
         }
-        $image = !empty($page['image_url']) ? $this->absoluteUrl((string) $page['image_url']) : '';
+        $imageCandidate = !empty($page['image_url'])
+            ? (string) $page['image_url']
+            : trim($this->setting('default_og_image', ''));
+        $image = $imageCandidate !== '' ? $this->absoluteUrl($imageCandidate) : '';
         if ($image !== '') {
             $tags[] = '<meta property="og:image" content="' . $e($image) . '">';
             $tags[] = '<meta name="twitter:card" content="summary_large_image">';
@@ -911,7 +917,20 @@ final class SeoEngine
             $lines[] = 'Llms-Txt: ' . $siteUrl . '/llms.txt';
         }
 
+        $extra = trim($this->setting('robots_txt_extra', ''));
+        if ($extra !== '') {
+            $lines[] = '';
+            $lines[] = $extra;
+        }
+
         return implode("\n", $lines) . "\n";
+    }
+
+    public function generateAdsTxt(): string
+    {
+        $raw = trim($this->setting('ads_txt', ''));
+
+        return $raw === '' ? '' : ($raw . "\n");
     }
 
     // ========================================================================
@@ -1416,6 +1435,8 @@ final class SeoEngine
         foreach ($rawSocial as $val) {
             if (is_string($val) && filter_var($val, FILTER_VALIDATE_URL) !== false) {
                 $urls[] = $val;
+            } elseif (is_array($val) && isset($val['url']) && is_string($val['url']) && filter_var($val['url'], FILTER_VALIDATE_URL) !== false) {
+                $urls[] = $val['url'];
             }
         }
 

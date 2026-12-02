@@ -133,12 +133,16 @@ final class EngagementAdminController
                     'spam' => 'badge-err',
                     default => 'badge-warn',
                 };
+                $pendingBtn = $st !== 'pending'
+                    ? sprintf('<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="status" value="pending"><button type="submit" class="btn btn-ghost btn-sm">Bekleyen</button></form>', $e($baseUrl . '/' . $id . '/status'), $e($csrf))
+                    : '';
                 $rows .= sprintf(
                     '<tr><td><strong>%s</strong><div class="sub-path">%s</div></td>'
                     . '<td><div>%s</div><div class="sub-path">%s</div></td>'
                     . '<td><span class="badge %s">%s</span></td>'
                     . '<td><div class="row-actions">'
                     . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="status" value="approved"><button type="submit" class="btn btn-ghost btn-sm">Onayla</button></form>'
+                    . '%s'
                     . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><input type="hidden" name="status" value="spam"><button type="submit" class="btn btn-ghost btn-sm">Spam</button></form>'
                     . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
                     . '</div></td></tr>',
@@ -150,6 +154,7 @@ final class EngagementAdminController
                     $e($st),
                     $e($baseUrl . '/' . $id . '/status'),
                     $e($csrf),
+                    $pendingBtn,
                     $e($baseUrl . '/' . $id . '/status'),
                     $e($csrf),
                     $e($baseUrl . '/' . $id . '/delete'),
@@ -164,7 +169,8 @@ final class EngagementAdminController
             ? '<span class="badge badge-ok">Turnstile Aktif</span>'
             : '<span class="badge badge-neutral">Honeypot + Zamanlayıcı Aktif</span>';
 
-        $content = $this->view->template('engagement/comments-index', compact('baseUrl', 'csrf', 'listing', 'siteKey', 'tableHtml', 'tsBadge'));
+        $statusFilter = $status ?? '';
+        $content = $this->view->template('engagement/comments-index', compact('baseUrl', 'csrf', 'listing', 'siteKey', 'statusFilter', 'tableHtml', 'tsBadge'));
 
         return $this->view->render('Yorumlar', $content, $user, [
             'activeNav' => 'comments',

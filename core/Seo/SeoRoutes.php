@@ -15,6 +15,7 @@ final class SeoRoutes
     public static function register(Router $router, bool $ogImages = true): void
     {
         $router->get('/robots.txt', [SeoController::class, 'robots'], 'seo.robots');
+        $router->get('/ads.txt', [SeoController::class, 'adsTxt'], 'seo.ads_txt');
         $router->get('/llms.txt', [SeoController::class, 'llmsTxt'], 'seo.llms');
         $router->get('/feed.json', [SeoController::class, 'feedJson'], 'seo.feed.json');
         $router->get('/feed.xml', [SeoController::class, 'feedRss'], 'seo.feed.rss');

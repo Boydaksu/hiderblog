@@ -5,16 +5,17 @@ declare(strict_types=1);
 namespace Core\Modules;
 
 use Core\Config;
+use Core\Database;
+use Throwable;
 
 /**
  * Single source of truth for which optional features are switched on.
  *
- * Tiers:
- *  - optional: shipped and enabled by default, can be switched off with `modules.<id> => false`.
- *  - frozen:   code is kept but disabled by default (no routes, hooks, cron work or admin UI).
- *              Can be re-enabled for development with `modules.<id> => true`; modules marked
- *              `release_excluded` are also left out of the production ZIP, so enabling them on a
- *              release install has no effect (the registry reports them as unavailable).
+ * Precedence:
+ *  1. Availability (release-excluded frozen modules without code are always off)
+ *  2. Explicit config.php override (`modules.<id>` locks UI toggle)
+ *  3. Database setting (`module_enabled_<id>` via SettingsAdminController)
+ *  4. Tier default (`optional` => true, `frozen` => false)
  *
  * Anything not listed here is core and always on.
  */
@@ -50,8 +51,13 @@ final class ModuleRegistry
     /** @var array<string, bool> */
     private array $resolved = [];
 
-    public function __construct(private readonly Config $config)
-    {
+    /** @var array<string, bool>|null */
+    private ?array $dbOverrides = null;
+
+    public function __construct(
+        private readonly Config $config,
+        private readonly ?Database $db = null,
+    ) {
     }
 
     /**
@@ -64,31 +70,84 @@ final class ModuleRegistry
         }
 
         $def = self::MODULES[$id] ?? throw new \InvalidArgumentException(sprintf('Unknown module "%s".', $id));
-        $default = $def['tier'] === self::TIER_OPTIONAL;
-        $on = $this->config->bool('modules.' . $id, $default);
 
         // A frozen module whose code is not shipped (release ZIP) cannot be switched on.
-        if ($on && $def['probe_class'] !== null && !class_exists($def['probe_class'])) {
-            $on = false;
+        if (!$this->isAvailable($id)) {
+            return $this->resolved[$id] = false;
         }
 
-        return $this->resolved[$id] = $on;
+        if ($this->config->has('modules.' . $id)) {
+            return $this->resolved[$id] = $this->config->bool('modules.' . $id);
+        }
+
+        $overrides = $this->loadDbOverrides();
+        if (array_key_exists($id, $overrides)) {
+            return $this->resolved[$id] = $overrides[$id];
+        }
+
+        return $this->resolved[$id] = ($def['tier'] === self::TIER_OPTIONAL);
+    }
+
+    public function isAvailable(string $id): bool
+    {
+        $def = self::MODULES[$id] ?? throw new \InvalidArgumentException(sprintf('Unknown module "%s".', $id));
+
+        return $def['probe_class'] === null || class_exists($def['probe_class']);
+    }
+
+    public function isConfigLocked(string $id): bool
+    {
+        if (!isset(self::MODULES[$id])) {
+            throw new \InvalidArgumentException(sprintf('Unknown module "%s".', $id));
+        }
+
+        return $this->config->has('modules.' . $id);
+    }
+
+    public function setEnabled(string $id, bool $enabled): void
+    {
+        if (!isset(self::MODULES[$id])) {
+            throw new \InvalidArgumentException(sprintf('Unknown module "%s".', $id));
+        }
+        if (!$this->isAvailable($id)) {
+            throw new \RuntimeException(sprintf('"%s" modülü bu kurulumda yüklü değil.', self::MODULES[$id]['label']));
+        }
+        if ($this->isConfigLocked($id)) {
+            throw new \RuntimeException(sprintf('"%s" modülü config.php üzerinden kilitlenmiş.', self::MODULES[$id]['label']));
+        }
+        if ($this->db === null) {
+            throw new \RuntimeException('Modül durumunu kaydetmek için veritabanı bağlantısı gerekli.');
+        }
+
+        $this->db->table('settings')->upsert(
+            [
+                'setting_key' => 'module_enabled_' . $id,
+                'setting_value' => $enabled ? '1' : '0',
+                'autoload' => 1,
+            ],
+            ['setting_key'],
+            ['setting_value', 'autoload'],
+        );
+
+        unset($this->resolved[$id]);
+        if ($this->dbOverrides !== null) {
+            $this->dbOverrides[$id] = $enabled;
+        }
     }
 
     /**
-     * Whether an admin-relative path (e.g. "/ai/settings") belongs to an enabled module.
-     * Paths that no module claims are core and always allowed.
+     * Checks whether a sub-path under `admin_path` (e.g. `/plugins`, `/ai/generate`) belongs to an enabled module.
+     * Paths that do not match any module prefix belong to core and are always enabled.
      */
-    public function adminPathEnabled(string $relativePath): bool
+    public function adminPathEnabled(string $adminRelativePath): bool
     {
-        $path = '/' . ltrim($relativePath, '/');
         foreach (self::MODULES as $id => $def) {
             foreach ($def['admin_prefixes'] as $prefix) {
-                // "/ai" claims "/ai" and "/ai/..." but not "/aiso"; a prefix ending in "-" ("/seo/og-") is a stem.
-                $matches = $path === $prefix
-                    || str_starts_with($path, $prefix . '/')
-                    || (str_ends_with($prefix, '-') && str_starts_with($path, $prefix));
-                if ($matches) {
+                if (
+                    $adminRelativePath === $prefix
+                    || str_starts_with($adminRelativePath, $prefix . '/')
+                    || (str_ends_with($prefix, '-') && str_starts_with($adminRelativePath, $prefix))
+                ) {
                     return $this->enabled($id);
                 }
             }
@@ -98,7 +157,7 @@ final class ModuleRegistry
     }
 
     /**
-     * @return array<string, array{label: string, tier: string, enabled: bool, release_excluded: bool}>
+     * @return array<string, array{label: string, tier: string, enabled: bool, release_excluded: bool, available: bool, config_locked: bool}>
      */
     public function all(): array
     {
@@ -109,9 +168,46 @@ final class ModuleRegistry
                 'tier' => $def['tier'],
                 'enabled' => $this->enabled($id),
                 'release_excluded' => $def['release_excluded'],
+                'available' => $this->isAvailable($id),
+                'config_locked' => $this->isConfigLocked($id),
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    private function loadDbOverrides(): array
+    {
+        if ($this->dbOverrides !== null) {
+            return $this->dbOverrides;
+        }
+
+        $this->dbOverrides = [];
+        if ($this->db === null) {
+            return $this->dbOverrides;
+        }
+
+        try {
+            $rows = $this->db->fetchAll(
+                "SELECT setting_key, setting_value FROM settings WHERE setting_key LIKE 'module_enabled_%'"
+            );
+            foreach ($rows as $row) {
+                $key = (string) ($row['setting_key'] ?? '');
+                if (!str_starts_with($key, 'module_enabled_')) {
+                    continue;
+                }
+                $id = substr($key, strlen('module_enabled_'));
+                if (isset(self::MODULES[$id])) {
+                    $this->dbOverrides[$id] = ((string) ($row['setting_value'] ?? '0')) === '1';
+                }
+            }
+        } catch (Throwable) {
+            // Fresh install or test DB without settings table yet
+        }
+
+        return $this->dbOverrides;
     }
 }

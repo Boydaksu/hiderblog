@@ -30,9 +30,11 @@ use Core\Controllers\Admin\PostController;
 use Core\Controllers\Admin\SecurityAdminController;
 use Core\Controllers\Admin\SeoAdminController;
 use Core\Controllers\Admin\SeriesController;
+use Core\Controllers\Admin\SettingsAdminController;
 use Core\Controllers\Admin\TaxonomyController;
 use Core\Controllers\Admin\ThemeAdminController;
 use Core\Controllers\Admin\UpdaterAdminController;
+use Core\Controllers\Admin\UserAdminController;
 use Core\Controllers\Admin\WebhookAdminController;
 use Core\Enums\UserRole;
 use Core\Modules\ModuleRegistry;
@@ -72,6 +74,10 @@ final class AdminRoutes
             $r->post('/login', [AuthController::class, 'login'], 'login.post');
             $r->get('/2fa', [AuthController::class, 'showTwoFactor'], '2fa');
             $r->post('/2fa', [AuthController::class, 'verifyTwoFactor'], '2fa.verify');
+            $r->get('/forgot-password', [AuthController::class, 'showForgotPassword'], 'forgot_password');
+            $r->post('/forgot-password', [AuthController::class, 'requestPasswordReset'], 'forgot_password.post');
+            $r->get('/reset-password', [AuthController::class, 'showResetPassword'], 'reset_password');
+            $r->post('/reset-password', [AuthController::class, 'completePasswordReset'], 'reset_password.post');
 
             // Protected admin endpoints
             $r->post('/logout', [AuthController::class, 'logout'], 'logout', $authMiddleware);
@@ -318,6 +324,27 @@ final class AdminRoutes
             $r->get('/audit-logs/export', [AuditAdminController::class, 'export'], 'audit.export', $adminOnlyMiddleware);
             $r->post('/audit-logs/settings', [AuditAdminController::class, 'saveSettings'], 'audit.settings', $adminOnlyMiddleware);
             $r->post('/audit-logs/purge', [AuditAdminController::class, 'purge'], 'audit.purge', $adminOnlyMiddleware);
+
+            // Users & Role Management (Admin)
+            $r->get('/users', [UserAdminController::class, 'index'], 'users.index', $adminOnlyMiddleware);
+            $r->get('/users/create', [UserAdminController::class, 'createForm'], 'users.create', $adminOnlyMiddleware);
+            $r->post('/users', [UserAdminController::class, 'store'], 'users.store', $adminOnlyMiddleware);
+            $r->get('/users/{id:\d+}/edit', [UserAdminController::class, 'editForm'], 'users.edit', $adminOnlyMiddleware);
+            $r->post('/users/{id:\d+}', [UserAdminController::class, 'update'], 'users.update', $adminOnlyMiddleware);
+            $r->post('/users/{id:\d+}/delete', [UserAdminController::class, 'delete'], 'users.delete', $adminOnlyMiddleware);
+
+            // Personal Profile & Self-Service 2FA / Password (All Authenticated Users)
+            $r->get('/profile', [UserAdminController::class, 'profileIndex'], 'profile.index', $authMiddleware);
+            $r->post('/profile', [UserAdminController::class, 'profileUpdate'], 'profile.update', $authMiddleware);
+            $r->post('/profile/password', [UserAdminController::class, 'profilePassword'], 'profile.password', $authMiddleware);
+            $r->post('/profile/2fa/enable', [UserAdminController::class, 'profileEnableTotp'], 'profile.2fa.enable', $authMiddleware);
+            $r->post('/profile/2fa/disable', [UserAdminController::class, 'profileDisableTotp'], 'profile.2fa.disable', $authMiddleware);
+            $r->post('/profile/2fa/recovery-codes', [UserAdminController::class, 'profileRegenerateRecoveryCodes'], 'profile.2fa.recovery', $authMiddleware);
+
+            // General Site Settings & Module Toggle Manager (Admin)
+            $r->get('/settings', [SettingsAdminController::class, 'index'], 'settings.index', $adminOnlyMiddleware);
+            $r->post('/settings/general', [SettingsAdminController::class, 'saveGeneral'], 'settings.general', $adminOnlyMiddleware);
+            $r->post('/settings/modules', [SettingsAdminController::class, 'saveModules'], 'settings.modules', $adminOnlyMiddleware);
         }, $baseMiddlewares, 'admin.');
     }
 }

@@ -838,16 +838,34 @@ final class PostController
 
         $featuredId = (int) ($post['featured_image_id'] ?? 0);
         $recentMedia = $this->media->list(1, 50)['items'];
-        $mediaOptions = '<option value="">Öne Çıkan Görsel Yok</option>';
+        $mediaOptions = '<option value="" data-path="">Öne Çıkan Görsel Yok</option>';
+        $selectedMedia = null;
+        $seenFeatured = false;
         foreach ($recentMedia as $m) {
             if (!$m->isImage()) {
                 continue;
             }
-            $sel = $featuredId === $m->id ? ' selected' : '';
-            $mediaOptions .= '<option value="' . $m->id . '"' . $sel . '>' . $e($m->filename) . '</option>';
+            $sel = '';
+            if ($featuredId === $m->id) {
+                $sel = ' selected';
+                $seenFeatured = true;
+                $selectedMedia = $m;
+            }
+            $mediaOptions .= '<option value="' . $m->id . '" data-path="' . $e($m->path) . '"' . $sel . '>' . $e($m->filename) . '</option>';
         }
-        $featuredCardHtml = '<div class="card stack-sm"><div class="card-header"><h3 class="card-title">Öne Çıkan Görsel</h3><a href="' . $e($this->config->adminPath . '/media') . '" class="btn btn-ghost btn-sm">Medya</a></div>'
-            . '<div class="field"><select name="featured_image_id" aria-label="Öne çıkan görsel">' . $mediaOptions . '</select></div></div>';
+        if ($featuredId > 0 && !$seenFeatured) {
+            $extraMedia = $this->media->findById($featuredId);
+            if ($extraMedia !== null) {
+                $selectedMedia = $extraMedia;
+                $mediaOptions .= '<option value="' . $extraMedia->id . '" data-path="' . $e($extraMedia->path) . '" selected>' . $e($extraMedia->filename) . '</option>';
+            }
+        }
+        $previewHtml = $selectedMedia !== null
+            ? '<img src="' . $e($selectedMedia->path) . '" alt="' . $e((string) ($selectedMedia->altText ?? $selectedMedia->filename)) . '">'
+            : '<span class="sub-path">Öne çıkan görsel seçilmedi</span>';
+        $featuredCardHtml = '<div class="card stack-sm"><div class="card-header"><h3 class="card-title">Öne Çıkan Görsel</h3><div class="chip-row"><button type="button" class="btn btn-ghost btn-sm" data-open-media-picker="featured">Medya Seç</button><a href="' . $e($this->config->adminPath . '/media') . '" class="btn btn-ghost btn-sm">Kütüphane</a></div></div>'
+            . '<div id="featured-preview" class="featured-preview">' . $previewHtml . '</div>'
+            . '<div class="field"><select id="featured-image-select" name="featured_image_id" aria-label="Öne çıkan görsel">' . $mediaOptions . '</select></div></div>';
 
         $internalLinkCardHtml = '<div class="card stack-sm" id="internal-links-widget" data-links-url="' . $e($this->config->adminPath . '/editor/internal-links') . '" data-post-id="' . $postId . '">'
             . '<div class="card-header"><h3 class="card-title">Akıllı İç Link Asistanı</h3>'
@@ -875,10 +893,11 @@ final class PostController
             . '<div id="ai-assistant-status" class="sub-path">Gemini, OpenAI veya Claude API anahtarınızla tek tıkla üretin.</div>'
             . '</div>';
 
-        $previewUrl = $this->config->adminPath . '/editor/preview';
+        $adminBase = $this->config->adminPath;
+        $previewUrl = $adminBase . '/editor/preview';
         $seoSiteUrl = $this->seo?->siteUrl ?? rtrim($this->config->baseUrl, '/');
         $seoSiteName = $this->seo?->siteName ?? $this->config->appName;
-        $content = $this->view->template('posts/form', compact('seoSiteUrl', 'seoSiteName', 'aiCardHtml', 'autosaveAttrs', 'autosaveBanner', 'baseUrl', 'canonicalVal', 'contentVal', 'csrf', 'excerptVal', 'featuredCardHtml', 'formAction', 'formatOptions', 'heading', 'i18nCardHtml', 'internalLinkCardHtml', 'isEdit', 'langOptions', 'lockCardHtml', 'noindexChecked', 'paywallToolbarBtn', 'previewUrl', 'publishedAtVal', 'revisionsHtml', 'schemaDataVal', 'schemaOptions', 'seoDescVal', 'seoTitleVal', 'slugVal', 'statusOptions', 'taxonomyCards', 'titleVal', 'tldrVal', 'type', 'versionField'));
+        $content = $this->view->template('posts/form', compact('adminBase', 'seoSiteUrl', 'seoSiteName', 'aiCardHtml', 'autosaveAttrs', 'autosaveBanner', 'baseUrl', 'canonicalVal', 'contentVal', 'csrf', 'excerptVal', 'featuredCardHtml', 'formAction', 'formatOptions', 'heading', 'i18nCardHtml', 'internalLinkCardHtml', 'isEdit', 'langOptions', 'lockCardHtml', 'noindexChecked', 'paywallToolbarBtn', 'previewUrl', 'publishedAtVal', 'revisionsHtml', 'schemaDataVal', 'schemaOptions', 'seoDescVal', 'seoTitleVal', 'slugVal', 'statusOptions', 'taxonomyCards', 'titleVal', 'tldrVal', 'type', 'versionField'));
 
         return $this->view->render($heading, $content, $user, [
             'activeNav' => $segment,

@@ -44,6 +44,18 @@ final class SeoController
             ->withLiteSpeedCache(3600, ['seo', 'robots']);
     }
 
+    public function adsTxt(): Response
+    {
+        $content = $this->seo->generateAdsTxt();
+        if ($content === '') {
+            return Response::error(HttpStatus::NOT_FOUND, 'ads.txt yapılandırılmamış.');
+        }
+
+        return Response::text($content)
+            ->withCacheControl(3600)
+            ->withLiteSpeedCache(3600, ['seo', 'ads_txt']);
+    }
+
     public function llmsTxt(Request $request): Response
     {
         if (!$this->seo->isLlmsTxtEnabled) {

@@ -82,4 +82,24 @@ return [
         'llms_txt' => true,
         'indexnow_key' => '',
     ],
+    // Modüller config üzerinden sabitlenmediği sürece Genel Ayarlar -> Modüller panelinden açılıp kapatılabilir.
+    'modules' => [
+        // İsteğe bağlı modüller (varsayılan: true)
+        // 'ads' => true,
+        // 'affiliate' => true,
+        // 'newsletter' => true,
+        // 'wp_import' => true,
+        // 'analytics' => true,
+        // Dondurulmuş / geliştirme modülleri (varsayılan: false)
+        // 'ai' => false,
+        // 'api' => false,
+        // 'webhooks' => false,
+        // 'updater' => false,
+        // 'plugins' => false,
+        // 'paywall' => false,
+        // 's3' => false,
+        // 'og_image' => false,
+        // 'speculation' => false,
+        // 'decay' => false,
+    ],
 ];

@@ -178,29 +178,53 @@ $nextPost = is_array($adjacent['next'] ?? null) ? $adjacent['next'] : null;
 </section>
 <?php endif; ?>
 
-<?php if (($post['type'] ?? 'post') === 'post'): ?>
+<?php if (($post['type'] ?? 'post') === 'post' && ($comments !== [] || $commentFormHtml !== '')):
+    $isEnComments = ($lang ?? 'tr') === 'en';
+    $allowReply = !empty($commentsEnabled);
+    $countComments = static function (array $list) use (&$countComments): int {
+        $total = 0;
+        foreach ($list as $node) {
+            $total++;
+            if (!empty($node['replies']) && is_array($node['replies'])) {
+                $total += $countComments($node['replies']);
+            }
+        }
+        return $total;
+    };
+    $renderComments = static function (array $list, int $depth = 0) use (&$renderComments, $e, $isEnComments, $allowReply): string {
+        $out = '';
+        foreach ($list as $c) {
+            $cid = (int) ($c['id'] ?? 0);
+            $rawDate = (string) ($c['created_at'] ?? '');
+            $ts = $rawDate !== '' ? strtotime($rawDate . ' UTC') : false;
+            $dateHtml = $ts !== false
+                ? '<time datetime="' . $e(gmdate('c', $ts)) . '">' . $e(gmdate($isEnComments ? 'M j, Y H:i' : 'd.m.Y H:i', $ts)) . '</time>'
+                : $e(substr($rawDate, 0, 16));
+            $replyLink = ($allowReply && $depth < 2 && $cid > 0)
+                ? ' &middot; <a href="?reply_to=' . $cid . '#comment-form" rel="nofollow">' . ($isEnComments ? 'Reply' : 'Yanıtla') . '</a>'
+                : '';
+            $out .= '<div class="comment-item" id="comment-' . $cid . '">'
+                . '<div class="meta-row"><strong>' . $e((string) ($c['author_name'] ?? '')) . '</strong><span>' . $dateHtml . $replyLink . '</span></div>'
+                . '<p style="margin:.45rem 0 0">' . nl2br($e((string) ($c['content'] ?? '')), false) . '</p>';
+            if (!empty($c['replies']) && is_array($c['replies'])) {
+                if ($depth < 2) {
+                    $out .= '<div class="comment-replies">' . $renderComments($c['replies'], $depth + 1) . '</div>';
+                } else {
+                    $out .= $renderComments($c['replies'], $depth + 1);
+                }
+            }
+            $out .= '</div>';
+        }
+        return $out;
+    };
+?>
 <section class="comments-section" id="comments">
-<h2><?= ($lang ?? 'tr') === 'en' ? 'Comments' : 'Yorumlar' ?> (<?= count($comments) ?>)</h2>
+<h2><?= $isEnComments ? 'Comments' : 'Yorumlar' ?> (<?= $countComments($comments) ?>)</h2>
 <?php if (!empty($commentSubmitted)): ?>
-<div class="tldr-box"><?= ($lang ?? 'tr') === 'en' ? 'Your comment has been received and awaits moderation.' : 'Yorumunuz alındı, yönetici onayından sonra yayınlanacaktır.' ?></div>
+<div class="tldr-box"><?= $isEnComments ? 'Your comment has been received and awaits moderation.' : 'Yorumunuz alındı, yönetici onayından sonra yayınlanacaktır.' ?></div>
 <?php endif; ?>
 
-<?php foreach ($comments as $comment): ?>
-<div class="comment-item">
-<div class="meta-row"><strong><?= $e((string) $comment['author_name']) ?></strong><span><?= $e(substr((string) ($comment['created_at'] ?? ''), 0, 16)) ?></span></div>
-<p style="margin:.45rem 0 0"><?= nl2br($e((string) $comment['content']), false) ?></p>
-<?php if (!empty($comment['replies'])): ?>
-<div class="comment-replies">
-<?php foreach ($comment['replies'] as $reply): ?>
-<div class="comment-item">
-<div class="meta-row"><strong><?= $e((string) $reply['author_name']) ?></strong><span><?= $e(substr((string) ($reply['created_at'] ?? ''), 0, 16)) ?></span></div>
-<p style="margin:.45rem 0 0"><?= nl2br($e((string) $reply['content']), false) ?></p>
-</div>
-<?php endforeach; ?>
-</div>
-<?php endif; ?>
-</div>
-<?php endforeach; ?>
+<?= $renderComments($comments) ?>
 
 <?= $commentFormHtml ?>
 </section>

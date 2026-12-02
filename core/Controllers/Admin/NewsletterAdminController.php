@@ -68,7 +68,7 @@ final class NewsletterAdminController
             ? $this->renderSettingsCard($settings, $baseUrl, $csrf)
             : '';
 
-        $content = $this->view->template('newsletter/index', compact('baseUrl', 'csrf', 'driverEnum', 'queueTableHtml', 'settings', 'settingsCard', 'stats', 'subTableHtml', 'subscribers', 'user'));
+        $content = $this->view->template('newsletter/index', compact('baseUrl', 'csrf', 'driverEnum', 'queueTableHtml', 'search', 'settings', 'settingsCard', 'stats', 'subStatus', 'subTableHtml', 'subscribers', 'user'));
 
         return $this->view->render('E-Bülten & Partili SMTP Kuyruğu', $content, $user, [
             'activeNav' => 'newsletter',

@@ -811,4 +811,233 @@
             });
         });
     }
+
+    // ------------------------------------------------------------------------
+    // Media Picker Modal + Drag/Drop & Clipboard Paste Upload
+    // ------------------------------------------------------------------------
+    const mediaApiUrl = root.getAttribute('data-media-url') || '';
+    const mediaUploadUrl = root.getAttribute('data-media-upload-url') || '';
+    const pickerDialog = document.getElementById('media-picker-dialog');
+    const pickerGrid = document.getElementById('media-picker-grid');
+    const pickerStatus = document.getElementById('media-picker-status');
+    const pickerSearch = document.getElementById('media-picker-search');
+    const pickerUpload = document.getElementById('media-picker-upload');
+    const pickerPager = document.getElementById('media-picker-pagination');
+    const featuredSelect = document.getElementById('featured-image-select');
+    const featuredPreview = document.getElementById('featured-preview');
+    let pickerTarget = 'content';
+    let pickerSearchTimer = null;
+
+    const updateFeaturedPreview = (path, alt) => {
+        if (!featuredPreview) return;
+        featuredPreview.innerHTML = '';
+        if (path) {
+            featuredPreview.appendChild(createEl('img', { src: path, alt: alt || 'Öne çıkan görsel' }));
+        } else {
+            featuredPreview.appendChild(createEl('span', { class: 'sub-path' }, 'Öne çıkan görsel seçilmedi'));
+        }
+    };
+
+    if (featuredSelect) {
+        featuredSelect.addEventListener('change', () => {
+            const opt = featuredSelect.options[featuredSelect.selectedIndex];
+            const path = opt ? (opt.getAttribute('data-path') || '') : '';
+            updateFeaturedPreview(path, opt ? opt.textContent : '');
+        });
+    }
+
+    const insertMediaIntoContent = (item) => {
+        const alt = (item.alt_text || item.filename || 'görsel').replace(/[\[\]]/g, '');
+        const path = String(item.path || '');
+        if (!path) return;
+        if (formatSelect && formatSelect.value === 'blocks') {
+            blocks.push({ type: 'image', data: { url: path, alt } });
+            syncBlocksToTextarea();
+            renderBlockList();
+        } else {
+            const isImg = String(item.mime_type || '').startsWith('image/');
+            const md = isImg ? `![${alt}](${path})` : `[${alt}](${path})`;
+            wrapSelection(md, '', '');
+        }
+    };
+
+    const selectMediaItem = (item) => {
+        if (pickerTarget === 'featured' && featuredSelect) {
+            const idStr = String(item.id || '');
+            if (idStr) {
+                let opt = Array.from(featuredSelect.options).find((o) => o.value === idStr);
+                if (!opt) {
+                    opt = createEl('option', { value: idStr, 'data-path': item.path || '' }, item.filename || ('Medya #' + idStr));
+                    featuredSelect.appendChild(opt);
+                }
+                featuredSelect.value = idStr;
+                updateFeaturedPreview(item.path || '', item.alt_text || item.filename || '');
+            }
+        } else {
+            insertMediaIntoContent(item);
+        }
+        if (pickerDialog && typeof pickerDialog.close === 'function') {
+            pickerDialog.close();
+        }
+    };
+
+    const loadMediaPicker = async (page = 1, q = '') => {
+        if (!pickerGrid || !mediaApiUrl || !window.HiderAdmin) return;
+        if (pickerStatus) pickerStatus.textContent = 'Medya yükleniyor...';
+        pickerGrid.innerHTML = '';
+        if (pickerPager) pickerPager.innerHTML = '';
+
+        try {
+            const url = new URL(mediaApiUrl, window.location.origin);
+            url.searchParams.set('json', '1');
+            url.searchParams.set('page', String(page));
+            if (q) url.searchParams.set('q', q);
+
+            const res = await window.HiderAdmin.request(url.toString());
+            const data = await res.json();
+            const items = Array.isArray(data.items) ? data.items : [];
+            if (pickerStatus) {
+                pickerStatus.textContent = items.length ? `Toplam ${data.total || items.length} öğe` : 'Eşleşen medya bulunamadı.';
+            }
+
+            items.forEach((item) => {
+                const card = createEl('button', { type: 'button', class: 'media-picker-item' });
+                if (String(item.mime_type || '').startsWith('image/') && item.path) {
+                    card.appendChild(createEl('img', { src: item.path, alt: item.alt_text || item.filename || '', loading: 'lazy' }));
+                } else {
+                    card.appendChild(createEl('div', { class: 'media-picker-doc' }, 'PDF / Dosya'));
+                }
+                card.appendChild(createEl('span', { class: 'media-picker-name' }, item.filename || ('#' + item.id)));
+                card.addEventListener('click', () => selectMediaItem(item));
+                pickerGrid.appendChild(card);
+            });
+
+            if (pickerPager && data.last_page > 1) {
+                const cur = Number(data.current_page || 1);
+                if (cur > 1) {
+                    const prevBtn = createEl('button', { type: 'button', class: 'btn btn-ghost btn-sm' }, '← Önceki');
+                    prevBtn.addEventListener('click', () => loadMediaPicker(cur - 1, q));
+                    pickerPager.appendChild(prevBtn);
+                }
+                if (cur < Number(data.last_page)) {
+                    const nextBtn = createEl('button', { type: 'button', class: 'btn btn-ghost btn-sm' }, 'Sonraki →');
+                    nextBtn.addEventListener('click', () => loadMediaPicker(cur + 1, q));
+                    pickerPager.appendChild(nextBtn);
+                }
+            }
+        } catch {
+            if (pickerStatus) pickerStatus.textContent = 'Medya listesi yüklenemedi.';
+        }
+    };
+
+    const uploadMediaFile = async (file) => {
+        if (!mediaUploadUrl || !window.HiderAdmin || !file) return null;
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await window.HiderAdmin.request(mediaUploadUrl, {
+            method: 'POST',
+            body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok || !data.media) {
+            throw new Error(data.error || 'Yükleme başarısız.');
+        }
+        return data.media;
+    };
+
+    if (pickerDialog) {
+        document.querySelectorAll('[data-open-media-picker]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                pickerTarget = btn.getAttribute('data-open-media-picker') || 'content';
+                if (typeof pickerDialog.showModal === 'function') {
+                    pickerDialog.showModal();
+                } else {
+                    pickerDialog.setAttribute('open', 'open');
+                }
+                loadMediaPicker(1, pickerSearch ? pickerSearch.value.trim() : '');
+            });
+        });
+
+        const closeBtn = pickerDialog.querySelector('[data-media-picker-close]');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                if (typeof pickerDialog.close === 'function') {
+                    pickerDialog.close();
+                } else {
+                    pickerDialog.removeAttribute('open');
+                }
+            });
+        }
+
+        if (pickerSearch) {
+            pickerSearch.addEventListener('input', () => {
+                clearTimeout(pickerSearchTimer);
+                pickerSearchTimer = setTimeout(() => {
+                    loadMediaPicker(1, pickerSearch.value.trim());
+                }, 250);
+            });
+        }
+
+        if (pickerUpload) {
+            pickerUpload.addEventListener('change', async () => {
+                const file = pickerUpload.files && pickerUpload.files[0];
+                if (!file) return;
+                if (pickerStatus) pickerStatus.textContent = 'Görsel yükleniyor ve optimize ediliyor...';
+                try {
+                    const media = await uploadMediaFile(file);
+                    if (media) {
+                        selectMediaItem(media);
+                    }
+                } catch (err) {
+                    if (pickerStatus) pickerStatus.textContent = 'Hata: ' + (err.message || 'Yüklenemedi.');
+                } finally {
+                    pickerUpload.value = '';
+                }
+            });
+        }
+    }
+
+    if (textarea && mediaUploadUrl) {
+        const handleEditorFileUpload = async (file) => {
+            if (!file || !String(file.type || '').startsWith('image/')) return;
+            try {
+                const media = await uploadMediaFile(file);
+                if (media) {
+                    insertMediaIntoContent(media);
+                }
+            } catch {
+                // Silent fallback if upload fails
+            }
+        };
+
+        textarea.addEventListener('dragover', (event) => {
+            if (event.dataTransfer && Array.from(event.dataTransfer.types || []).includes('Files')) {
+                event.preventDefault();
+                textarea.classList.add('drop-active');
+            }
+        });
+        textarea.addEventListener('dragleave', () => textarea.classList.remove('drop-active'));
+        textarea.addEventListener('drop', async (event) => {
+            textarea.classList.remove('drop-active');
+            const files = event.dataTransfer && event.dataTransfer.files ? Array.from(event.dataTransfer.files) : [];
+            const imageFiles = files.filter((f) => String(f.type || '').startsWith('image/'));
+            if (imageFiles.length === 0) return;
+            event.preventDefault();
+            for (const file of imageFiles) {
+                await handleEditorFileUpload(file);
+            }
+        });
+        textarea.addEventListener('paste', async (event) => {
+            const items = event.clipboardData && event.clipboardData.items ? Array.from(event.clipboardData.items) : [];
+            const imageItems = items.filter((it) => it.kind === 'file' && String(it.type || '').startsWith('image/'));
+            if (imageItems.length === 0) return;
+            event.preventDefault();
+            for (const item of imageItems) {
+                const file = item.getAsFile();
+                if (file) {
+                    await handleEditorFileUpload(file);
+                }
+            }
+        });
+    }
 })();

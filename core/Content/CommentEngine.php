@@ -162,6 +162,10 @@ final class CommentEngine
         ?int $now = null,
         ?callable $turnstileClient = null,
     ): array {
+        if ($this->setting('comments_enabled', '1') === '0') {
+            return ['ok' => false, 'error' => 'Yorumlar site ayarlarından kapatılmıştır.', 'http_status' => 403];
+        }
+
         // 1. Verify post exists and is published
         $post = $this->db->table('posts')
             ->select('id', 'status')
@@ -307,6 +311,22 @@ final class CommentEngine
         return $tree;
     }
 
+    public function findApprovedAuthorName(int $postId, int $commentId): ?string
+    {
+        if ($postId <= 0 || $commentId <= 0) {
+            return null;
+        }
+
+        $row = $this->db->table('comments')
+            ->select('author_name')
+            ->where('id', $commentId)
+            ->where('post_id', $postId)
+            ->where('status', 'approved')
+            ->first();
+
+        return $row !== null ? (string) ($row['author_name'] ?? '') : null;
+    }
+
     /**
      * Lists comments for the Admin moderation queue joined with post title & slug.
      *
@@ -375,10 +395,17 @@ final class CommentEngine
     /**
      * Renders an accessible, XSS-safe public comment form with Honeypot, signed Timer, and optional Turnstile.
      */
-    public function renderCommentForm(int $postId, string $actionUrl = '/comments', ?int $now = null): string
-    {
+    public function renderCommentForm(
+        int $postId,
+        string $actionUrl = '/comments',
+        ?int $now = null,
+        string $lang = 'tr',
+        int $replyToId = 0,
+        ?string $replyToAuthor = null,
+    ): string {
         $e = static fn(string $v): string => Response::escape($v);
         $timer = $this->createTimerToken($now);
+        $isEn = strtolower($lang) === 'en';
 
         $turnstileHtml = '';
         if ($this->isTurnstileEnabled) {
@@ -386,20 +413,37 @@ final class CommentEngine
                 . '<div class="cf-turnstile" data-sitekey="' . $e($this->turnstileSiteKey) . '"></div>';
         }
 
+        $parentHtml = '';
+        $replyNoticeHtml = '';
+        if ($replyToId > 0) {
+            $parentHtml = '<input type="hidden" name="parent_id" value="' . $replyToId . '">';
+            $targetName = ($replyToAuthor !== null && trim($replyToAuthor) !== '') ? trim($replyToAuthor) : ('#' . $replyToId);
+            $replyNoticeHtml = $isEn
+                ? '<div class="hb-reply-notice">Replying to <strong>' . $e($targetName) . '</strong> &mdash; <a href="?#comment-form">Cancel</a></div>'
+                : '<div class="hb-reply-notice"><strong>' . $e($targetName) . '</strong> yorumuna yanıt veriyorsunuz &mdash; <a href="?#comment-form">İptal</a></div>';
+        }
+
+        $labelName = $isEn ? 'Your Name' : 'Adınız';
+        $labelEmail = $isEn ? 'Email (not published)' : 'E-posta (yayınlanmaz)';
+        $labelContent = $isEn ? 'Your Comment' : 'Yorumunuz';
+        $btnSubmit = $isEn ? 'Post Comment' : 'Yorumu Gönder';
+
         return <<<HTML
-<form method="post" action="{$e($actionUrl)}" class="hb-comment-form">
+<form id="comment-form" method="post" action="{$e($actionUrl)}" class="hb-comment-form">
 <input type="hidden" name="post_id" value="{$postId}">
+{$parentHtml}
 <input type="hidden" name="_ts" value="{$timer['ts']}">
 <input type="hidden" name="_ts_sig" value="{$e($timer['sig'])}">
+{$replyNoticeHtml}
 <div style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden" aria-hidden="true">
-<label for="hb-website-url">Web sitesi</label>
+<label for="hb-website-url">Website</label>
 <input id="hb-website-url" name="website_url" type="text" tabindex="-1" autocomplete="off" value="">
 </div>
-<div class="hb-field"><label for="hb-c-name">Adınız</label><input id="hb-c-name" name="author_name" type="text" required maxlength="100"></div>
-<div class="hb-field"><label for="hb-c-email">E-posta (yayınlanmaz)</label><input id="hb-c-email" name="author_email" type="email" required maxlength="190"></div>
-<div class="hb-field"><label for="hb-c-content">Yorumunuz</label><textarea id="hb-c-content" name="content" rows="4" required maxlength="3000"></textarea></div>
+<div class="hb-field"><label for="hb-c-name">{$e($labelName)}</label><input id="hb-c-name" name="author_name" type="text" required maxlength="100"></div>
+<div class="hb-field"><label for="hb-c-email">{$e($labelEmail)}</label><input id="hb-c-email" name="author_email" type="email" required maxlength="190"></div>
+<div class="hb-field"><label for="hb-c-content">{$e($labelContent)}</label><textarea id="hb-c-content" name="content" rows="4" required maxlength="3000"></textarea></div>
 {$turnstileHtml}
-<button type="submit" class="hb-btn">Yorumu Gönder</button>
+<button type="submit" class="hb-btn">{$e($btnSubmit)}</button>
 </form>
 HTML;
     }

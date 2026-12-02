@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Core\Controllers;
 
 use Core\Config;
+use Core\Enums\HttpMethod;
 use Core\Enums\HttpStatus;
 use Core\Request;
 use Core\Response;
@@ -89,6 +90,11 @@ final class NewsletterController
 
         if ($request->wantsJson) {
             return Response::json(['ok' => $ok], $ok ? HttpStatus::OK : HttpStatus::NOT_FOUND)->withNoCache();
+        }
+
+        // RFC 8058 Section 3.1 one-click POST from mail clients expects a quick 200 acknowledgement
+        if ($request->isMethod(HttpMethod::POST)) {
+            return Response::text($ok ? 'Unsubscribed' : 'Not Found', $ok ? HttpStatus::OK : HttpStatus::NOT_FOUND)->withNoCache();
         }
 
         return $this->renderStatusPage(

@@ -74,7 +74,7 @@ declare(strict_types=1);
 
 <div class="field">
 <label for="post-content">İçerik</label>
-<div id="hybrid-editor-root" class="hybrid-editor" data-preview-url="<?= $e($previewUrl) ?>">
+<div id="hybrid-editor-root" class="hybrid-editor" data-preview-url="<?= $e($previewUrl) ?>" data-media-url="<?= $e(($adminBase ?? '') . '/media') ?>" data-media-upload-url="<?= $e(($adminBase ?? '') . '/media/upload') ?>">
 <div class="editor-header">
 <div class="editor-tabs" role="tablist">
 <button type="button" class="editor-tab active" data-editor-tab="write">Düzenle</button>
@@ -101,7 +101,8 @@ declare(strict_types=1);
 <button type="button" data-md-action="steps" title="Adım adım (:::steps)">Adımlar</button>
 <button type="button" data-md-action="proscons" title="Artılar / eksiler (:::pros / :::cons)">Artı/Eksi</button>
 <button type="button" data-md-action="link" title="Bağlantı (Ctrl+K)">Link</button>
-<button type="button" data-md-action="image" title="Görsel">Görsel</button>
+<button type="button" data-md-action="image" title="Görsel bağlantısı ekle">Görsel</button>
+<button type="button" data-open-media-picker="content" title="Medya kütüphanesinden seç veya dosya yükle">Medya Ekle</button>
 <button type="button" data-md-action="table" title="Tablo">Tablo</button>
 <button type="button" data-md-action="hr" title="Ayırıcı çizgi">&mdash;</button>
 <?= $paywallToolbarBtn ?>
@@ -217,3 +218,20 @@ declare(strict_types=1);
 </form>
 
 <?= $revisionsHtml ?>
+
+<dialog id="media-picker-dialog" class="media-picker-dialog" aria-labelledby="media-picker-title">
+<div class="media-picker-head">
+<h3 id="media-picker-title" class="card-title">Medya Seçici</h3>
+<button type="button" class="btn btn-ghost btn-sm" data-media-picker-close aria-label="Kapat">&times; Kapat</button>
+</div>
+<div class="media-picker-bar">
+<input type="search" id="media-picker-search" placeholder="Dosya adı veya alt metin ara..." aria-label="Medya ara" style="flex:1">
+<label class="btn btn-primary btn-sm" style="cursor:pointer">
++ Yeni Yükle
+<input type="file" id="media-picker-upload" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,application/pdf" hidden>
+</label>
+</div>
+<div id="media-picker-status" class="sub-path" aria-live="polite"></div>
+<div id="media-picker-grid" class="media-picker-grid"></div>
+<div id="media-picker-pagination" class="chip-row" style="justify-content:flex-end"></div>
+</dialog>

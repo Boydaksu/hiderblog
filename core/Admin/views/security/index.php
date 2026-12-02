@@ -82,3 +82,14 @@ declare(strict_types=1);
 </form>
 </article>
 </section>
+
+<article class="card stack-sm" style="margin-top:1rem">
+<div class="card-header">
+<h2 class="card-title">Oturum Güvenliği</h2>
+</div>
+<p class="sub-path">Hesabınızla açık olan diğer tüm tarayıcı ve cihaz oturumlarını anında sonlandırabilirsiniz.</p>
+<form method="post" action="<?= $e($__x0 . '/security/sessions/revoke') ?>" data-confirm="Tüm cihazlardaki aktif oturumlarınız kapatılacak ve yeniden giriş yapmanız gerekecek. Devam edilsin mi?">
+<input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+<button type="submit" class="btn btn-danger btn-sm">Tüm Cihazlarda Oturumu Kapat</button>
+</form>
+</article>

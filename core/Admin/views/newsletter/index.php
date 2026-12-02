@@ -112,16 +112,47 @@ declare(strict_types=1);
 </section>
 
 <section class="card stack-md">
-<div class="card-header">
+<div class="card-header" style="flex-wrap:wrap;gap:.75rem">
 <h2 class="card-title">Abone Listesi (<?= $subscribers['total'] ?>)</h2>
+<form method="get" action="<?= $e($baseUrl) ?>" class="row-actions" style="margin:0;flex:1;max-width:22rem">
+<?php if (!empty($subStatus)): ?><input type="hidden" name="status" value="<?= $e((string) $subStatus) ?>"><?php endif; ?>
+<input type="search" name="q" value="<?= $e((string) ($search ?? '')) ?>" placeholder="E-posta ara..." aria-label="E-posta ara" style="flex:1">
+<button type="submit" class="btn btn-ghost btn-sm">Ara</button>
+</form>
+<?php $qParam = !empty($search) ? ('q=' . rawurlencode((string) $search)) : ''; ?>
 <div class="chip-row">
-<a href="<?= $e($baseUrl) ?>" class="btn btn-ghost btn-sm">Tümü</a>
-<a href="<?= $e($baseUrl . '?status=active') ?>" class="btn btn-ghost btn-sm">Aktif</a>
-<a href="<?= $e($baseUrl . '?status=pending') ?>" class="btn btn-ghost btn-sm">Onay Bekleyen</a>
-<a href="<?= $e($baseUrl . '?status=unsubscribed') ?>" class="btn btn-ghost btn-sm">Çıkmış</a>
+<a href="<?= $e($baseUrl . ($qParam !== '' ? '?' . $qParam : '')) ?>" class="btn btn-ghost btn-sm">Tümü</a>
+<a href="<?= $e($baseUrl . '?status=active' . ($qParam !== '' ? '&' . $qParam : '')) ?>" class="btn btn-ghost btn-sm">Aktif</a>
+<a href="<?= $e($baseUrl . '?status=pending' . ($qParam !== '' ? '&' . $qParam : '')) ?>" class="btn btn-ghost btn-sm">Onay Bekleyen</a>
+<a href="<?= $e($baseUrl . '?status=unsubscribed' . ($qParam !== '' ? '&' . $qParam : '')) ?>" class="btn btn-ghost btn-sm">Çıkmış</a>
 </div>
 </div>
 <?= $subTableHtml ?>
+<?php
+$curSubPage = (int) ($subscribers['current_page'] ?? 1);
+$lastSubPage = (int) ($subscribers['last_page'] ?? 1);
+if ($lastSubPage > 1):
+    $subQueryParts = [];
+    if (!empty($subStatus)) {
+        $subQueryParts[] = 'status=' . rawurlencode((string) $subStatus);
+    }
+    if (!empty($search)) {
+        $subQueryParts[] = 'q=' . rawurlencode((string) $search);
+    }
+    $subQueryPrefix = $subQueryParts !== [] ? (implode('&', $subQueryParts) . '&') : '';
+?>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap">
+<span class="sub-path">Sayfa <?= $curSubPage ?> / <?= $lastSubPage ?></span>
+<div class="chip-row">
+<?php if ($curSubPage > 1): ?>
+<a href="<?= $e($baseUrl . '?' . $subQueryPrefix . 'page=' . ($curSubPage - 1)) ?>" class="btn btn-ghost btn-sm">&larr; Önceki</a>
+<?php endif; ?>
+<?php if ($curSubPage < $lastSubPage): ?>
+<a href="<?= $e($baseUrl . '?' . $subQueryPrefix . 'page=' . ($curSubPage + 1)) ?>" class="btn btn-ghost btn-sm">Sonraki &rarr;</a>
+<?php endif; ?>
+</div>
+</div>
+<?php endif; ?>
 </section>
 
 <section class="card stack-md">

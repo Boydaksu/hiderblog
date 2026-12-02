@@ -1,15 +1,15 @@
 {
     "schema_version": 1,
-    "generated_at_utc": "2026-12-02T10:16:25+00:00",
+    "generated_at_utc": "2026-12-02T10:47:13+00:00",
     "generator": "tools/generate_sbom_and_assets.php",
     "budgets_baseline_note": "Numerical budgets defined in ADR-0002 from R00.02 baseline measurements.",
     "assets": {
         "public/assets/admin.css": {
             "path": "public/assets/admin.css",
-            "bytes": 32362,
-            "gzip_bytes": 5977,
-            "sha256": "40f3da9a12c784c5c2a643b9743d0d985e23a7e320869d6c40e6b9751f040604",
-            "version_hash": "40f3da9a12c7"
+            "bytes": 34436,
+            "gzip_bytes": 6263,
+            "sha256": "6afd8aa6c12acbc4a593dbcb32a6cdc54d7e1789452a5fcf6e7566aec43d2e88",
+            "version_hash": "6afd8aa6c12a"
         },
         "public/assets/admin.js": {
             "path": "public/assets/admin.js",
@@ -20,10 +20,10 @@
         },
         "public/assets/editor.js": {
             "path": "public/assets/editor.js",
-            "bytes": 36714,
-            "gzip_bytes": 8691,
-            "sha256": "79b86a1f65c5f6ace20d40e2a9b0d757d3bead5848c90f4971f369ebf6be8194",
-            "version_hash": "79b86a1f65c5"
+            "bytes": 47061,
+            "gzip_bytes": 10674,
+            "sha256": "38b5192cb711f2460670a730627325adf2507d9693695e578fa87a64312f8cbb",
+            "version_hash": "38b5192cb711"
         },
         "public/assets/autosave.js": {
             "path": "public/assets/autosave.js",

@@ -1,5 +1,27 @@
 # Değişiklik Günlüğü
 
+## 1.2.0 (2026-12-02)
+
+Faz 2 — Çekirdek Eksikler: kullanıcı ve rol yönetimi, genel ayarlar/modül yöneticisi, web şifre sıfırlama, birleşik e-posta taşıyıcısı, yorum/e-bülten tamamlayıcıları ve editör medya seçicisi.
+
+### Kullanıcı Yönetimi & Profil
+- **Kullanıcı & Rol CRUD (`/users/*`):** `UserRepository` ve `UserAdminController` ile Yönetici, Editör ve Yazar hesapları oluşturma, düzenleme, rol değiştirme, son yönetici koruması ve silinen yazarın yazılarını güvenle devretme eklendi.
+- **Kişisel Profil & Oturum Güvenliği (`/profile/*`):** Tüm oturum açmış roller için yazar profili (biyografi, avatar, sosyal bağlantılar, URL kısa adı), şifre değiştirme, self-servis 2FA/kurtarma kodları yönetimi ve `/security` ile `/profile` üzerinden tüm cihazlarda oturum kapatma düğmesi eklendi.
+
+### Genel Site Ayarları & Modül Yöneticisi
+- **Genel Ayarlar (`/settings`):** `SettingsAdminController` üzerinden site adı, meta açıklama, site URL, sayfa başına yazı sayısı (`posts_per_page`), yorum açma/kapatma (`comments_enabled`), varsayılan OG görseli (`default_og_image`), ek `robots.txt` kuralları ve `/ads.txt` yönetimi eklendi.
+- **Panel Modül Yöneticisi:** `ModuleRegistry` veritabanı geçersiz kılmalarını (`module_enabled_*`) destekleyecek şekilde genişletildi (`config.php` tanımları kilitli kalmaya devam eder).
+- **Şema düzeltmesi:** `SeoEngine::extractSocialSameAs()` artık hem düz URL dizilerini hem `{label, url}` sosyal bağlantı nesnelerini destekliyor.
+
+### Web Şifre Sıfırlama & Birleşik Posta Taşıyıcısı
+- **Şifremi Unuttum Akışı:** Giriş ekranına bağlantı eklendi; `GET/POST /forgot-password` ve `GET/POST /reset-password` uçları `PasswordResetService` (`?uid=...&token=...`) ile bağlandı.
+- **Birleşik `TransactionalMailer`:** Sistem yapılandırılmış SMTP/Resend/SES sürücüsü mevcutsa otomatik olarak `MailTransport` üzerinden gönderim yapar; PHP `mail()` yedeğinde `multipart/alternative` HTML+metin e-postalarını destekler.
+
+### Yorumlar, E-Bülten & Editör
+- **Yorumlar:** `CommentEngine::renderCommentForm()` TR/EN yerelleştirmesi ve `?reply_to=` yanıt başlığı kazandı; `single.php` 3 seviyeye kadar özyinelemeli iç içe yanıt ve yanıt bağlantısı render ediyor; admin moderasyonunda sayfalama ve `Bekleyen` durumu düğmesi eklendi.
+- **E-Bülten:** `POST /newsletter/unsubscribe/{token}` ve `MailTransport` (SMTP, Resend, Amazon SES v2) üzerinde RFC 8058 `List-Unsubscribe-Post: List-Unsubscribe=One-Click` başlıkları eklendi; abone listesine arama ve sayfalama eklendi.
+- **Editör Medya Seçici & Çoklu Sürükle-Bırak:** `<dialog id="media-picker-dialog">`, `#post-content` üzerinde sürükle-bırak/panodan görsel yapıştırma, >50 medya arşivinde seçili öne çıkan görselin korunması + önizleme ve `/media` sayfasında çoklu sürükle-bırak yükleme eklendi.
+
 ## 1.1.1 (2026-12-02)
 
 Faz 1 — Acil Stabilizasyon: besleme, kimlik/güvenlik, önbellek, modül sınırları ve editör düzeltmeleri.

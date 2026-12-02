@@ -10,6 +10,7 @@ use Core\Backup\BackupRestorer;
 use Core\Api\ApiRoutes;
 use Core\Api\ApiTokenManager;
 use Core\Auth\PasswordResetService;
+use Core\Auth\UserRepository;
 use Core\Content\AuthorRepository;
 use Core\Content\CommentEngine;
 use Core\Content\ContentDecayRadar;
@@ -66,7 +67,7 @@ use Throwable;
  */
 final class App
 {
-    public const string VERSION = '1.1.0';
+    public const string VERSION = '1.2.0';
 
     public private(set) string $basePath;
 
@@ -137,7 +138,11 @@ final class App
         $this->instance(Config::class, $this->config);
         $this->instance('config', $this->config);
 
-        $this->singleton(ModuleRegistry::class, static fn(self $app): ModuleRegistry => new ModuleRegistry($app->config));
+        $this->singleton(ModuleRegistry::class, static function (self $app): ModuleRegistry {
+            $db = $app->isInstalled ? $app->make(Database::class) : null;
+
+            return new ModuleRegistry($app->config, $db instanceof Database ? $db : null);
+        });
         $this->singleton(Database::class, static fn(self $app): Database => Database::fromConfig($app->config));
         $this->singleton('db', static fn(self $app): Database => $app->make(Database::class));
 
@@ -166,6 +171,14 @@ final class App
             return new Auth($db, $session, $app->config, $audit);
         });
         $this->singleton('auth', static fn(self $app): Auth => $app->make(Auth::class));
+
+        $this->singleton(UserRepository::class, static function (self $app): UserRepository {
+            /** @var Database $db */
+            $db = $app->make(Database::class);
+
+            return new UserRepository($db);
+        });
+        $this->singleton('users', static fn(self $app): UserRepository => $app->make(UserRepository::class));
 
         $this->singleton(AuthorizationPolicy::class, static function (self $app): AuthorizationPolicy {
             /** @var Database $db */
@@ -347,7 +360,18 @@ final class App
         $this->singleton(SecretVault::class, static fn(self $app): SecretVault => new SecretVault($app->config));
         $this->singleton('secret_vault', static fn(self $app): SecretVault => $app->make(SecretVault::class));
 
-        $this->singleton(TransactionalMailer::class, static fn(self $app): TransactionalMailer => new TransactionalMailer($app->config));
+        $this->singleton(TransactionalMailer::class, static function (self $app): TransactionalMailer {
+            $db = $app->isInstalled ? $app->make(Database::class) : null;
+            /** @var SecretVault $vault */
+            $vault = $app->make(SecretVault::class);
+
+            return new TransactionalMailer(
+                $app->config,
+                null,
+                $db instanceof Database ? $db : null,
+                $vault,
+            );
+        });
 
         $this->singleton(PasswordResetService::class, static function (self $app): PasswordResetService {
             /** @var Database $db */
@@ -746,7 +770,12 @@ final class App
             if ($modules->enabled('newsletter')) {
                 $this->router()->post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'], 'newsletter.subscribe');
                 $this->router()->get('/newsletter/confirm/{token:[a-f0-9]{32,64}}', [NewsletterController::class, 'confirm'], 'newsletter.confirm');
-                $this->router()->get('/newsletter/unsubscribe/{token:[a-f0-9]{32,64}}', [NewsletterController::class, 'unsubscribe'], 'newsletter.unsubscribe');
+                $this->router()->match(
+                    [HttpMethod::GET, HttpMethod::POST],
+                    '/newsletter/unsubscribe/{token:[a-f0-9]{32,64}}',
+                    [NewsletterController::class, 'unsubscribe'],
+                    'newsletter.unsubscribe',
+                );
             }
             /** @var AffiliateManager $affiliate */
             $affiliate = $this->make(AffiliateManager::class);

@@ -309,11 +309,19 @@ final class FrontController
         }
         $headTags = $this->seo->renderHeadTags($post, $headOptions);
 
+        $commentsEnabled = $this->seo->setting('comments_enabled', '1') !== '0';
         $approvedComments = ($post['type'] ?? 'post') === 'post'
             ? $this->comments->approvedForPost($postId)
             : [];
-        $commentFormHtml = ($post['type'] ?? 'post') === 'post'
-            ? $this->comments->renderCommentForm($postId, '/comments')
+        $replyToId = max(0, (int) ($request->queryParam('reply_to') ?? 0));
+        $replyToAuthor = ($replyToId > 0 && $commentsEnabled)
+            ? $this->comments->findApprovedAuthorName($postId, $replyToId)
+            : null;
+        if ($replyToAuthor === null) {
+            $replyToId = 0;
+        }
+        $commentFormHtml = (($post['type'] ?? 'post') === 'post' && $commentsEnabled)
+            ? $this->comments->renderCommentForm($postId, '/comments', null, $lang, $replyToId, $replyToAuthor)
             : '';
         $seriesNav = $this->series->buildNavigationContext($post);
 
@@ -342,6 +350,7 @@ final class FrontController
             'relatedCategories' => $this->posts->primaryCategories(array_map(static fn(array $r): int => (int) $r['id'], $relatedPosts)),
             'adjacent' => $adjacent,
             'comments' => $approvedComments,
+            'commentsEnabled' => $commentsEnabled,
             'commentFormHtml' => $commentFormHtml,
             'commentSubmitted' => $request->queryParam('comment') === 'submitted',
             'paywallUnlocked' => $isLockedPost && $hasAccess && $request->queryParam('unlocked') === '1',
@@ -460,7 +469,8 @@ final class FrontController
     private function renderHome(Request $request, string $lang): Response
     {
         $page = max(1, (int) ($request->queryParam('page') ?? 1));
-        $listing = $this->posts->publishedCards($lang, $page, 12);
+        $perPage = max(1, min(50, (int) $this->seo->setting('posts_per_page', '12')));
+        $listing = $this->posts->publishedCards($lang, $page, $perPage);
 
         $index = $this->seo->indexability()->forArchive('/' . $lang, $page, (int) $listing['last_page'], (int) $listing['total'], $lang);
         if ($index['status'] === 404) {
@@ -539,6 +549,7 @@ final class FrontController
         }
 
         $page = max(1, (int) ($request->queryParam('page') ?? 1));
+        $perPage = max(1, min(50, (int) $this->seo->setting('posts_per_page', '12')));
         $taxId = (int) $taxonomy['id'];
 
         $listing = $this->db->table('posts', 'p')
@@ -548,7 +559,7 @@ final class FrontController
             ->where('p.status', PostStatus::PUBLISHED->value)
             ->where('p.type', 'post')
             ->orderBy('p.published_at', 'DESC')
-            ->paginate($page, 12);
+            ->paginate($page, $perPage);
 
         $archivePath = '/' . $lang . '/' . $type->value . '/' . (string) $taxonomy['slug'];
         $index = $this->seo->indexability()->forArchive($archivePath, $page, (int) $listing['last_page'], (int) $listing['total'], $lang);

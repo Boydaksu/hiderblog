@@ -226,6 +226,7 @@ final class MailTransport
         $unsub = trim((string) ($message['unsubscribe_url'] ?? ''));
         if ($unsub !== '' && !preg_match('/[\r\n]/', $unsub)) {
             $headers[] = 'List-Unsubscribe: <' . $unsub . '>';
+            $headers[] = 'List-Unsubscribe-Post: List-Unsubscribe=One-Click';
         }
 
         return implode("\r\n", $headers) . "\r\n\r\n" . chunk_split(base64_encode($message['html']));
@@ -259,8 +260,11 @@ final class MailTransport
         ];
 
         $unsub = trim((string) ($message['unsubscribe_url'] ?? ''));
-        if ($unsub !== '') {
-            $payload['headers'] = ['List-Unsubscribe' => '<' . $unsub . '>'];
+        if ($unsub !== '' && !preg_match('/[\r\n]/', $unsub)) {
+            $payload['headers'] = [
+                'List-Unsubscribe' => '<' . $unsub . '>',
+                'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
+            ];
         }
 
         $this->curlPostJson(
@@ -301,18 +305,27 @@ final class MailTransport
             ? sprintf('%s <%s>', $fromName, $this->sanitizeHeaderAddr($message['from_email']))
             : $this->sanitizeHeaderAddr($message['from_email']);
 
+        $simpleContent = [
+            'Subject' => ['Data' => $message['subject'], 'Charset' => 'UTF-8'],
+            'Body' => [
+                'Html' => ['Data' => $message['html'], 'Charset' => 'UTF-8'],
+            ],
+        ];
+        $unsub = trim((string) ($message['unsubscribe_url'] ?? ''));
+        if ($unsub !== '' && !preg_match('/[\r\n]/', $unsub)) {
+            $simpleContent['Headers'] = [
+                ['Name' => 'List-Unsubscribe', 'Value' => '<' . $unsub . '>'],
+                ['Name' => 'List-Unsubscribe-Post', 'Value' => 'List-Unsubscribe=One-Click'],
+            ];
+        }
+
         $payload = [
             'FromEmailAddress' => $from,
             'Destination' => [
                 'ToAddresses' => [$this->sanitizeHeaderAddr($message['to'])],
             ],
             'Content' => [
-                'Simple' => [
-                    'Subject' => ['Data' => $message['subject'], 'Charset' => 'UTF-8'],
-                    'Body' => [
-                        'Html' => ['Data' => $message['html'], 'Charset' => 'UTF-8'],
-                    ],
-                ],
+                'Simple' => $simpleContent,
             ],
         ];
 

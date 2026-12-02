@@ -65,13 +65,13 @@ use Core\App;
 </button>
 <a href="/" target="_blank" rel="noopener" class="btn btn-ghost topbar-optional">Siteyi Gör</a>
 <button type="button" class="btn btn-ghost topbar-optional" data-theme-toggle aria-pressed="false">Karanlık</button>
-<div class="user-pill topbar-optional">
+<a href="<?= $e($adminBase . '/profile') ?>" class="user-pill topbar-optional" title="Profilim ve hesap güvenliği">
 <span class="user-avatar" aria-hidden="true"><?= $e($user->initials()) ?></span>
 <span class="user-meta">
 <strong><?= $e($user->displayName) ?></strong>
 <span class="user-role"><?= $e($user->role->label()) ?></span>
 </span>
-</div>
+</a>
 <form method="post" action="<?= $e($adminBase . '/logout') ?>" style="margin:0">
 <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
 <button type="submit" class="btn btn-danger-ghost">Çıkış</button>
