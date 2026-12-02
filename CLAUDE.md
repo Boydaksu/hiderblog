@@ -10,12 +10,13 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Yedek: `php backup.php create|list|verify <dosya>|restore <dosya> --yes`
 - MariaDB testi (CI'da MariaDB 10.11 ile her push'ta koşar): `HB_TEST_MYSQL_DSN="mysql:host=127.0.0.1;port=3306" HB_TEST_MYSQL_USER=… HB_TEST_MYSQL_PASS=… php tests/database/migrator_test.php`
 - Admin HTML anlık görüntüsü: `php tools/admin_snapshot.php --out=<klasör> [--compare=<klasör>]` (refactor öncesi/sonrası tüm admin ekranlarını örnek veriyle birebir karşılaştırır)
-- Arayüz kontrolü: `php tools/ui/capture.php [--only=front|admin]` → `storage/test-output/ui/*.png` + `report.json` (360 px gerçek mobil, açık/koyu, taşma raporu). Arayüz değişikliğinden sonra çalıştır ve görüntülere bak.
+- Arayüz kontrolü: `php tools/ui/capture.php [--only=front|admin] [--pages=admin-menus,…]` → `storage/test-output/ui/*.png` + `report.json` (360 px gerçek mobil, açık/koyu, taşma raporu). Arayüz değişikliğinden sonra çalıştır ve görüntülere bak.
 - Sağlık raporu: `php doctor.php` (canlıya çıkış / güncelleme sonrası)
 - Parola sıfırlama: `php user.php reset-password <kullanıcı>` (gizli giriş; parolayı asla komut argümanı yapma)
 - Sürüm etiketleri `vX.Y.Z` (açıklamalı), `App::VERSION` ile aynı commit'e konur.
 - Release: `php tools/build_clean_release.php` → `php tools/verify_release_zip.php`; uçtan uca prova `tests/release/rehearsal_test.php`
 - Canlıya çıkış ve güncelleme prosedürü: `deploy/CANLIYA-CIKIS.md`. Pakete giren her kök dosya `build/release-allowlist.json` içinde olmalı.
+- `public/assets/*` dosyası değişince `php tools/generate_sbom_and_assets.php` (asset manifest'i; test denetler).
 - CSS/JS adresleri her zaman sürümlü: admin `$view->asset('/assets/x.css')`, tema `$asset('style.css')`.
 - Secret tarama: `php tools/secret_scan.php --target=. --mode=source` (`.gitignore`'daki dosyaları atlar; testlerdeki sahte anahtar satırı `// secret-scan: fixture` ile işaretlenir, yalnızca `tests/` altında geçerli)
 - Yerel sunucu: `php -S 127.0.0.1:8080 -t public public/index.php` (config: `config.php`, gitignore'lu)
@@ -76,7 +77,8 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 
 ## Admin
 - Yeni ya da değiştirilen admin ekranları şablonla yazılır: `$this->view->page($başlık, 'klasör/ad', $veri, $user, ['activeNav' => …])`, şablon `core/Admin/views/klasör/ad.php` (`$e` kaçış, `$view->template('partials/date', …)`).
-- Listeler `table.table-cards` + her `<td data-label="…">` ile yazılır (telefonda kart görünümü).
+- Listeler `table.table-cards` + her `<td data-label="…">` ile yazılır (telefonda kart görünümü); anahtar-değer tabloları thead'siz yazılır. Uyarı: `<div class="alert …"><span><strong>Başlık:</strong> metin</span>[düğme]</div>`, alt alta için `alert-stack`.
+- Satır içi `style=""` yerine `admin.css` yardımcıları: `hint`, `hint-sm`, `text-muted`, `w-full`, `grow`, `nowrap`, `break-anywhere`, `span-all`, `split-row`, `code-block`. Satır içi stil sayısı yalnızca azalabilir (`tests/admin/view_markup_test.php`).
 - Controller action imzası `(Request $request)` ya da `(Request $request, App $app)`; rota parametresi `$request->routeParam('id')` ile okunur (test denetler).
 - Bütün admin ekranları `core/Admin/views/<ekran>/` altında; controller'larda HTML string'i ya da heredoc yok (`tests/admin/no_inline_html_test.php` denetler). Controller düz veri (dizi/değer) hazırlar, işaretlemeyi şablon üretir. Şablonda sınıf adı kullanma (controller'ın `use` satırları şablona geçmez); enum seçeneklerini controller'da `değer => etiket` dizisine çevir.
 - Ekrana özel script: `render(..., ['scripts' => ['/assets/x.js']])` (layout sürümlü ve `defer` ekler); satır içi `<script>` gerekiyorsa şablonda `<script<?= $view->nonceAttr() ?>>`.

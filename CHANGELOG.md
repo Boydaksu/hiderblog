@@ -6,6 +6,9 @@
 - **Yorum moderasyonu:** durum filtresi (ör. spam) sayfalama bağlantılarında kayboluyordu; düzeltildi ve test eklendi.
 - Admin layout'unda `headExtra` (ham HTML) yerine `scripts` seçeneği (sürümlü, `defer`); kullanılmayan `actions` seçeneği kaldırıldı.
 - **`App.php` bölündü (1437 → 782 satır):** servis kayıtları `core/Bootstrap/CoreServices` + `ModuleServices`, rotalar `HttpRoutes`, hook/iş/cron kayıtları `ModuleHooks`, middleware `App::registerMiddleware()`. Açılış sonucu (rotalar, hook sırası, middleware, iş işleyicileri, cron işleri, servisler) öncesiyle birebir aynı.
+- **Admin telefonda:** bütün liste tabloları telefonda etiketli kart görünümünde (19 tabloda etiketler eksikti, 7 tablo hiç kart olmuyordu; Menü ekranında bağlantı sütunu kesiliyordu). Kart hücresinde birden çok öğe artık doğru hizalanıyor; istatistik kartları telefonda iki sütun; uyarı kutularında başlık ayrı sütuna sıkışmıyor; `type` vermeyen giriş kutuları da ortak stili alıyor.
+- Admin şablonlarındaki satır içi stillerin yarısı (250 → 129) `admin.css` yardımcı sınıflarına taşındı; kural testi `tests/admin/view_markup_test.php`.
+- `tools/ui/capture.php` artık açık modüllerin 29 admin ekranını örnek veriyle çekiyor (`--pages=` ile seçilebilir).
 - Bülten onay/çıkış sonuç sayfası `Response::notice()` içine taşındı (çıktı aynı).
 - `tools/admin_snapshot.php` artık sorgu parametreli ekranları (düzenleme modu, filtreler, içe aktarma işi) ve tablo satırlarını da örnek veriyle kapsıyor; boşluk, saat ve rastgele kimlik farklarını yok sayıyor.
 

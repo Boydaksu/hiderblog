@@ -12,7 +12,7 @@ declare(strict_types=1);
  * @var mixed $recoveryCount
  */
 ?>
-<?php if ($newCodes !== []): ?><div class="alert alert-ok" style="flex-direction:column;align-items:stretch;gap:.5rem"><strong>Tek Kullanımlık Kurtarma Kodlarınız (Yalnızca Bir Kez Gösterilir — Güvenle Saklayın):</strong><div style="display:flex;flex-wrap:wrap;gap:.5rem"><?= implode(' ', array_map(static fn(string $c): string => '<code>' . $e($c) . '</code>', $newCodes)) ?></div></div><?php endif ?>
+<?php if ($newCodes !== []): ?><div class="alert alert-ok alert-stack"><strong>Tek Kullanımlık Kurtarma Kodlarınız (Yalnızca Bir Kez Gösterilir — Güvenle Saklayın):</strong><div style="display:flex;flex-wrap:wrap;gap:.5rem"><?= implode(' ', array_map(static fn(string $c): string => '<code>' . $e($c) . '</code>', $newCodes)) ?></div></div><?php endif ?>
 <div class="alert alert-ok"><span>Google Authenticator (RFC 6238 TOTP) hesabınızda aktif. Kalan kurtarma kodu: <strong><?= $recoveryCount ?></strong>.</span></div>
 <form method="post" action="<?= $e($baseUrl . '/2fa/recovery-codes') ?>" class="stack-sm">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">

@@ -64,26 +64,26 @@ declare(strict_types=1);
 <div class="card-header">
 <h2 class="card-title">WAL Bakım &amp; Tek Dosya Taşınabilirlik</h2>
 </div>
-<p style="margin:0;color:var(--fg-muted);font-size:.9rem">Write-Ahead Logging (WAL) modunda okuma istekleri yazma kilitlerine takılmaz. Periyodik checkpoint ve VACUUM işlemleri dosya boyutunu dengede tutar.</p>
+<p class="hint">Write-Ahead Logging (WAL) modunda okuma istekleri yazma kilitlerine takılmaz. Periyodik checkpoint ve VACUUM işlemleri dosya boyutunu dengede tutar.</p>
 
 <div class="stack-sm">
-<form method="post" action="<?= $e($baseUrl . '/checkpoint') ?>" class="row-actions" style="margin:0">
+<form method="post" action="<?= $e($baseUrl . '/checkpoint') ?>" class="row-actions">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <input type="hidden" name="mode" value="TRUNCATE">
 <button type="submit" class="btn btn-primary"<?= $disableActions ?>>WAL Checkpoint (TRUNCATE)</button>
 </form>
 
-<form method="post" action="<?= $e($baseUrl . '/vacuum') ?>" style="margin:0">
+<form method="post" action="<?= $e($baseUrl . '/vacuum') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-ghost"<?= $disableActions ?>>VACUUM &amp; PRAGMA optimize Çalıştır</button>
 </form>
 
-<form method="post" action="<?= $e($baseUrl . '/optimize') ?>" style="margin:0">
+<form method="post" action="<?= $e($baseUrl . '/optimize') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-ghost">Sorgu Planlayıcıyı Optimize Et</button>
 </form>
 
-<form method="post" action="<?= $e($baseUrl . '/integrity') ?>" style="margin:0">
+<form method="post" action="<?= $e($baseUrl . '/integrity') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-ghost">Bütünlük Testi (integrity_check)</button>
 </form>

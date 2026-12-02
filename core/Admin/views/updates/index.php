@@ -46,14 +46,14 @@ declare(strict_types=1);
 </div>
 </section>
 
-<?php if ($safetyLocked): ?><div class="alert alert-warn"><strong>Güvenlik Kısıtı (R00.03):</strong> İmzasız tek tık çekirdek güncellemesi (<code>R02.04 / SEC-08</code> Ed25519 imza doğrulaması eklenene kadar) ve dış ağ sürüm kontrolü (<code>R02.01 / SEC-12</code>) geçici olarak kapalıdır. Geçmiş ve depo ayarları korunmaktadır.</div><?php endif ?>
+<?php if ($safetyLocked): ?><div class="alert alert-warn"><span><strong>Güvenlik Kısıtı (R00.03):</strong> İmzasız tek tık çekirdek güncellemesi (<code>R02.04 / SEC-08</code> Ed25519 imza doğrulaması eklenene kadar) ve dış ağ sürüm kontrolü (<code>R02.01 / SEC-12</code>) geçici olarak kapalıdır. Geçmiş ve depo ayarları korunmaktadır.</span></div><?php endif ?>
 
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">GitHub Releases Sürüm Kontrolü &amp; Tek Tık Güncelleme</h2>
 <div class="row-actions">
 <div class="row-actions"><span class="badge <?= $settings['zip_supported'] ? 'badge-ok' : 'badge-err' ?>">ZipArchive</span><span class="badge <?= $settings['curl_supported'] ? 'badge-ok' : 'badge-err' ?>">cURL</span><span class="badge <?= $settings['core_writable'] ? 'badge-ok' : 'badge-err' ?>">core/ Yazılabilir</span></div>
-<form method="post" action="<?= $e($baseUrl . '/check') ?>" style="margin:0">
+<form method="post" action="<?= $e($baseUrl . '/check') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-ghost btn-sm">Şimdi Kontrol Et</button>
 </form>
@@ -96,9 +96,9 @@ declare(strict_types=1);
 <?php if ($history === []): ?>
 <div class="empty-state">Henüz kaydedilmiş bir güncelleme geçmişi bulunmuyor.</div>
 <?php else: ?>
-<div class="table-wrap"><table><thead><tr><th>Sürüm Geçişi</th><th>Durum</th><th>Güncellenen</th><th>Ön Yedek</th><th>Tarih (UTC)</th></tr></thead><tbody>
+<div class="table-wrap"><table class="table-cards"><thead><tr><th>Sürüm Geçişi</th><th>Durum</th><th>Güncellenen</th><th>Ön Yedek</th><th>Tarih (UTC)</th></tr></thead><tbody>
 <?php foreach ($history as $item): $backupFile = is_string($item['backup_filename'] ?? null) ? $item['backup_filename'] : ''; ?>
-<tr><td><code>v<?= $e($item['previous_version'] ?? '') ?></code> &rarr; <code>v<?= $e($item['target_version'] ?? '') ?></code></td><td><?php if (!empty($item['success'])): ?><span class="badge badge-ok">Başarılı</span><?php elseif (!empty($item['rolled_back'])): ?><span class="badge badge-warn">Geri Alındı</span><?php else: ?><span class="badge badge-err">Hata</span><?php endif ?></td><td><?= (int) ($item['files_updated'] ?? 0) ?> dosya</td><td><?php if ($backupFile !== ''): ?><a href="<?= $e($backupsUrl . '/' . $backupFile . '/download') ?>"><code><?= $e($backupFile) ?></code></a><?php else: ?>&mdash;<?php endif ?></td><td><?= $e(substr((string) ($item['completed_at'] ?? ''), 0, 19)) ?></td></tr>
+<tr><td data-label="Sürüm Geçişi"><code>v<?= $e($item['previous_version'] ?? '') ?></code> &rarr; <code>v<?= $e($item['target_version'] ?? '') ?></code></td><td data-label="Durum"><?php if (!empty($item['success'])): ?><span class="badge badge-ok">Başarılı</span><?php elseif (!empty($item['rolled_back'])): ?><span class="badge badge-warn">Geri Alındı</span><?php else: ?><span class="badge badge-err">Hata</span><?php endif ?></td><td data-label="Güncellenen"><?= (int) ($item['files_updated'] ?? 0) ?> dosya</td><td data-label="Ön Yedek"><?php if ($backupFile !== ''): ?><a href="<?= $e($backupsUrl . '/' . $backupFile . '/download') ?>"><code><?= $e($backupFile) ?></code></a><?php else: ?>&mdash;<?php endif ?></td><td data-label="Tarih (UTC)"><?= $e(substr((string) ($item['completed_at'] ?? ''), 0, 19)) ?></td></tr>
 <?php endforeach ?>
 </tbody></table></div>
 <?php endif ?>

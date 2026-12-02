@@ -37,7 +37,7 @@ declare(strict_types=1);
 <?php else: ?>
 <div class="table-wrap"><table class="table-cards"><thead><tr><th>Ad</th><th>Tür</th><th>Dil</th><th>Üst</th><th>Yazı</th><th>İşlemler</th></tr></thead><tbody>
 <?php foreach ($rows as $item): $id = (int) $item['id']; ?>
-<tr><td><strong><?= $e($item['name']) ?></strong><div class="sub-path">/<?= $e($item['lang']) ?>/<?= $e($item['slug']) ?></div></td><td><span class="badge <?= $item['badge'] ?>"><?= $e($item['type_label']) ?></span></td><td><code><?= $e(strtoupper((string) $item['lang'])) ?></code></td><td><?= $e($item['parent_name'] ?? '-') ?></td><td><?= (int) ($item['post_count'] ?? 0) ?></td><td><div class="row-actions"><a href="<?= $e($baseUrl . '?edit=' . $id) ?>" class="btn btn-ghost btn-sm">Düzenle</a><form method="post" action="<?= $e($baseUrl . '/' . $id . '/delete') ?>" style="margin:0" data-confirm="Bu taksonomiyi silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
+<tr><td data-label="Ad"><strong><?= $e($item['name']) ?></strong><div class="sub-path">/<?= $e($item['lang']) ?>/<?= $e($item['slug']) ?></div></td><td data-label="Tür"><span class="badge <?= $item['badge'] ?>"><?= $e($item['type_label']) ?></span></td><td data-label="Dil"><code><?= $e(strtoupper((string) $item['lang'])) ?></code></td><td data-label="Üst"><?= $e($item['parent_name'] ?? '-') ?></td><td data-label="Yazı"><?= (int) ($item['post_count'] ?? 0) ?></td><td data-label="İşlemler"><div class="row-actions"><a href="<?= $e($baseUrl . '?edit=' . $id) ?>" class="btn btn-ghost btn-sm">Düzenle</a><form method="post" action="<?= $e($baseUrl . '/' . $id . '/delete') ?>" data-confirm="Bu taksonomiyi silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
 <?php endforeach ?>
 </tbody></table></div>
 <?php endif ?>
@@ -78,7 +78,7 @@ declare(strict_types=1);
 <label for="tax-desc">Açıklama</label>
 <textarea id="tax-desc" name="description" rows="3"><?= $e((string) ($editing['description'] ?? '')) ?></textarea>
 </div>
-<button type="submit" class="btn btn-primary" style="width:100%"><?= $e($isEdit ? 'Güncelle' : 'Ekle') ?></button>
+<button type="submit" class="btn btn-primary w-full"><?= $e($isEdit ? 'Güncelle' : 'Ekle') ?></button>
 </form>
 </aside>
 </div>

@@ -42,14 +42,14 @@ declare(strict_types=1);
 <h2 class="card-title">Yetim Medya (Orphan Media) Temizleyici</h2>
 <div class="row-actions">
 <a href="<?= $e($baseUrl) ?>" class="btn btn-ghost btn-sm">&larr; Medya Kütüphanesi</a>
-<form method="post" action="<?= $e($baseUrl . '/orphans/purge') ?>" style="margin:0" data-confirm="Tespit edilen tüm yetim medya dosyaları diskten kalıcı olarak silinecek. Devam edilsin mi?">
+<form method="post" action="<?= $e($baseUrl . '/orphans/purge') ?>" data-confirm="Tespit edilen tüm yetim medya dosyaları diskten kalıcı olarak silinecek. Devam edilsin mi?">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <input type="hidden" name="mode" value="all">
 <button type="submit" class="btn btn-danger-ghost btn-sm"<?= $purgeDisabled ?>>Tüm Yetim Medyayı Temizle (<?= $report['total_orphan_count'] ?>)</button>
 </form>
 </div>
 </div>
-<p style="margin:0;color:var(--fg-muted);font-size:.9rem">Öne çıkan görseller, yazı içerikleri, kullanıcı avatarları, OG logosu, reklam slotları ve sistem ayarları taranarak hiçbir yerde referans verilmeyen medya dosyaları tespit edilir.</p>
+<p class="hint">Öne çıkan görseller, yazı içerikleri, kullanıcı avatarları, OG logosu, reklam slotları ve sistem ayarları taranarak hiçbir yerde referans verilmeyen medya dosyaları tespit edilir.</p>
 
 <form method="post" action="<?= $e($baseUrl . '/orphans/purge') ?>" class="stack-md">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -62,7 +62,7 @@ declare(strict_types=1);
 <?php else: ?>
 <div class="table-wrap"><table class="table-cards"><thead><tr><th style="width:36px">Seç</th><th>Medya Kaydı</th><th>Depo</th><th>Boyut</th></tr></thead><tbody>
 <?php foreach ($report['orphan_records'] as $entry): $item = $entry['item']; ?>
-<tr><td><input type="checkbox" name="orphan_ids[]" value="<?= (int) $item->id ?>" checked aria-label="<?= $e($item->filename) ?> seç"></td><td><div class="row-actions"><?php if ($item->isImage()): ?><img src="<?= $e($item->path) ?>" alt="" width="48" height="32" style="object-fit:cover;border-radius:6px"><?php else: ?><span class="badge badge-neutral">PDF</span><?php endif ?><div><strong><?= $e($item->filename) ?></strong><div class="sub-path"><?= $e($item->path) ?></div></div></div></td><td><span class="badge badge-neutral"><?= $e(strtoupper($item->storageDriver)) ?></span></td><td><?= (int) $entry['file_count'] ?> dosya &bull; <?= $e($entry['human_size']) ?></td></tr>
+<tr><td data-label="Seç"><input type="checkbox" name="orphan_ids[]" value="<?= (int) $item->id ?>" checked aria-label="<?= $e($item->filename) ?> seç"></td><td data-label="Medya Kaydı"><div class="row-actions"><?php if ($item->isImage()): ?><img src="<?= $e($item->path) ?>" alt="" width="48" height="32" style="object-fit:cover;border-radius:6px"><?php else: ?><span class="badge badge-neutral">PDF</span><?php endif ?><div><strong><?= $e($item->filename) ?></strong><div class="sub-path"><?= $e($item->path) ?></div></div></div></td><td data-label="Depo"><span class="badge badge-neutral"><?= $e(strtoupper($item->storageDriver)) ?></span></td><td data-label="Boyut"><?= (int) $entry['file_count'] ?> dosya &bull; <?= $e($entry['human_size']) ?></td></tr>
 <?php endforeach ?>
 </tbody></table></div>
 <?php endif ?>
@@ -75,7 +75,7 @@ declare(strict_types=1);
 <?php else: ?>
 <div class="table-wrap"><table class="table-cards"><thead><tr><th style="width:36px">Seç</th><th>Disk Dosyası</th><th>Boyut</th><th>Değiştirilme (UTC)</th></tr></thead><tbody>
 <?php foreach ($report['dangling_files'] as $file): ?>
-<tr><td><input type="checkbox" name="dangling_paths[]" value="<?= $e($file['relative_path']) ?>" checked aria-label="<?= $e($file['relative_path']) ?> seç"></td><td><code><?= $e($file['public_path']) ?></code></td><td><?= $e($file['human_size']) ?></td><td><?= $e($file['modified_at']) ?></td></tr>
+<tr><td data-label="Seç"><input type="checkbox" name="dangling_paths[]" value="<?= $e($file['relative_path']) ?>" checked aria-label="<?= $e($file['relative_path']) ?> seç"></td><td data-label="Disk Dosyası"><code><?= $e($file['public_path']) ?></code></td><td data-label="Boyut"><?= $e($file['human_size']) ?></td><td data-label="Değiştirilme (UTC)"><?= $e($file['modified_at']) ?></td></tr>
 <?php endforeach ?>
 </tbody></table></div>
 <?php endif ?>

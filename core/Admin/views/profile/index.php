@@ -97,7 +97,7 @@ $authorSlug = trim((string) ($record['author_slug'] ?? ''));
 </div>
 
 <?php if ($newRecoveryCodes !== []): ?>
-<div class="alert alert-ok" style="flex-direction:column;align-items:stretch;gap:.5rem">
+<div class="alert alert-ok alert-stack">
 <strong>Tek Kullanımlık Kurtarma Kodlarınız (Güvenle Saklayın):</strong>
 <div style="display:flex;flex-wrap:wrap;gap:.45rem">
 <?php foreach ($newRecoveryCodes as $code): ?><code><?= $e((string) $code) ?></code><?php endforeach; ?>

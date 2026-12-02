@@ -48,7 +48,7 @@ declare(strict_types=1);
 <?php else: ?>
 <div class="table-wrap"><table class="table-cards"><thead><tr><th>Sayfa / Yazı</th><th>Görüntülenme</th><th>Tekil</th><th>Ort. Okuma</th></tr></thead><tbody>
 <?php foreach ($topPages as $p): ?>
-<tr><td><strong><?php if ($p['post_title'] !== null): ?><?= $e($p['post_title']) ?><?php else: ?><code><?= $e($p['path']) ?></code><?php endif ?></strong><div class="sub-path"><?= $e($p['path']) ?></div></td><td><strong><?= (int) $p['views'] ?></strong></td><td><?= (int) $p['unique_visitors'] ?></td><td><?= (int) $p['avg_read_seconds'] ?> sn</td></tr>
+<tr><td data-label="Sayfa / Yazı"><strong><?php if ($p['post_title'] !== null): ?><?= $e($p['post_title']) ?><?php else: ?><code><?= $e($p['path']) ?></code><?php endif ?></strong><div class="sub-path"><?= $e($p['path']) ?></div></td><td data-label="Görüntülenme"><strong><?= (int) $p['views'] ?></strong></td><td data-label="Tekil"><?= (int) $p['unique_visitors'] ?></td><td data-label="Ort. Okuma"><?= (int) $p['avg_read_seconds'] ?> sn</td></tr>
 <?php endforeach ?>
 </tbody></table></div>
 <?php endif ?>

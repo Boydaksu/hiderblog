@@ -43,7 +43,7 @@ foreach ($result['users'] as $actor) {
     $userChoices[(string) $actor['id']] = $actor['display_name'] . ' (@' . $actor['username'] . ')';
 }
 ?>
-<div class="alert alert-warn" role="status"><strong>Append-Only Politika (WORM Değildir):</strong> <?= $e($policy['statement']) ?></div>
+<div class="alert alert-warn" role="status"><span><strong>Append-Only Politika (WORM Değildir):</strong> <?= $e($policy['statement']) ?></span></div>
 <section class="stats-grid">
 <article class="card stat-card"><span class="stat-label">Toplam Denetim Kaydı</span><strong class="stat-value"><?= $e((string) $summary['total_all']) ?></strong></article>
 <article class="card stat-card"><span class="stat-label">Son 24 Saat</span><strong class="stat-value"><?= $e((string) $summary['last_24h']) ?></strong></article>
@@ -113,12 +113,12 @@ foreach ($result['users'] as $actor) {
 <div class="table-wrap"><table class="table-cards"><thead><tr><th>Tarih (UTC)</th><th>Yapan</th><th>Kategori &amp; İşlem</th><th>Varlık</th><th>Detaylar</th><th>IP Adresi</th></tr></thead><tbody>
 <?php foreach ($items as $item): ?>
 <tr>
-<td style="white-space:nowrap;font-size:.82rem"><?= $e($item['created_at']) ?></td>
-<td><?php if ($item['actor_display_name'] !== null): ?><strong><?= $e($item['actor_display_name']) ?></strong><div class="muted" style="font-size:.76rem">@<?= $e($item['actor_username']) ?> &bull; <?= $e($item['actor_role'] ?? '') ?></div><?php elseif ($item['user_id'] !== null): ?><span>Kullanıcı #<?= (int) $item['user_id'] ?></span><?php else: ?><span class="muted">Sistem / API / Misafir</span><?php endif ?></td>
-<td><div class="chip-row" style="gap:.35rem"><span class="badge <?= $item['sev_class'] ?>"><?= $item['sev_label'] ?></span><span class="badge badge-neutral"><?= $e($item['category']) ?></span></div><div style="margin-top:.2rem"><strong><?= $e($item['label']) ?></strong> <code style="font-size:.75rem"><?= $e($item['action']) ?></code></div></td>
-<td><?php if ($item['entity_type'] !== null && $item['entity_type'] !== ''): ?><code><?= $e($item['entity_type']) ?><?= $item['entity_id'] !== null ? ' #' . (int) $item['entity_id'] : '' ?></code><?php else: ?><span class="muted">&mdash;</span><?php endif ?></td>
-<td><?php if ($item['details'] === ''): ?><span class="muted">&mdash;</span><?php else: ?><details><summary style="cursor:pointer;font-size:.82rem">Detay (<?= mb_strlen($item['details']) ?> B)</summary><pre style="margin:.35rem 0 0;padding:.45rem;font-size:.74rem;max-width:340px;overflow:auto;background:var(--bg);border:1px solid var(--border);border-radius:6px"><?= $e($item['details']) ?></pre></details><?php endif ?><?php if ($item['correlation'] !== ''): ?><div class="muted" style="font-size:.73rem;margin-top:.15rem">CID: <code><?= $e($item['correlation']) ?></code></div><?php endif ?></td>
-<td style="white-space:nowrap"><code><?= $e($item['ip_address']) ?></code></td>
+<td data-label="Tarih (UTC)" style="white-space:nowrap;font-size:.82rem"><?= $e($item['created_at']) ?></td>
+<td data-label="Yapan"><?php if ($item['actor_display_name'] !== null): ?><strong><?= $e($item['actor_display_name']) ?></strong><div class="muted" style="font-size:.76rem">@<?= $e($item['actor_username']) ?> &bull; <?= $e($item['actor_role'] ?? '') ?></div><?php elseif ($item['user_id'] !== null): ?><span>Kullanıcı #<?= (int) $item['user_id'] ?></span><?php else: ?><span class="muted">Sistem / API / Misafir</span><?php endif ?></td>
+<td data-label="Kategori &amp; İşlem"><div class="chip-row" style="gap:.35rem"><span class="badge <?= $item['sev_class'] ?>"><?= $item['sev_label'] ?></span><span class="badge badge-neutral"><?= $e($item['category']) ?></span></div><div style="margin-top:.2rem"><strong><?= $e($item['label']) ?></strong> <code style="font-size:.75rem"><?= $e($item['action']) ?></code></div></td>
+<td data-label="Varlık"><?php if ($item['entity_type'] !== null && $item['entity_type'] !== ''): ?><code><?= $e($item['entity_type']) ?><?= $item['entity_id'] !== null ? ' #' . (int) $item['entity_id'] : '' ?></code><?php else: ?><span class="muted">&mdash;</span><?php endif ?></td>
+<td data-label="Detaylar"><?php if ($item['details'] === ''): ?><span class="muted">&mdash;</span><?php else: ?><details><summary style="cursor:pointer;font-size:.82rem">Detay (<?= mb_strlen($item['details']) ?> B)</summary><pre style="margin:.35rem 0 0;padding:.45rem;font-size:.74rem;max-width:340px;overflow:auto;background:var(--bg);border:1px solid var(--border);border-radius:6px"><?= $e($item['details']) ?></pre></details><?php endif ?><?php if ($item['correlation'] !== ''): ?><div class="muted" style="font-size:.73rem;margin-top:.15rem">CID: <code><?= $e($item['correlation']) ?></code></div><?php endif ?></td>
+<td class="nowrap" data-label="IP Adresi"><code><?= $e($item['ip_address']) ?></code></td>
 </tr>
 <?php endforeach ?>
 </tbody></table></div>
@@ -147,7 +147,7 @@ foreach ($result['users'] as $actor) {
 <div class="card-header">
 <h2 class="card-title">Manuel Eski Kayıt Temizliği</h2>
 </div>
-<p style="margin:0;color:var(--fg-muted);font-size:.9rem">Aktif politika olan <strong><?= $e((string) $retentionDays) ?></strong> günden eski denetim kayıtlarını hemen siler (0 ise temizlemez).</p>
+<p class="hint">Aktif politika olan <strong><?= $e((string) $retentionDays) ?></strong> günden eski denetim kayıtlarını hemen siler (0 ise temizlemez).</p>
 <form method="post" action="<?= $e($baseUrl . '/purge') ?>" data-confirm="Süresi dolan tüm denetim günlükleri silinecek. Devam edilsin mi?">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-danger-ghost">Süresi Dolan Kayıtları Şimdi Temizle</button>

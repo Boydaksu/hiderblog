@@ -26,7 +26,7 @@ declare(strict_types=1);
 
 <form method="post" action="<?= $e($baseUrl . '/upload') ?>" enctype="multipart/form-data" id="media-upload-form" class="dropzone">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<div class="grid-2" style="width:100%">
+<div class="grid-2 w-full">
 <div class="field">
 <label for="media-file">Görsel veya PDF Seçin / Sürükle-Bırak (Çoklu destekli, maks. 12 MB)</label>
 <input id="media-file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,application/pdf" multiple required>

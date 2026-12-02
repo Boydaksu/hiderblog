@@ -26,7 +26,7 @@ declare(strict_types=1);
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Çekirdek Dosya Bütünlük Monitörü (SHA-256)</h2>
-<form method="post" action="<?= $e($baseUrl . '/integrity/refresh') ?>" style="margin:0">
+<form method="post" action="<?= $e($baseUrl . '/integrity/refresh') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-ghost btn-sm">Referans Hash Listesini Güncelle</button>
 </form>

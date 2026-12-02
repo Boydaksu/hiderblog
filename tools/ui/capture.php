@@ -7,7 +7,7 @@ declare(strict_types=1);
  * content, serves it with `php -S`, signs in to the admin, and captures every key screen at
  * desktop + real 360 px mobile emulation in light and dark (tools/ui/screenshots.mjs).
  *
- *   php tools/ui/capture.php [--only=front|admin] [--keep]
+ *   php tools/ui/capture.php [--only=front|admin] [--pages=admin-menus,admin-users] [--keep]
  *
  * Output: storage/test-output/ui/*.png and a JSON report (also printed). Nothing touches the
  * real site or its database.
@@ -36,6 +36,12 @@ foreach ($args as $a) {
     }
 }
 $keep = in_array('--keep', $args, true);
+$pageFilter = [];
+foreach ($args as $a) {
+    if (str_starts_with($a, '--pages=')) {
+        $pageFilter = array_filter(explode(',', substr($a, 8)));
+    }
+}
 $outDir = $root . '/storage/test-output/ui';
 @mkdir($outDir, 0775, true);
 
@@ -174,6 +180,20 @@ $app->make(SiteMenu::class)->save([
     ['label' => 'PHP', 'url' => '/tr/category/php', 'lang' => 'tr'],
     ['label' => 'Hakkımda', 'url' => '/tr/hakkimda', 'lang' => 'tr'],
 ], ['tr', 'en']);
+// A few rows so list screens show real tables (not just empty states).
+$now = gmdate('Y-m-d H:i:s');
+$commenters = [['Elif Yılmaz', 'Çok faydalı bir yazı olmuş, özellikle yedek kısmı.', 'pending'], ['Mert Kaya', 'SQLite ile kaç ziyaretçiye kadar sorunsuz çalışır?', 'approved'], ['Spam Bot', 'Ucuz takipçi satın al!!!', 'spam']];
+foreach ($commenters as $i => [$name, $text, $status]) {
+    $db->insert('comments', ['post_id' => $firstId ?? 1, 'author_name' => $name, 'author_email' => 'okur' . $i . '@example.com', 'content' => $text, 'status' => $status, 'ip_hash' => hash('sha256', 'ip' . $i), 'created_at' => $now]);
+}
+$db->insert('redirects', ['source_path' => '/eski-yazi', 'target_url' => '/tr/' . $firstSlug, 'status_code' => 301, 'hits' => 12, 'created_at' => $now]);
+$db->insert('redirects', ['source_path' => '/kaldirilan-sayfa', 'target_url' => null, 'status_code' => 410, 'hits' => 2, 'created_at' => $now]);
+$db->insert('error_404_logs', ['path' => '/wp-login.php', 'referrer' => '', 'hits' => 41, 'last_seen_at' => $now]);
+$db->insert('error_404_logs', ['path' => '/tr/eski-kategori/php-notlari', 'referrer' => 'https://www.google.com/', 'hits' => 3, 'last_seen_at' => $now]);
+$db->insert('affiliate_links', ['slug' => 'hosting', 'target_url' => 'https://hosting.example.com/?ref=hider', 'clicks' => 27, 'created_at' => $now]);
+foreach (['ayse@example.com' => 'active', 'can@example.com' => 'pending'] as $mail => $status) {
+    $db->insert('newsletter_subscribers', ['email' => $mail, 'status' => $status, 'token' => bin2hex(random_bytes(16)), 'created_at' => $now]);
+}
 $app->make(Core\Cache::class)->purgeAll();
 $app = null;
 
@@ -216,7 +236,13 @@ foreach (file($jar) ?: [] as $line) {
     }
 }
 
-$run = static function (array $pages, string $cookie) use ($root, $base, $outDir): array {
+$run = static function (array $pages, string $cookie) use ($root, $base, $outDir, $pageFilter): array {
+    if ($pageFilter !== []) {
+        $pages = array_intersect_key($pages, array_flip($pageFilter));
+        if ($pages === []) {
+            return [];
+        }
+    }
     $cmd = ['node', $root . '/tools/ui/screenshots.mjs', '--base', $base, '--out', $outDir, '--full', 'front-single'];
     if ($cookie !== '') {
         array_push($cmd, '--cookie', 'hb_session=' . $cookie);
@@ -256,6 +282,27 @@ try {
             'admin-menus' => $a . '/menus',
             'admin-backups' => $a . '/backups',
             'admin-database' => $a . '/database',
+            'admin-comments' => $a . '/comments',
+            'admin-taxonomies' => $a . '/taxonomies',
+            'admin-series' => $a . '/series',
+            'admin-calendar' => $a . '/calendar',
+            'admin-users' => $a . '/users',
+            'admin-user-edit' => $a . '/users/' . $adminId . '/edit',
+            'admin-settings' => $a . '/settings',
+            'admin-profile' => $a . '/profile',
+            'admin-security' => $a . '/security',
+            'admin-contact' => $a . '/contact',
+            'admin-ads' => $a . '/ads',
+            'admin-affiliate' => $a . '/affiliate',
+            'admin-analytics' => $a . '/analytics',
+            'admin-newsletter' => $a . '/newsletter',
+            'admin-import' => $a . '/import',
+            'admin-cron' => $a . '/cron',
+            'admin-audit' => $a . '/audit-logs',
+            'admin-logs' => $a . '/logs',
+            'admin-maintenance' => $a . '/maintenance',
+            'admin-themes' => $a . '/themes',
+            'admin-orphans' => $a . '/media/orphans',
         ], $session));
     }
 } finally {

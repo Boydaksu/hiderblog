@@ -17,13 +17,13 @@ declare(strict_types=1);
 <div class="card-header">
 <h2 class="card-title">Kayıtlı Webhook &amp; Sosyal Medya Otopilotları (<?= $e((string) count($endpoints)) ?>)</h2>
 </div>
-<p style="margin:0;color:var(--fg-muted);font-size:.9rem">Yazı yayınlandığında (anında veya zamanlanmış cron ile), güncellendiğinde ya da silindiğinde yanıt gönderildikten sonra (<code>onTerminate</code>) asenkron JSON bildirimi fırlatılır.</p>
+<p class="hint">Yazı yayınlandığında (anında veya zamanlanmış cron ile), güncellendiğinde ya da silindiğinde yanıt gönderildikten sonra (<code>onTerminate</code>) asenkron JSON bildirimi fırlatılır.</p>
 <?php if ($endpoints === []): ?>
 <div class="empty-state">Henüz tanımlı Webhook veya sosyal medya otopilotu yok. Sağdaki formdan Discord, Slack, Telegram veya n8n/Make uç noktası ekleyin.</div>
 <?php else: ?>
 <div class="table-wrap"><table class="table-cards"><thead><tr><th>Hedef</th><th>Olaylar</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>
 <?php foreach ($endpoints as $ep): $epUrl = $baseUrl . '/' . $ep['id']; $active = !empty($ep['active']); ?>
-<tr><td><strong><?= $e($ep['name']) ?></strong><div class="sub-path"><?= $e($ep['provider_label']) ?> &bull; <?= $e($ep['masked_target']) ?><?php if (!empty($ep['has_secret'])): ?> <span class="badge badge-neutral">HMAC</span><?php endif ?></div></td><td><code><?= $e(implode(', ', $ep['events'] ?? [])) ?></code></td><td><?php if ($active): ?><span class="badge badge-ok">Aktif</span><?php else: ?><span class="badge badge-neutral">Pasif</span><?php endif ?></td><td><div class="row-actions"><form method="post" action="<?= $e($epUrl . '/test') ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-ghost btn-sm">Test</button></form><form method="post" action="<?= $e($epUrl . '/toggle') ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-ghost btn-sm"><?= $active ? 'Durdur' : 'Aktifleştir' ?></button></form><form method="post" action="<?= $e($epUrl . '/delete') ?>" style="margin:0" data-confirm="Bu webhook uç noktasını silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
+<tr><td data-label="Hedef"><strong><?= $e($ep['name']) ?></strong><div class="sub-path"><?= $e($ep['provider_label']) ?> &bull; <?= $e($ep['masked_target']) ?><?php if (!empty($ep['has_secret'])): ?> <span class="badge badge-neutral">HMAC</span><?php endif ?></div></td><td data-label="Olaylar"><code><?= $e(implode(', ', $ep['events'] ?? [])) ?></code></td><td data-label="Durum"><?php if ($active): ?><span class="badge badge-ok">Aktif</span><?php else: ?><span class="badge badge-neutral">Pasif</span><?php endif ?></td><td data-label="İşlemler"><div class="row-actions"><form method="post" action="<?= $e($epUrl . '/test') ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-ghost btn-sm">Test</button></form><form method="post" action="<?= $e($epUrl . '/toggle') ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-ghost btn-sm"><?= $active ? 'Durdur' : 'Aktifleştir' ?></button></form><form method="post" action="<?= $e($epUrl . '/delete') ?>" data-confirm="Bu webhook uç noktasını silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
 <?php endforeach ?>
 </tbody></table></div>
 <?php endif ?>
@@ -82,7 +82,7 @@ declare(strict_types=1);
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Son Teslimat Günlüğü (<?= $e((string) count($logs)) ?>)</h2>
-<form method="post" action="<?= $e($baseUrl . '/logs/clear') ?>" style="margin:0">
+<form method="post" action="<?= $e($baseUrl . '/logs/clear') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-ghost btn-sm">Günlüğü Temizle</button>
 </form>
@@ -92,7 +92,7 @@ declare(strict_types=1);
 <?php else: ?>
 <div class="table-wrap"><table class="table-cards"><thead><tr><th>Uç Nokta</th><th>Olay</th><th>Sonuç</th><th>Süre</th><th>Tarih (UTC)</th></tr></thead><tbody>
 <?php foreach ($logs as $log): ?>
-<tr><td><strong><?= $e($log['name'] ?? '') ?></strong> <span class="sub-path">(<?= $e($log['provider'] ?? '') ?>)</span></td><td><code><?= $e($log['event'] ?? '') ?></code></td><td><?php if (!empty($log['ok'])): ?><span class="badge badge-ok">HTTP <?= (int) ($log['status'] ?? 200) ?></span><?php else: ?><span class="badge badge-err"><?= $e($log['error'] ?? 'Hata') ?></span><?php endif ?></td><td><?= sprintf('%.1f', (float) ($log['latency_ms'] ?? 0.0)) ?> ms</td><td><?= $e(substr((string) ($log['sent_at'] ?? ''), 0, 19)) ?></td></tr>
+<tr><td data-label="Uç Nokta"><strong><?= $e($log['name'] ?? '') ?></strong> <span class="sub-path">(<?= $e($log['provider'] ?? '') ?>)</span></td><td data-label="Olay"><code><?= $e($log['event'] ?? '') ?></code></td><td data-label="Sonuç"><?php if (!empty($log['ok'])): ?><span class="badge badge-ok">HTTP <?= (int) ($log['status'] ?? 200) ?></span><?php else: ?><span class="badge badge-err"><?= $e($log['error'] ?? 'Hata') ?></span><?php endif ?></td><td data-label="Süre"><?= sprintf('%.1f', (float) ($log['latency_ms'] ?? 0.0)) ?> ms</td><td data-label="Tarih (UTC)"><?= $e(substr((string) ($log['sent_at'] ?? ''), 0, 19)) ?></td></tr>
 <?php endforeach ?>
 </tbody></table></div>
 <?php endif ?>

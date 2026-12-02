@@ -34,7 +34,7 @@ declare(strict_types=1);
 <label for="dec-drop">Trafik Düşüş Alarm Eşiği (%)</label>
 <input id="dec-drop" name="decay_drop_threshold_percent" type="number" min="5" max="90" value="<?= $settings['decay_drop_threshold_percent'] ?>">
 </div>
-<div style="grid-column:1/-1">
+<div class="span-all">
 <button type="submit" class="btn btn-primary">Radar Eşiklerini Kaydet</button>
 </div>
 </form>

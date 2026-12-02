@@ -58,7 +58,7 @@ $levelBadge = static fn(string $lvl): string => match ($lvl) {
 <tbody>
 <?php foreach ($entries as $entry): ?>
 <tr>
-<td data-label="Tarih" style="white-space:nowrap">
+<td class="nowrap" data-label="Tarih">
 <code><?= $e($entry['timestamp'] !== '' ? substr($entry['timestamp'], 0, 19) : '-') ?></code>
 <?php if ($entry['correlation_id'] !== ''): ?>
 <div class="sub-path"><code><?= $e(substr($entry['correlation_id'], 0, 16)) ?></code></div>

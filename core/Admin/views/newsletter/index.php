@@ -67,22 +67,22 @@ declare(strict_types=1);
 <span class="badge badge-neutral">Paylaşımlı Hosting Dostu</span>
 </div>
 <div class="stack-sm">
-<form method="post" action="<?= $e($baseUrl . '/process') ?>" style="margin:0">
+<form method="post" action="<?= $e($baseUrl . '/process') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<button type="submit" class="btn btn-primary" style="width:100%">Bekleyen Partiyi Şimdi İşle (Maks. <?= $stats['batch_size'] ?>)</button>
+<button type="submit" class="btn btn-primary w-full">Bekleyen Partiyi Şimdi İşle (Maks. <?= $stats['batch_size'] ?>)</button>
 </form>
-<form method="post" action="<?= $e($baseUrl . '/digest') ?>" style="margin:0">
+<form method="post" action="<?= $e($baseUrl . '/digest') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<button type="submit" class="btn btn-ghost btn-sm" style="width:100%">Haftalık Özeti Kuyruğa Ekle (Son <?= (int) ($settings['nl_digest_days'] ?? 7) ?> gün)</button>
+<button type="submit" class="btn btn-ghost btn-sm w-full">Haftalık Özeti Kuyruğa Ekle (Son <?= (int) ($settings['nl_digest_days'] ?? 7) ?> gün)</button>
 </form>
 <div class="row-actions">
-<form method="post" action="<?= $e($baseUrl . '/retry-failed') ?>" style="margin:0;flex:1">
+<form class="grow" method="post" action="<?= $e($baseUrl . '/retry-failed') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<button type="submit" class="btn btn-ghost btn-sm" style="width:100%">Hatalıları Tekrar Dene (<?= $stats['queue_failed'] ?>)</button>
+<button type="submit" class="btn btn-ghost btn-sm w-full">Hatalıları Tekrar Dene (<?= $stats['queue_failed'] ?>)</button>
 </form>
-<form method="post" action="<?= $e($baseUrl . '/purge-sent') ?>" style="margin:0;flex:1" data-confirm="Gönderilmiş tüm kuyruk kayıtları temizlenecek. Emin misiniz?">
+<form class="grow" method="post" action="<?= $e($baseUrl . '/purge-sent') ?>" data-confirm="Gönderilmiş tüm kuyruk kayıtları temizlenecek. Emin misiniz?">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<button type="submit" class="btn btn-ghost btn-sm" style="width:100%">Gönderilenleri Temizle (<?= $stats['queue_sent'] ?>)</button>
+<button type="submit" class="btn btn-ghost btn-sm w-full">Gönderilenleri Temizle (<?= $stats['queue_sent'] ?>)</button>
 </form>
 </div>
 </div>
@@ -94,7 +94,7 @@ declare(strict_types=1);
 <div class="field">
 <label for="nl-test-email">Canlı Sürücü Test E-Postası</label>
 <div class="row-actions">
-<input id="nl-test-email" name="test_email" type="email" placeholder="test@ornek.com" value="<?= $e($user->email) ?>" required style="flex:1">
+<input class="grow" id="nl-test-email" name="test_email" type="email" placeholder="test@ornek.com" value="<?= $e($user->email) ?>" required>
 <button type="submit" class="btn btn-ghost btn-sm">Test Gönder</button>
 </div>
 </div>
@@ -107,7 +107,7 @@ declare(strict_types=1);
 <div class="field">
 <label for="nl-add-sub">Manuel Aktif Abone Ekle</label>
 <div class="row-actions">
-<input id="nl-add-sub" name="email" type="email" placeholder="abone@ornek.com" required style="flex:1">
+<input class="grow" id="nl-add-sub" name="email" type="email" placeholder="abone@ornek.com" required>
 <button type="submit" class="btn btn-ghost btn-sm">+ Ekle</button>
 </div>
 </div>
@@ -120,7 +120,7 @@ declare(strict_types=1);
 <h2 class="card-title">Abone Listesi (<?= $subscribers['total'] ?>)</h2>
 <form method="get" action="<?= $e($baseUrl) ?>" class="row-actions" style="margin:0;flex:1;max-width:22rem">
 <?php if (!empty($subStatus)): ?><input type="hidden" name="status" value="<?= $e((string) $subStatus) ?>"><?php endif; ?>
-<input type="search" name="q" value="<?= $e((string) ($search ?? '')) ?>" placeholder="E-posta ara..." aria-label="E-posta ara" style="flex:1">
+<input class="grow" type="search" name="q" value="<?= $e((string) ($search ?? '')) ?>" placeholder="E-posta ara..." aria-label="E-posta ara">
 <button type="submit" class="btn btn-ghost btn-sm">Ara</button>
 </form>
 <?php $qParam = !empty($search) ? ('q=' . rawurlencode((string) $search)) : ''; ?>
@@ -136,7 +136,7 @@ declare(strict_types=1);
 <?php else: ?>
 <div class="table-wrap"><table class="table-cards"><thead><tr><th>E-Posta</th><th>Durum</th><th>Kayıt Tarihi</th><th>İşlemler</th></tr></thead><tbody>
 <?php foreach ($subscriberRows as $sub): $subUrl = $baseUrl . '/subscribers/' . $sub['id']; ?>
-<tr><td><strong><?= $e($sub['email']) ?></strong></td><td><span class="badge <?= $e($sub['badge']) ?>"><?= $e($sub['label']) ?></span></td><td><span class="sub-path"><?= $e($sub['created']) ?></span></td><td><div class="row-actions"><form method="post" action="<?= $e($subUrl . '/status') ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="active"><button type="submit" class="btn btn-ghost btn-sm">Aktifleştir</button></form><form method="post" action="<?= $e($subUrl . '/status') ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="unsubscribed"><button type="submit" class="btn btn-ghost btn-sm">Çıkar</button></form><form method="post" action="<?= $e($subUrl . '/delete') ?>" style="margin:0" data-confirm="Bu aboneyi kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
+<tr><td data-label="E-Posta"><strong><?= $e($sub['email']) ?></strong></td><td data-label="Durum"><span class="badge <?= $e($sub['badge']) ?>"><?= $e($sub['label']) ?></span></td><td data-label="Kayıt Tarihi"><span class="sub-path"><?= $e($sub['created']) ?></span></td><td data-label="İşlemler"><div class="row-actions"><form method="post" action="<?= $e($subUrl . '/status') ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="active"><button type="submit" class="btn btn-ghost btn-sm">Aktifleştir</button></form><form method="post" action="<?= $e($subUrl . '/status') ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="unsubscribed"><button type="submit" class="btn btn-ghost btn-sm">Çıkar</button></form><form method="post" action="<?= $e($subUrl . '/delete') ?>" data-confirm="Bu aboneyi kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
 <?php endforeach ?>
 </tbody></table></div>
 <?php endif ?>
@@ -153,7 +153,7 @@ if ($lastSubPage > 1):
     }
     $subQueryPrefix = $subQueryParts !== [] ? (implode('&', $subQueryParts) . '&') : '';
 ?>
-<div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap">
+<div class="split-row">
 <span class="sub-path">Sayfa <?= $curSubPage ?> / <?= $lastSubPage ?></span>
 <div class="chip-row">
 <?php if ($curSubPage > 1): ?>
@@ -176,7 +176,7 @@ if ($lastSubPage > 1):
 <?php else: ?>
 <div class="table-wrap"><table class="table-cards"><thead><tr><th>Alıcı</th><th>Konu</th><th>Durum</th><th>Deneme</th><th>Planlanan (UTC)</th><th>Gönderim</th></tr></thead><tbody>
 <?php foreach ($queue as $row): $st = (string) ($row['status'] ?? 'pending'); ?>
-<tr><td><code><?= $e($row['to_email']) ?></code></td><td><?= $e($row['subject']) ?></td><td><span class="badge <?= match ($st) { 'sent' => 'badge-ok', 'failed' => 'badge-err', default => 'badge-warn' } ?>"><?= $e($st) ?></span></td><td><?= (int) ($row['attempts'] ?? 0) ?></td><td><span class="sub-path"><?= $e($row['scheduled_at'] ?? '') ?></span></td><td><span class="sub-path"><?= $e($row['sent_at'] ?? '—') ?></span></td></tr>
+<tr><td data-label="Alıcı"><code><?= $e($row['to_email']) ?></code></td><td data-label="Konu"><?= $e($row['subject']) ?></td><td data-label="Durum"><span class="badge <?= match ($st) { 'sent' => 'badge-ok', 'failed' => 'badge-err', default => 'badge-warn' } ?>"><?= $e($st) ?></span></td><td data-label="Deneme"><?= (int) ($row['attempts'] ?? 0) ?></td><td data-label="Planlanan (UTC)"><span class="sub-path"><?= $e($row['scheduled_at'] ?? '') ?></span></td><td data-label="Gönderim"><span class="sub-path"><?= $e($row['sent_at'] ?? '—') ?></span></td></tr>
 <?php endforeach ?>
 </tbody></table></div>
 <?php endif ?>

@@ -79,24 +79,24 @@ $pid = (int) $row['id'];
 $note = trim((string) ($row['editorial_note'] ?? ''));
 ?>
 <tr>
-<td>
+<td data-label="Başlık">
 <a href="<?= $e($adminBase . '/posts/' . $pid . '/edit') ?>"><strong><?= $e((string) $row['title']) ?></strong></a>
 <div class="sub-path"><?= $e(strtoupper((string) ($row['lang'] ?? 'tr'))) ?> &bull; /<?= $e((string) ($row['slug'] ?? '')) ?></div>
 </td>
-<td><?= $e((string) ($row['author_name'] ?? 'Editör')) ?></td>
-<td><?= $note !== '' ? $e($note) : '<span class="sub-path">—</span>' ?></td>
-<td><span class="sub-path"><?= $e((string) ($row['updated_local'] ?? substr((string) ($row['updated_at'] ?? ''), 0, 16))) ?></span></td>
-<td>
+<td data-label="Yazar"><?= $e((string) ($row['author_name'] ?? 'Editör')) ?></td>
+<td data-label="Editoryal Not"><?= $note !== '' ? $e($note) : '<span class="sub-path">—</span>' ?></td>
+<td data-label="Son Güncelleme"><span class="sub-path"><?= $e((string) ($row['updated_local'] ?? substr((string) ($row['updated_at'] ?? ''), 0, 16))) ?></span></td>
+<td data-label="Hızlı İşlem">
 <div class="row-actions">
 <a href="<?= $e($adminBase . '/posts/' . $pid . '/edit') ?>" class="btn btn-ghost btn-sm">Düzenle</a>
 <?php if ($canPublish): ?>
-<form method="post" action="<?= $e($adminBase . '/calendar/posts/' . $pid . '/status') ?>" style="margin:0">
+<form method="post" action="<?= $e($adminBase . '/calendar/posts/' . $pid . '/status') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <input type="hidden" name="status" value="published">
 <input type="hidden" name="month" value="<?= $e($monthKey) ?>">
 <button type="submit" class="btn btn-primary btn-sm">Tek Tıkla Yayınla</button>
 </form>
-<form method="post" action="<?= $e($adminBase . '/calendar/posts/' . $pid . '/status') ?>" style="margin:0">
+<form method="post" action="<?= $e($adminBase . '/calendar/posts/' . $pid . '/status') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <input type="hidden" name="status" value="draft">
 <input type="hidden" name="month" value="<?= $e($monthKey) ?>">
@@ -146,12 +146,12 @@ $iid = (int) $item['id'];
 $itemNote = trim((string) ($item['editorial_note'] ?? ''));
 ?>
 <tr>
-<td><code><?= $e($day) ?></code><div class="sub-path"><?= $e(substr((string) ($item['calendar_local'] ?? ''), 11, 5)) ?></div></td>
-<td><a href="<?= $e($adminBase . '/posts/' . $iid . '/edit') ?>"><strong><?= $e((string) $item['title']) ?></strong></a><div class="sub-path"><?= $e(strtoupper((string) ($item['lang'] ?? 'tr'))) ?></div></td>
-<td><span class="badge <?= $e($cls) ?>"><?= $e($lbl) ?></span></td>
-<td><?= $e((string) ($item['author_name'] ?? 'Editör')) ?></td>
-<td><?= $itemNote !== '' ? $e($itemNote) : '<span class="sub-path">—</span>' ?></td>
-<td><a href="<?= $e($adminBase . '/posts/' . $iid . '/edit') ?>" class="btn btn-ghost btn-sm">Aç</a></td>
+<td data-label="Tarih (UTC)"><code><?= $e($day) ?></code><div class="sub-path"><?= $e(substr((string) ($item['calendar_local'] ?? ''), 11, 5)) ?></div></td>
+<td data-label="Yazı"><a href="<?= $e($adminBase . '/posts/' . $iid . '/edit') ?>"><strong><?= $e((string) $item['title']) ?></strong></a><div class="sub-path"><?= $e(strtoupper((string) ($item['lang'] ?? 'tr'))) ?></div></td>
+<td data-label="Durum"><span class="badge <?= $e($cls) ?>"><?= $e($lbl) ?></span></td>
+<td data-label="Yazar"><?= $e((string) ($item['author_name'] ?? 'Editör')) ?></td>
+<td data-label="Not"><?= $itemNote !== '' ? $e($itemNote) : '<span class="sub-path">—</span>' ?></td>
+<td data-label="İşlem"><a href="<?= $e($adminBase . '/posts/' . $iid . '/edit') ?>" class="btn btn-ghost btn-sm">Aç</a></td>
 </tr>
 <?php endforeach; ?>
 <?php endforeach; ?>

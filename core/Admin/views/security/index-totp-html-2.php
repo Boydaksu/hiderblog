@@ -12,7 +12,7 @@ declare(strict_types=1);
  * @var string $secret
  */
 ?>
-<p style="margin:0;color:var(--fg-muted);font-size:.9rem">Google Authenticator, Authy veya 1Password ile yerel QR kodunu tarayın (hiçbir harici API'ye veri gönderilmez):</p>
+<p class="hint">Google Authenticator, Authy veya 1Password ile yerel QR kodunu tarayın (hiçbir harici API'ye veri gönderilmez):</p>
 <div style="display:flex;gap:1.25rem;flex-wrap:wrap;align-items:center">
 <div style="padding:.5rem;background:#fff;border-radius:10px;border:1px solid var(--border)"><?= $qrSvg ?></div>
 <div class="stack-sm" style="flex:1;min-width:210px">

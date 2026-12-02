@@ -26,7 +26,7 @@ declare(strict_types=1);
 <h2 class="card-title">Bulut Medya Aktarımı (Cloudflare R2 / Amazon S3)</h2>
 <div class="chip-row"><span class="badge <?= $remoteActive ? 'badge-ok' : 'badge-neutral' ?>"><?= $e($driverLabel) ?></span><span class="badge badge-neutral"><?= $pendingLocal ?> yerel dosya bekliyor</span></div>
 </div>
-<p style="margin:0;color:var(--fg-muted);font-size:.9rem">Sıfır SDK (saf PHP AWS Signature V4) ile yüklenen WebP/AVIF ve responsive <code>srcset</code> dosyalarını doğrudan Cloudflare R2 veya S3 bucket'ınıza aktarır. Secret Key <code>security.app_key</code> ile AES-256-GCM şifreli saklanır.</p>
+<p class="hint">Sıfır SDK (saf PHP AWS Signature V4) ile yüklenen WebP/AVIF ve responsive <code>srcset</code> dosyalarını doğrudan Cloudflare R2 veya S3 bucket'ınıza aktarır. Secret Key <code>security.app_key</code> ile AES-256-GCM şifreli saklanır.</p>
 
 <form method="post" action="<?= $e($baseUrl . '/storage/settings') ?>" class="stack-md">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -78,11 +78,11 @@ declare(strict_types=1);
 </form>
 
 <div class="row-actions" style="padding-top:.5rem;border-top:1px solid var(--border);flex-wrap:wrap">
-<form method="post" action="<?= $e($baseUrl . '/storage/test') ?>" style="margin:0">
+<form method="post" action="<?= $e($baseUrl . '/storage/test') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-ghost btn-sm">Bucket Bağlantısını Test Et</button>
 </form>
-<form method="post" action="<?= $e($baseUrl . '/storage/offload') ?>" style="margin:0">
+<form method="post" action="<?= $e($baseUrl . '/storage/offload') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-ghost btn-sm"<?= $offloadDisabled ?>>Mevcut Yerel Medyayı R2/S3'e Aktar (<?= $pendingLocal ?>)</button>
 </form>

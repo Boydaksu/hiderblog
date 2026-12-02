@@ -32,7 +32,7 @@ declare(strict_types=1);
     $st = (string) ($c['status'] ?? 'pending');
     $statusUrl = $baseUrl . '/' . (int) $c['id'] . '/status';
     ?>
-<tr><td><strong><?= $e($c['author_name']) ?></strong><div class="sub-path"><?= $e($c['author_email']) ?></div></td><td><div><?= nl2br($e($c['content']), false) ?></div><div class="sub-path"><?= $e($c['post_title'] ?? ('Yazı #' . $c['post_id'])) ?></div></td><td><span class="badge <?= match ($st) { 'approved' => 'badge-ok', 'spam' => 'badge-err', default => 'badge-warn' } ?>"><?= $e($st) ?></span></td><td><div class="row-actions"><form method="post" action="<?= $e($statusUrl) ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="approved"><button type="submit" class="btn btn-ghost btn-sm">Onayla</button></form><?php if ($st !== 'pending'): ?><form method="post" action="<?= $e($statusUrl) ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="pending"><button type="submit" class="btn btn-ghost btn-sm">Bekleyen</button></form><?php endif ?><form method="post" action="<?= $e($statusUrl) ?>" style="margin:0"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="spam"><button type="submit" class="btn btn-ghost btn-sm">Spam</button></form><form method="post" action="<?= $e($baseUrl . '/' . (int) $c['id'] . '/delete') ?>" style="margin:0" data-confirm="Bu yorumu kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
+<tr><td data-label="Yazar"><strong><?= $e($c['author_name']) ?></strong><div class="sub-path"><?= $e($c['author_email']) ?></div></td><td data-label="Yorum &amp; Yazı"><div><?= nl2br($e($c['content']), false) ?></div><div class="sub-path"><?= $e($c['post_title'] ?? ('Yazı #' . $c['post_id'])) ?></div></td><td data-label="Durum"><span class="badge <?= match ($st) { 'approved' => 'badge-ok', 'spam' => 'badge-err', default => 'badge-warn' } ?>"><?= $e($st) ?></span></td><td data-label="İşlemler"><div class="row-actions"><form method="post" action="<?= $e($statusUrl) ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="approved"><button type="submit" class="btn btn-ghost btn-sm">Onayla</button></form><?php if ($st !== 'pending'): ?><form method="post" action="<?= $e($statusUrl) ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="pending"><button type="submit" class="btn btn-ghost btn-sm">Bekleyen</button></form><?php endif ?><form method="post" action="<?= $e($statusUrl) ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="spam"><button type="submit" class="btn btn-ghost btn-sm">Spam</button></form><form method="post" action="<?= $e($baseUrl . '/' . (int) $c['id'] . '/delete') ?>" data-confirm="Bu yorumu kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
 <?php endforeach ?>
 </tbody></table></div>
 <?php endif ?>
@@ -41,7 +41,7 @@ $curPage = (int) ($listing['current_page'] ?? 1);
 $lastPage = (int) ($listing['last_page'] ?? 1);
 $stQuery = isset($statusFilter) && $statusFilter !== '' ? ('status=' . rawurlencode((string) $statusFilter) . '&') : '';
 if ($lastPage > 1): ?>
-<div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap">
+<div class="split-row">
 <span class="sub-path">Sayfa <?= $curPage ?> / <?= $lastPage ?></span>
 <div class="chip-row">
 <?php if ($curPage > 1): ?>
@@ -70,7 +70,7 @@ if ($lastPage > 1): ?>
 <label for="ts-secret">Turnstile Secret Key</label>
 <input id="ts-secret" name="turnstile_secret_key" type="password" value="" placeholder="Değiştirmek için girin" autocomplete="new-password">
 </div>
-<div style="grid-column:1/-1">
+<div class="span-all">
 <button type="submit" class="btn btn-primary">Anti-Spam Ayarlarını Kaydet</button>
 </div>
 </form>

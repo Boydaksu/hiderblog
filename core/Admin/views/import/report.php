@@ -40,7 +40,7 @@ declare(strict_types=1);
 <span class="badge <?= !empty($statusOk[$status]) ? 'badge-ok' : 'badge-warn' ?>"><?= $e($statusLabels[$status] ?? $status) ?>: <?= $e((string) $count) ?></span>
 <?php endforeach; ?>
 </div>
-<p style="margin:0;color:var(--fg-muted);font-size:.88rem">
+<p class="hint">
 Alan adını taşıdıktan sonra CSV'deki eski adresleri bir tarayıcıda ya da tarama aracında açarak 301 ile yeni adrese gittiğini kontrol edin. "Yönlendirme yok" satırları için <a href="<?= $e(preg_replace('#/import$#', '/seo', $baseUrl) ?? '') ?>">SEO → Yönlendirmeler</a> ekranından kural ekleyebilirsiniz.
 </p>
 
@@ -50,8 +50,8 @@ Alan adını taşıdıktan sonra CSV'deki eski adresleri bir tarayıcıda ya da 
 <?php foreach ($rows as $row): ?>
 <tr>
 <td data-label="Durum"><span class="badge <?= $row['ok'] ? 'badge-ok' : 'badge-warn' ?>"><?= $e((string) $row['label']) ?></span></td>
-<td data-label="Eski adres"><div class="row-title"><?= $e((string) $row['title']) ?></div><div class="sub-path" style="overflow-wrap:anywhere"><?= $e($row['old_url'] !== '' ? rawurldecode((string) $row['old_url']) : '—') ?></div></td>
-<td data-label="Yeni adres"><?php if ($row['new_url'] !== ''): ?><a href="<?= $e((string) $row['new_url']) ?>" target="_blank" rel="noopener" style="overflow-wrap:anywhere"><?= $e((string) $row['new_url']) ?></a><?php else: ?>—<?php endif; ?></td>
+<td data-label="Eski adres"><div class="row-title"><?= $e((string) $row['title']) ?></div><div class="sub-path break-anywhere"><?= $e($row['old_url'] !== '' ? rawurldecode((string) $row['old_url']) : '—') ?></div></td>
+<td data-label="Yeni adres"><?php if ($row['new_url'] !== ''): ?><a class="break-anywhere" href="<?= $e((string) $row['new_url']) ?>" target="_blank" rel="noopener"><?= $e((string) $row['new_url']) ?></a><?php else: ?>—<?php endif; ?></td>
 </tr>
 <?php endforeach; ?>
 </tbody>

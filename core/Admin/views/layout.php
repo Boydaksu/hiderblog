@@ -72,7 +72,7 @@ use Core\App;
 <span class="user-role"><?= $e($user->role->label()) ?></span>
 </span>
 </a>
-<form method="post" action="<?= $e($adminBase . '/logout') ?>" style="margin:0">
+<form method="post" action="<?= $e($adminBase . '/logout') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
 <button type="submit" class="btn btn-danger-ghost">Çıkış</button>
 </form>

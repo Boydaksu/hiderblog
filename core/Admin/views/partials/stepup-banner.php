@@ -12,7 +12,7 @@ declare(strict_types=1);
  * @var string $actionNote
  */
 ?>
-<section class="alert alert-warn" role="status" style="flex-direction:column;align-items:stretch;gap:.65rem;margin-bottom:1rem">
+<section class="alert alert-warn alert-stack" role="status" style="margin-bottom:1rem">
 <div><strong>Kimlik Yeniden Doğrulaması Gerekli:</strong> <?= $e($actionNote) ?> Son 10 dakika içinde doğrulama yapmadığınız için mevcut şifrenizi veya 2FA kodunuzu girerek 10 dakikalık yetki penceresini açabilirsiniz.</div>
 <form method="post" action="<?= $e($adminBase . '/security/step-up') ?>" class="row-actions" style="margin:0;flex-wrap:wrap">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">

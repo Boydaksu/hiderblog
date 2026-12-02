@@ -21,7 +21,7 @@ declare(strict_types=1);
 <h2 class="card-title">SEO Dostu Bakım Modu (503 Service Unavailable)</h2>
 <?php if ($isEnabled): ?><span class="badge badge-warn">Bakım Modu Aktif (503)</span><?php else: ?><span class="badge badge-ok">Site Yayında (200)</span><?php endif ?>
 </div>
-<p style="margin:0;color:var(--fg-muted);font-size:.9rem">Bakım modu açıldığında tüm statik sayfa önbelleği temizlenir; ziyaretçilere ve arama motorlarına <code>HTTP 503</code> + <code>Retry-After</code> + <code>X-Robots-Tag: noindex, nofollow</code> döndürülür.</p>
+<p class="hint">Bakım modu açıldığında tüm statik sayfa önbelleği temizlenir; ziyaretçilere ve arama motorlarına <code>HTTP 503</code> + <code>Retry-After</code> + <code>X-Robots-Tag: noindex, nofollow</code> döndürülür.</p>
 
 <form method="post" action="<?= $e($baseUrl . '/settings') ?>" class="stack-md">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -53,7 +53,7 @@ declare(strict_types=1);
     default: ?><span class="badge badge-neutral">Aktif Önizleme Linki Yok</span><?php
 endswitch ?>
 </div>
-<p style="margin:0;color:var(--fg-muted);font-size:.9rem">Müşterilerinize veya ekip arkadaşlarınıza giriş yapmadan bakımdayken siteyi gösterebilmek için süreli veya tek kullanımlık gizli bir bağlantı üretin.</p>
+<p class="hint">Müşterilerinize veya ekip arkadaşlarınıza giriş yapmadan bakımdayken siteyi gösterebilmek için süreli veya tek kullanımlık gizli bir bağlantı üretin.</p>
 
 <?= $previewBoxHtml ?>
 
