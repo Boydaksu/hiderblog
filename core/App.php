@@ -76,7 +76,7 @@ use Throwable;
  */
 final class App
 {
-    public const string VERSION = '2.3.0';
+    public const string VERSION = '2.3.1';
 
     public private(set) string $basePath;
 

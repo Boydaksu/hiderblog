@@ -1,6 +1,8 @@
 # Değişiklik Günlüğü
 
-## Yayımlanmamış
+## 2.3.1 (2026-12-02)
+
+Düzeltme sürümü. **MariaDB/MySQL kullanan siteler bu sürüme mutlaka geçmeli** (2.3.0'ın `0010` migration'ı bu veritabanlarında çöküyordu). Güncellemeden sonra `php migrate.php` çalıştırın; canlıda e-posta için `config.php` → `safety.allow_outbound_dispatches = true` adımına bakın (`deploy/CANLIYA-CIKIS.md`).
 
 - **Reklam kodu artık ön yüzde çalışıyor:** ön yüz CSP'si nonce kullanmadığı için AdSense/Auto-Ads ve slot script'leri engelleniyordu. `AdManager::cspSources()` aktif reklam kodlarındaki script/iframe kökenlerini ve satır içi script özetlerini (`sha256`) yeni `security.csp_sources` filtresiyle CSP'ye ekliyor; AdSense algılanırsa Google reklam alan adları da izinleniyor. Yalnızca `https://köken` ve hash kabul edilir. Özel CSP tanımlıysa reklam ekranı uyarır.
 - **E-posta kapalıysa artık sessiz değil:** `TransactionalMailer::deliveryStatus()`; `php doctor.php` "E-posta gönderimi" kontrolü, panel ana sayfasında ve iletişim gelen kutusunda uyarı. `deploy/CANLIYA-CIKIS.md` ve `config.example.php` `allow_outbound_dispatches` adımını anlatıyor.
