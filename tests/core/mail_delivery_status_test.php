@@ -146,6 +146,34 @@ try {
     $smtpReport = (new HealthCheck($smtpApp))->run();
     $smtpCheck = array_values(array_filter($smtpReport['checks'], static fn(array $c): bool => $c['id'] === 'mail'))[0] ?? null;
     $assert('doctor_ok_with_smtp', is_array($smtpCheck) && $smtpCheck['level'] === HealthCheck::OK);
+
+    // mail() fallback: Turkish subject and sender name are RFC 2047 encoded, no header injection.
+    $captured = [];
+    $fallback = new TransactionalMailer(
+        new Config($siteDir, ['app' => ['name' => 'Hider Günlüğü', 'url' => 'https://ornek.test'], 'safety' => ['allow_outbound_dispatches' => true]]),
+        null,
+        null,
+        null,
+        static function (string $to, string $subject, string $message, string $headers) use (&$captured): bool {
+            $captured = compact('to', 'subject', 'message', 'headers');
+
+            return true;
+        },
+    );
+    $sent = $fallback->send('okur@example.test', "Yeni İletişim Mesajı: Çağrı\r\nBcc: kurban@example.test", 'Gövde ğüşiöç');
+    $decodedSubject = iconv_mime_decode((string) ($captured['subject'] ?? ''), 0, 'UTF-8');
+    $assert(
+        'mail_fallback_encodes_turkish_headers',
+        ($sent['ok'] ?? false) === true
+            && str_starts_with((string) ($captured['subject'] ?? ''), '=?UTF-8?B?')
+            && $decodedSubject === 'Yeni İletişim Mesajı: ÇağrıBcc: kurban@example.test'
+            && str_contains((string) ($captured['headers'] ?? ''), 'From: =?UTF-8?B?' . base64_encode('Hider Günlüğü') . '?= <noreply@ornek.test>')
+            && str_contains((string) ($captured['headers'] ?? ''), 'MIME-Version: 1.0')
+            && !preg_match('/^Bcc:/mi', (string) ($captured['headers'] ?? '')),
+        (string) ($captured['subject'] ?? '') . ' | ' . str_replace("\r\n", ' / ', (string) ($captured['headers'] ?? '')),
+    );
+    $fallback->send('okur@example.test', 'Plain ASCII subject', 'x');
+    $assert('mail_fallback_keeps_ascii_subject', ($captured['subject'] ?? '') === 'Plain ASCII subject');
 } finally {
     Event::clear();
     $rmDir($siteDir);

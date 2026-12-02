@@ -296,6 +296,25 @@ final class Cron
             );
         }
 
+        if ($app->make(\Core\Modules\ModuleRegistry::class)->enabled('reactions')) {
+            $this->registerJob(
+                name: 'cleanup_reaction_flags',
+                label: 'Tepki İşaretleri Temizliği',
+                description: 'Günlük tekrar-oy kontrolü için tutulan, artık gereksiz eski tepki işaret dosyalarını siler.',
+                intervalSeconds: 86400,
+                handler: static function (int $nowTs) use ($app): array {
+                    /** @var \Modules\Reactions\ReactionManager $reactions */
+                    $reactions = $app->make(\Modules\Reactions\ReactionManager::class);
+                    $removed = $reactions->purgeOldFlags($nowTs);
+
+                    return [
+                        'summary' => sprintf('%d eski tepki işareti silindi', $removed),
+                        'removed' => $removed,
+                    ];
+                },
+            );
+        }
+
         if ($app->make(\Core\Modules\ModuleRegistry::class)->enabled('og_image')) {
             $this->registerJob(
                 name: 'cleanup_og_cache',

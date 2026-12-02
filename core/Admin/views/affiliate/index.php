@@ -11,6 +11,9 @@ declare(strict_types=1);
  * @var mixed $csrf
  * @var mixed $formAction
  * @var mixed $formTitle
+ * @var array{checked?: int, total?: int}|null $healthProgress
+ * @var array{finished_at: string, checked: int, healthy: int, total: int, blocked: bool, broken: list<array<string, mixed>>}|null $healthReport
+ * @var bool $healthRunning
  * @var mixed $inlineScript
  * @var mixed $listing
  * @var mixed $paginationHtml
@@ -80,7 +83,7 @@ declare(strict_types=1);
 <a href="<?= $e($baseUrl . '/export') ?>" class="btn btn-ghost btn-sm">CSV İndir</a>
 <form method="post" action="<?= $e($baseUrl . '/check-health') ?>" style="margin:0">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<button type="submit" class="btn btn-ghost btn-sm">Kırık Hedefleri Tara</button>
+<button type="submit" class="btn btn-ghost btn-sm"><?= $healthRunning ? 'Taramaya Devam Et' : 'Kırık Hedefleri Tara' ?></button>
 </form>
 <form method="get" action="<?= $e($baseUrl) ?>" class="row-actions" style="margin:0">
 <input type="search" name="q" value="<?= $e($search) ?>" placeholder="Slug veya hedef URL ara..." style="width:210px;padding:.35rem .6rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg)">
@@ -93,6 +96,20 @@ declare(strict_types=1);
 </form>
 </div>
 </div>
+<?php if ($healthRunning): ?>
+<p class="alert alert-warn">Kırık hedef taraması sürüyor: <?= (int) ($healthProgress['checked'] ?? 0) ?> / <?= (int) ($healthProgress['total'] ?? 0) ?> link kontrol edildi. Cron kuruluysa kendiliğinden tamamlanır.</p>
+<?php elseif ($healthReport !== null): ?>
+<div class="help">
+<p>Son tarama <?= $view->template('partials/date', ['value' => $healthReport['finished_at']]) ?>: <?= $healthReport['checked'] ?> link, <?= count($healthReport['broken']) ?> kırık.</p>
+<?php if ($healthReport['broken'] !== []): ?>
+<ul>
+<?php foreach (array_slice($healthReport['broken'], 0, 20) as $b): ?>
+<li><code><?= $e((string) ($b['slug'] ?? '')) ?></code> — <?= $e((string) ($b['error'] ?? '')) ?></li>
+<?php endforeach; ?>
+</ul>
+<?php endif; ?>
+</div>
+<?php endif; ?>
 <?= $tableHtml ?>
 <?= $paginationHtml ?>
 </section>

@@ -59,6 +59,8 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Uzun süren iş `JobQueue::enqueue(type, payload)` ile kuyruğa alınır; işleyici `App::boot()` içinde `registerHandler()` ile kaydedilir (modül açıksa).
 - İşleyiciler idempotent olmalı (teslim en az bir kez). Uzun işler `JobContext::shouldYield()` / deadline'a bakıp `JobQueue::again($payload, $progress)` döner.
 - Paylaşımlı hostingte CLI cron olmayabilir: admin sayfası `runOne()` ile adım adım ilerletebilir (`[data-job-runner]`, `public/assets/admin.js`).
+- Örnek çok adımlı iş: `Modules\Affiliate\AffiliateHealthJob` (id imleciyle devam eder, sonucu ayarlara yazar; panel ucu süren işi `JobQueue::activeOfType()` ile bulup bir adım ilerletir).
+- Tarihler veritabanında UTC; panelde gün/saat gösterirken `Config::timezone`'a çevir (örnek: `CalendarAdminController`).
 
 ## Kurallar
 - Üretimde sıfır bağımlılık. Geliştirme araçları serbest, ama release ZIP'ine girmez.
@@ -78,5 +80,4 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 ## Bilinen açıklar (sıradaki aşamalar)
 - Admin ekranlarının çoğunun görsel tasarımı eski (yapı şablonda, tasarım yenilenmedi).
 - Bazı controller'larda hâlâ satır içi HTML (PostController, MediaController, Engagement…) ve `role->can…` kontrolleri var; dokunulduğunda şablona / `AuthorizationPolicy`'ye taşı.
-- Affiliate kırık link taraması istek içinde senkron çalışıyor (JobQueue'ya taşınmalı); takvim günleri UTC'ye göre hesaplanıyor.
 - MySQL/MariaDB yolu CI'da test edilmiyor (yalnızca SQLite).

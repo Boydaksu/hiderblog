@@ -451,87 +451,176 @@ final class AffiliateManager
         return $csv;
     }
 
+    public const string HEALTH_REPORT_SETTING = 'affiliate_health_report';
+
     /**
      * Checks affiliate target URLs via HEAD (falling back to GET on 405/501) using SafeHttpClient.
+     * Synchronous: use only for small lists and tests; the admin screen runs `AffiliateHealthJob`.
      *
      * @param ?callable(string): array{status?: int, error?: ?string} $httpTransport
      * @return array{ok: bool, blocked: bool, checked: int, healthy: int, broken: list<array{id: int, slug: string, target_url: string, status: int, error: string}>}
      */
     public function checkTargetsHealth(int $limit = 25, ?callable $httpTransport = null): array
     {
+        $batch = $this->checkHealthBatch(0, max(1, min(100, $limit)), $httpTransport);
+
+        return [
+            'ok' => !$batch['blocked'],
+            'blocked' => $batch['blocked'],
+            'checked' => $batch['checked'],
+            'healthy' => $batch['healthy'],
+            'broken' => $batch['broken'],
+        ];
+    }
+
+    /**
+     * Checks up to `$maxLinks` links with id > `$afterId` (id order), stopping early when
+     * `$shouldStop()` returns true. Lets a queue job spread a long scan over many steps; the id
+     * cursor stays correct even if links are added or deleted between steps.
+     *
+     * @param ?callable(string): array{status?: int, error?: ?string} $httpTransport
+     * @param ?callable(): bool $shouldStop
+     * @return array{blocked: bool, total: int, last_id: int, done: bool, checked: int, healthy: int, broken: list<array{id: int, slug: string, target_url: string, status: int, error: string}>}
+     */
+    public function checkHealthBatch(int $afterId, int $maxLinks, ?callable $httpTransport = null, ?callable $shouldStop = null): array
+    {
+        $all = $this->all();
+        usort($all, static fn(AffiliateLink $a, AffiliateLink $b): int => $a->id <=> $b->id);
+        $total = count($all);
+        $pending = array_values(array_filter($all, static fn(AffiliateLink $l): bool => $l->id > $afterId));
+
         if ($httpTransport === null && !SafetyFlags::fromConfig($this->config)->outboundHttpAllowed()) {
-            return [
-                'ok' => false,
-                'blocked' => true,
-                'checked' => 0,
-                'healthy' => 0,
-                'broken' => [],
-            ];
+            return ['blocked' => true, 'total' => $total, 'last_id' => $afterId, 'done' => true, 'checked' => 0, 'healthy' => 0, 'broken' => []];
         }
 
-        $links = array_slice($this->all(), 0, max(1, min(100, $limit)));
         $client = $httpTransport === null ? new SafeHttpClient($this->config) : null;
         $checked = 0;
         $healthy = 0;
         $broken = [];
+        $lastId = $afterId;
+        $batch = array_slice($pending, 0, max(1, $maxLinks));
 
-        foreach ($links as $link) {
-            $checked++;
-            $status = 0;
-            $err = '';
-
-            if ($httpTransport !== null) {
-                try {
-                    $res = $httpTransport($link->targetUrl);
-                    $status = (int) ($res['status'] ?? 0);
-                    $err = trim((string) ($res['error'] ?? ''));
-                } catch (Throwable $t) {
-                    $err = $t->getMessage();
-                }
-            } else {
-                try {
-                    assert($client instanceof SafeHttpClient);
-                    $res = $client->request([
-                        'url' => $link->targetUrl,
-                        'method' => 'HEAD',
-                        'timeout' => 5,
-                        'max_redirects' => 2,
-                    ]);
-                    $status = $res->statusCode;
-                    if ($status === 405 || $status === 501) {
-                        $resGet = $client->request([
-                            'url' => $link->targetUrl,
-                            'method' => 'GET',
-                            'timeout' => 5,
-                            'max_bytes' => 32768,
-                            'max_redirects' => 2,
-                        ]);
-                        $status = $resGet->statusCode;
-                    }
-                } catch (Throwable $t) {
-                    $err = $t->getMessage();
-                }
+        foreach ($batch as $link) {
+            if ($checked > 0 && $shouldStop !== null && $shouldStop()) {
+                break;
             }
-
-            if ($err === '' && $status >= 200 && $status < 400) {
+            $lastId = $link->id;
+            $checked++;
+            $problem = $this->checkLink($link, $client, $httpTransport);
+            if ($problem === null) {
                 $healthy++;
             } else {
-                $broken[] = [
-                    'id' => $link->id,
-                    'slug' => $link->slug,
-                    'target_url' => $link->targetUrl,
-                    'status' => $status,
-                    'error' => $err !== '' ? $err : ($status > 0 ? 'HTTP ' . $status : 'Bağlantı başarısız'),
-                ];
+                $broken[] = $problem;
             }
         }
 
         return [
-            'ok' => true,
             'blocked' => false,
+            'total' => $total,
+            'last_id' => $lastId,
+            'done' => $checked >= count($pending),
             'checked' => $checked,
             'healthy' => $healthy,
             'broken' => $broken,
+        ];
+    }
+
+    /**
+     * @param array{checked: int, healthy: int, broken: list<array<string, mixed>>, total?: int, blocked?: bool} $report
+     */
+    public function saveHealthReport(array $report, ?int $now = null): void
+    {
+        $payload = [
+            'finished_at' => gmdate('Y-m-d H:i:s', $now ?? time()),
+            'checked' => (int) $report['checked'],
+            'healthy' => (int) $report['healthy'],
+            'total' => (int) ($report['total'] ?? $report['checked']),
+            'blocked' => (bool) ($report['blocked'] ?? false),
+            'broken' => array_values(array_slice($report['broken'], 0, 200)),
+        ];
+
+        $this->db->table('settings')->upsert(
+            [
+                'setting_key' => self::HEALTH_REPORT_SETTING,
+                'setting_value' => (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'autoload' => 0,
+            ],
+            ['setting_key'],
+            ['setting_value', 'autoload'],
+        );
+    }
+
+    /**
+     * @return array{finished_at: string, checked: int, healthy: int, total: int, blocked: bool, broken: list<array<string, mixed>>}|null
+     */
+    public function lastHealthReport(): ?array
+    {
+        try {
+            $raw = $this->db->table('settings')->where('setting_key', self::HEALTH_REPORT_SETTING)->value('setting_value');
+        } catch (Throwable) {
+            return null;
+        }
+        $data = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+        if (!is_array($data)) {
+            return null;
+        }
+
+        return [
+            'finished_at' => (string) ($data['finished_at'] ?? ''),
+            'checked' => (int) ($data['checked'] ?? 0),
+            'healthy' => (int) ($data['healthy'] ?? 0),
+            'total' => (int) ($data['total'] ?? 0),
+            'blocked' => (bool) ($data['blocked'] ?? false),
+            'broken' => is_array($data['broken'] ?? null) ? array_values($data['broken']) : [],
+        ];
+    }
+
+    /**
+     * @param ?callable(string): array{status?: int, error?: ?string} $httpTransport
+     * @return array{id: int, slug: string, target_url: string, status: int, error: string}|null null when healthy
+     */
+    private function checkLink(AffiliateLink $link, ?SafeHttpClient $client, ?callable $httpTransport): ?array
+    {
+        $status = 0;
+        $err = '';
+
+        try {
+            if ($httpTransport !== null) {
+                $res = $httpTransport($link->targetUrl);
+                $status = (int) ($res['status'] ?? 0);
+                $err = trim((string) ($res['error'] ?? ''));
+            } elseif ($client !== null) {
+                $res = $client->request([
+                    'url' => $link->targetUrl,
+                    'method' => 'HEAD',
+                    'timeout' => 5,
+                    'max_redirects' => 2,
+                ]);
+                $status = $res->statusCode;
+                if ($status === 405 || $status === 501) {
+                    $status = $client->request([
+                        'url' => $link->targetUrl,
+                        'method' => 'GET',
+                        'timeout' => 5,
+                        'max_bytes' => 32768,
+                        'max_redirects' => 2,
+                    ])->statusCode;
+                }
+            }
+        } catch (Throwable $t) {
+            $err = $t->getMessage();
+        }
+
+        if ($err === '' && $status >= 200 && $status < 400) {
+            return null;
+        }
+
+        return [
+            'id' => $link->id,
+            'slug' => $link->slug,
+            'target_url' => $link->targetUrl,
+            'status' => $status,
+            'error' => $err !== '' ? $err : ($status > 0 ? 'HTTP ' . $status : 'Bağlantı başarısız'),
         ];
     }
 

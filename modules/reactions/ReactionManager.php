@@ -211,10 +211,38 @@ final class ReactionManager
         );
     }
 
+    /**
+     * Deletes flag files from before yesterday (UTC). A flag only blocks a repeat reaction on the
+     * same day, so older ones are dead weight: one file per IP × post × reaction × day otherwise
+     * piles up forever.
+     */
+    public function purgeOldFlags(?int $now = null): int
+    {
+        if (!is_dir($this->flagDir)) {
+            return 0;
+        }
+
+        $keepFrom = gmdate('Ymd', ($now ?? time()) - 86400);
+        $removed = 0;
+        foreach (new \DirectoryIterator($this->flagDir) as $file) {
+            if (!$file->isFile()) {
+                continue;
+            }
+            $name = $file->getFilename();
+            if (preg_match('/^(\d{8})_[a-f0-9]{64}\.flag$/', $name, $m) === 1 && $m[1] < $keepFrom && @unlink($file->getPathname())) {
+                $removed++;
+            }
+        }
+
+        return $removed;
+    }
+
     private function claimDailyToken(int $postId, string $reaction, string $ipAddress, string $ymd): bool
     {
+        // Fail closed: without a writable flag directory repeat votes cannot be detected,
+        // so count nothing rather than let one visitor inflate a post without limit.
         if (!is_dir($this->flagDir) && !@mkdir($this->flagDir, 0750, true) && !is_dir($this->flagDir)) {
-            return true;
+            return false;
         }
 
         $salt = $this->config->string('security.app_key', __FILE__);

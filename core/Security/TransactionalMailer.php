@@ -20,16 +20,22 @@ final class TransactionalMailer
     /** @var (callable(array{to: string, subject: string, text: string, html?: string, headers: array<string, string>}): bool)|null */
     private mixed $transport;
 
+    /** @var (callable(string, string, string, string): bool)|null */
+    private mixed $mailFunction;
+
     /**
      * @param (callable(array{to: string, subject: string, text: string, html?: string, headers: array<string, string>}): bool)|null $transport
+     * @param (callable(string, string, string, string): bool)|null $mailFunction stands in for PHP mail() (tests)
      */
     public function __construct(
         private readonly Config $config,
         ?callable $transport = null,
         private readonly ?Database $db = null,
         private readonly ?SecretVault $vault = null,
+        ?callable $mailFunction = null,
     ) {
         $this->transport = $transport;
+        $this->mailFunction = $mailFunction;
     }
 
     /**
@@ -88,15 +94,20 @@ final class TransactionalMailer
             return $transportResult;
         }
 
-        if (!function_exists('mail')) {
+        if ($this->mailFunction === null && !function_exists('mail')) {
             throw new RuntimeException('PHP mail() fonksiyonu bu ortamda kullanılamıyor.');
         }
 
         $body = $textBody;
         $mailHeaders = $headers;
+        // mail() sends headers as-is: non-ASCII (Turkish) subject and sender name must be
+        // RFC 2047 encoded or many clients show them garbled.
+        $mailHeaders['From'] = sprintf('%s <%s>', self::fromDisplayName($this->config->appName), $fromEmail);
+        $mailHeaders['MIME-Version'] = '1.0';
+        $mailHeaders['Content-Transfer-Encoding'] = '8bit';
         if ($htmlBody !== null && trim($htmlBody) !== '') {
             $boundary = 'hb_' . bin2hex(random_bytes(12));
-            $mailHeaders['MIME-Version'] = '1.0';
+            unset($mailHeaders['Content-Transfer-Encoding']);
             $mailHeaders['Content-Type'] = 'multipart/alternative; boundary="' . $boundary . '"';
             $body = "--{$boundary}\r\n"
                 . "Content-Type: text/plain; charset=UTF-8\r\n"
@@ -114,7 +125,8 @@ final class TransactionalMailer
             $headerStr .= $k . ': ' . $v . "\r\n";
         }
 
-        $sent = @mail($cleanTo, $cleanSubject, $body, trim($headerStr));
+        $mailFn = $this->mailFunction ?? static fn(string $to, string $subject, string $message, string $hdrs): bool => @mail($to, $subject, $message, $hdrs);
+        $sent = (bool) $mailFn($cleanTo, self::encodeHeaderWord($cleanSubject), $body, trim($headerStr));
 
         return [
             'ok' => $sent,
@@ -289,6 +301,28 @@ final class TransactionalMailer
         }
 
         return str_starts_with($trimmed, 'sv:v1:') || str_starts_with($trimmed, 'enc:v1:') ? '' : $trimmed;
+    }
+
+    /**
+     * RFC 2047 "B" encoding for header text that is not plain ASCII; ASCII passes unchanged.
+     */
+    public static function encodeHeaderWord(string $value): string
+    {
+        $value = self::sanitizeHeaderValue($value);
+        if (preg_match('/[^\x20-\x7E]/', $value) !== 1) {
+            return $value;
+        }
+
+        return '=?UTF-8?B?' . base64_encode($value) . '?=';
+    }
+
+    private static function fromDisplayName(string $name): string
+    {
+        $clean = self::sanitizeHeaderValue($name);
+
+        return preg_match('/[^\x20-\x7E]/', $clean) === 1
+            ? self::encodeHeaderWord($clean)
+            : '"' . str_replace(['"', '\\'], '', $clean) . '"';
     }
 
     private static function sanitizeHeaderValue(string $value): string

@@ -162,6 +162,21 @@ final class JobQueue
     }
 
     /**
+     * Newest queued or running job of a type (e.g. to resume a scan instead of starting twice).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function activeOfType(string $type): ?array
+    {
+        $id = $this->db->fetchColumn(
+            'SELECT id FROM jobs WHERE type = ? AND status IN (?, ?) ORDER BY id DESC LIMIT 1',
+            [$type, self::QUEUED, self::RUNNING],
+        );
+
+        return $id !== false && $id !== null ? $this->find((int) $id) : null;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public function recent(?string $status = null, int $limit = 50): array

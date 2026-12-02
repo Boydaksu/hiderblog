@@ -85,7 +85,7 @@ $note = trim((string) ($row['editorial_note'] ?? ''));
 </td>
 <td><?= $e((string) ($row['author_name'] ?? 'Editör')) ?></td>
 <td><?= $note !== '' ? $e($note) : '<span class="sub-path">—</span>' ?></td>
-<td><span class="sub-path"><?= $e(substr((string) ($row['updated_at'] ?? ''), 0, 16)) ?></span></td>
+<td><span class="sub-path"><?= $e((string) ($row['updated_local'] ?? substr((string) ($row['updated_at'] ?? ''), 0, 16))) ?></span></td>
 <td>
 <div class="row-actions">
 <a href="<?= $e($adminBase . '/posts/' . $pid . '/edit') ?>" class="btn btn-ghost btn-sm">Düzenle</a>
@@ -146,7 +146,7 @@ $iid = (int) $item['id'];
 $itemNote = trim((string) ($item['editorial_note'] ?? ''));
 ?>
 <tr>
-<td><code><?= $e($day) ?></code><div class="sub-path"><?= $e(substr((string) ($item['calendar_at'] ?? ''), 11, 5)) ?></div></td>
+<td><code><?= $e($day) ?></code><div class="sub-path"><?= $e(substr((string) ($item['calendar_local'] ?? ''), 11, 5)) ?></div></td>
 <td><a href="<?= $e($adminBase . '/posts/' . $iid . '/edit') ?>"><strong><?= $e((string) $item['title']) ?></strong></a><div class="sub-path"><?= $e(strtoupper((string) ($item['lang'] ?? 'tr'))) ?></div></td>
 <td><span class="badge <?= $e($cls) ?>"><?= $e($lbl) ?></span></td>
 <td><?= $e((string) ($item['author_name'] ?? 'Editör')) ?></td>

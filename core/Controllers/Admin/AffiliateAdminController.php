@@ -8,10 +8,13 @@ use Core\Admin\AdminView;
 use Core\Auth;
 use Core\Config;
 use Core\Enums\HttpStatus;
+use Core\Jobs\JobQueue;
 use Core\Request;
 use Core\Response;
+use Core\Security\SafetyFlags;
 use Core\Session;
 use InvalidArgumentException;
+use Modules\Affiliate\AffiliateHealthJob;
 use Modules\Affiliate\AffiliateLink;
 use Modules\Affiliate\AffiliateManager;
 use Modules\Affiliate\AffiliateRedirectCode;
@@ -28,6 +31,7 @@ final class AffiliateAdminController
         private readonly Config $config,
         private readonly AdminView $view,
         private readonly AffiliateManager $affiliate,
+        private readonly JobQueue $jobs,
     ) {}
 
     public function index(Request $request): Response
@@ -141,7 +145,12 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 JS);
 
-        $content = $this->view->template('affiliate/index', compact('baseUrl', 'cancelBtn', 'csrf', 'formAction', 'formTitle', 'inlineScript', 'listing', 'paginationHtml', 'prefix', 'search', 'settings', 'settingsCard', 'slugVal', 'sort', 'stats', 'submitLabel', 'tableHtml', 'targetVal', 'topLinkText'));
+        $healthReport = $this->affiliate->lastHealthReport();
+        $activeScan = $this->jobs->activeOfType(AffiliateHealthJob::TYPE);
+        $healthProgress = $activeScan !== null && is_array($activeScan['progress'] ?? null) ? $activeScan['progress'] : null;
+        $healthRunning = $activeScan !== null;
+
+        $content = $this->view->template('affiliate/index', compact('baseUrl', 'cancelBtn', 'healthProgress', 'healthReport', 'healthRunning', 'csrf', 'formAction', 'formTitle', 'inlineScript', 'listing', 'paginationHtml', 'prefix', 'search', 'settings', 'settingsCard', 'slugVal', 'sort', 'stats', 'submitLabel', 'tableHtml', 'targetVal', 'topLinkText'));
 
         return $this->view->render('Affiliate Link Maskeleme', $content, $user, [
             'activeNav' => 'affiliate',
@@ -302,30 +311,69 @@ JS);
         );
     }
 
+    /**
+     * Starts (or resumes) the queued broken-target scan and runs one bounded step of it now.
+     * The rest continues on the next click or on cron, so the request never hits the PHP time limit.
+     */
     public function checkHealth(Request $request): Response
     {
-        $report = $this->affiliate->checkTargetsHealth(25);
         $user = $this->auth->user();
-        $this->auth->recordAudit($user?->id, 'affiliate.health_check', 'affiliate', null, [
-            'checked' => $report['checked'],
-            'broken' => count($report['broken']),
-            'blocked' => $report['blocked'],
-        ], $request->ip);
+        $redirect = Response::redirect($this->config->adminPath . '/affiliate', HttpStatus::SEE_OTHER);
 
-        if ($request->wantsJson) {
-            return Response::json($report, !empty($report['blocked']) ? HttpStatus::SERVICE_UNAVAILABLE : HttpStatus::OK);
+        if (!SafetyFlags::fromConfig($this->config)->outboundHttpAllowed()) {
+            if ($request->wantsJson) {
+                return Response::json(['ok' => false, 'blocked' => true, 'done' => true], HttpStatus::SERVICE_UNAVAILABLE);
+            }
+            $this->session->flash('error', 'Dış ağ güvenlik kilidi (allow_outbound_http) kapalı olduğu için hedef URL taraması yapılamıyor.');
+
+            return $redirect;
         }
 
-        if (!empty($report['blocked'])) {
-            $this->session->flash('error', 'Dış ağ güvenlik kilidi (allow_outbound_http) kapalı olduğu için hedef URL taraması duraklatıldı.');
-        } elseif ($report['broken'] === []) {
-            $this->session->flash('success', sprintf('%d affiliate hedefi tarandı, kırık link bulunmadı.', $report['checked']));
+        $active = $this->jobs->activeOfType(AffiliateHealthJob::TYPE);
+        $jobId = $active !== null
+            ? (int) $active['id']
+            : $this->jobs->enqueue(AffiliateHealthJob::TYPE, [], maxAttempts: 3);
+        if ($active === null) {
+            $this->auth->recordAudit($user?->id, 'affiliate.health_check', 'affiliate', null, ['job_id' => $jobId], $request->ip);
+        }
+
+        $run = $this->jobs->runOne($jobId, 8_000.0);
+        $job = $run['job'] ?? null;
+        $done = is_array($job) && ($job['status'] ?? '') === JobQueue::DONE;
+        $progress = is_array($job) && is_array($job['progress'] ?? null) ? $job['progress'] : [];
+
+        if ($request->wantsJson) {
+            return Response::json([
+                'ok' => true,
+                'done' => $done,
+                'job_id' => $jobId,
+                'progress' => $progress,
+                'report' => $done ? $this->affiliate->lastHealthReport() : null,
+            ]);
+        }
+
+        if (!$done) {
+            $this->session->flash('warning', sprintf(
+                'Tarama sürüyor: %d / %d link kontrol edildi. Devam etmek için "Kırık Hedefleri Tara" düğmesine tekrar basın; cron kuruluysa kendiliğinden tamamlanır.',
+                (int) ($progress['checked'] ?? 0),
+                (int) ($progress['total'] ?? 0),
+            ));
+
+            return $redirect;
+        }
+
+        $report = $this->affiliate->lastHealthReport();
+        if ($report === null || $report['broken'] === []) {
+            $this->session->flash('success', sprintf('%d affiliate hedefi tarandı, kırık link bulunmadı.', (int) ($report['checked'] ?? 0)));
         } else {
-            $brokenSlugs = array_map(static fn(array $b): string => $b['slug'] . ' (' . $b['error'] . ')', array_slice($report['broken'], 0, 5));
+            $brokenSlugs = array_map(
+                static fn(array $b): string => (string) ($b['slug'] ?? '') . ' (' . (string) ($b['error'] ?? '') . ')',
+                array_slice($report['broken'], 0, 5),
+            );
             $this->session->flash('error', sprintf('%d hedeften %d kırık bulundu: %s', $report['checked'], count($report['broken']), implode(', ', $brokenSlugs)));
         }
 
-        return Response::redirect($this->config->adminPath . '/affiliate', HttpStatus::SEE_OTHER);
+        return $redirect;
     }
 
     /**

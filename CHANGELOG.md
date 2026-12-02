@@ -5,6 +5,10 @@
 - **Reklam kodu artık ön yüzde çalışıyor:** ön yüz CSP'si nonce kullanmadığı için AdSense/Auto-Ads ve slot script'leri engelleniyordu. `AdManager::cspSources()` aktif reklam kodlarındaki script/iframe kökenlerini ve satır içi script özetlerini (`sha256`) yeni `security.csp_sources` filtresiyle CSP'ye ekliyor; AdSense algılanırsa Google reklam alan adları da izinleniyor. Yalnızca `https://köken` ve hash kabul edilir. Özel CSP tanımlıysa reklam ekranı uyarır.
 - **E-posta kapalıysa artık sessiz değil:** `TransactionalMailer::deliveryStatus()`; `php doctor.php` "E-posta gönderimi" kontrolü, panel ana sayfasında ve iletişim gelen kutusunda uyarı. `deploy/CANLIYA-CIKIS.md` ve `config.example.php` `allow_outbound_dispatches` adımını anlatıyor.
 - CLAUDE.md ve README yeni modüllere (contact, reactions, code_embeds, takvim) göre güncellendi.
+- **Affiliate kırık hedef taraması kuyrukta:** tarama artık `affiliate_health` işi olarak adım adım (adım başına ≤20 link, süre dolunca durur) ilerliyor; paylaşımlı hostingte zaman aşımı yok. Panel düğmesi süren işi bir adım ilerletir, cron kendiliğinden bitirir; son rapor affiliate ekranında görünür.
+- **Takvim saat dilimi:** ay sınırları ve günler sitenin saat dilimine göre (gece 00:00–03:00 yazıları artık önceki güne kaymıyor); saatler yerel gösteriliyor. Takvimdeki durum geçişi editör notunu sürüm kontrolü olmadan değiştiremiyor.
+- **Tepki işaretleri:** günlük `cleanup_reaction_flags` cron görevi eski işaret dosyalarını siliyor; işaret klasörü yazılamıyorsa tepki sayılmıyor (önceden sınırsız oy verilebiliyordu).
+- **E-posta:** PHP `mail()` yedeğinde Türkçe konu ve gönderen adı RFC 2047 ile kodlanıyor, `MIME-Version` başlığı ekleniyor.
 
 ## 2.3.0 (2026-12-02)
 

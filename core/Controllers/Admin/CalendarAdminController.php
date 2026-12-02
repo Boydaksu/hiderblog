@@ -43,21 +43,27 @@ final class CalendarAdminController
             return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
         }
 
+        // Dates are stored in UTC; the calendar shows days in the site's timezone, so a post
+        // published at 01:30 Istanbul time lands on its own day, not the previous one.
         $rawMonth = trim((string) ($request->queryParam('month') ?? ''));
         $utc = new DateTimeZone('UTC');
-        $monthStart = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $rawMonth) === 1
-            ? DateTimeImmutable::createFromFormat('!Y-m', $rawMonth, $utc)
-            : new DateTimeImmutable(gmdate('Y-m-01'), $utc);
+        $local = self::siteTimezone($this->config->timezone);
+        $thisMonth = (new DateTimeImmutable('now', $local))->format('Y-m');
+        $monthStart = DateTimeImmutable::createFromFormat(
+            '!Y-m',
+            preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $rawMonth) === 1 ? $rawMonth : $thisMonth,
+            $local,
+        );
 
         if (!$monthStart instanceof DateTimeImmutable) {
-            $monthStart = new DateTimeImmutable(gmdate('Y-m-01'), $utc);
+            $monthStart = DateTimeImmutable::createFromFormat('!Y-m', $thisMonth, $local) ?: new DateTimeImmutable('first day of this month 00:00', $local);
         }
 
         $monthKey = $monthStart->format('Y-m');
         $prevMonth = $monthStart->modify('-1 month')->format('Y-m');
         $nextMonth = $monthStart->modify('+1 month')->format('Y-m');
-        $startStr = $monthStart->format('Y-m-01 00:00:00');
-        $endStr = $monthStart->format('Y-m-t 23:59:59');
+        $startStr = $monthStart->setTimezone($utc)->format('Y-m-d H:i:s');
+        $endStr = $monthStart->modify('+1 month')->modify('-1 second')->setTimezone($utc)->format('Y-m-d H:i:s');
 
         $hasNote = $this->hasEditorialNoteColumn();
         $noteSelect = $hasNote ? ', p.editorial_note' : '';
@@ -100,6 +106,24 @@ final class CalendarAdminController
             $pendingParams,
         );
 
+        $toLocal = static function (mixed $value) use ($utc, $local): string {
+            $raw = trim((string) $value);
+            if ($raw === '') {
+                return '';
+            }
+            try {
+                return (new DateTimeImmutable($raw, $utc))->setTimezone($local)->format('Y-m-d H:i');
+            } catch (Throwable) {
+                return substr($raw, 0, 16);
+            }
+        };
+        foreach ($monthRows as $i => $row) {
+            $monthRows[$i]['calendar_local'] = $toLocal($row['calendar_at'] ?? '');
+        }
+        foreach ($pendingRows as $i => $row) {
+            $pendingRows[$i]['updated_local'] = $toLocal($row['updated_at'] ?? '');
+        }
+
         $summary = [
             'total' => count($monthRows),
             'published' => 0,
@@ -119,7 +143,7 @@ final class CalendarAdminController
             } elseif ($st === PostStatus::DRAFT->value) {
                 $summary['draft']++;
             }
-            $dateKey = substr((string) ($row['calendar_at'] ?? ''), 0, 10);
+            $dateKey = substr((string) ($row['calendar_local'] ?? ''), 0, 10);
             if ($dateKey !== '') {
                 $days[$dateKey][] = $row;
             }
@@ -171,14 +195,9 @@ final class CalendarAdminController
         $ver = is_string($expectedVersion) && trim($expectedVersion) !== '' ? trim($expectedVersion) : null;
 
         try {
+            // Only the status changes here; the editorial note is edited in the post form, where
+            // PostRepository::update() checks the lock version (no silent overwrite).
             $updated = $this->publication->transition($user, $id, $target, $ver);
-
-            $rawNote = $request->input('editorial_note');
-            if ($rawNote !== null && $this->hasEditorialNoteColumn()) {
-                $note = mb_substr(trim((string) $rawNote), 0, 2000);
-                $this->db->table('posts')->where('id', $id)->update(['editorial_note' => $note]);
-                $updated['editorial_note'] = $note;
-            }
 
             $this->auth->recordAudit($user->id, 'calendar.transition', 'post', $id, [
                 'status' => $target,
@@ -206,6 +225,15 @@ final class CalendarAdminController
         $suffix = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $returnMonth) === 1 ? '?month=' . rawurlencode($returnMonth) : '';
 
         return Response::redirect($this->config->adminPath . '/calendar' . $suffix, HttpStatus::SEE_OTHER);
+    }
+
+    private static function siteTimezone(string $name): DateTimeZone
+    {
+        try {
+            return new DateTimeZone($name !== '' ? $name : 'UTC');
+        } catch (Throwable) {
+            return new DateTimeZone('UTC');
+        }
     }
 
     private function hasEditorialNoteColumn(): bool

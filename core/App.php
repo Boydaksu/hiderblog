@@ -55,6 +55,7 @@ use Core\Themes\FrontRoutes;
 use Core\Themes\SiteMenu;
 use ErrorException;
 use Modules\Ads\AdManager;
+use Modules\Affiliate\AffiliateHealthJob;
 use Modules\Affiliate\AffiliateManager;
 use Modules\AiAssistant\AiAssistant;
 use Modules\Analytics\AnalyticsEngine;
@@ -915,6 +916,9 @@ final class App
             $jobs = $this->make(JobQueue::class);
             if ($modules->enabled('wp_import')) {
                 $jobs->registerHandler(WpImportJob::TYPE, new WpImportJob($this->make(WpWxrImporter::class)));
+            }
+            if ($modules->enabled('affiliate')) {
+                $jobs->registerHandler(AffiliateHealthJob::TYPE, new AffiliateHealthJob($this->make(AffiliateManager::class)));
             }
             if ($modules->enabled('s3')) {
                 $jobs->registerHandler(S3OffloadJob::TYPE, new S3OffloadJob($this->make(MediaEngine::class), $this->make(Cache::class)));
