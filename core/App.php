@@ -4,70 +4,19 @@ declare(strict_types=1);
 
 namespace Core;
 
-use Core\Admin\AdminRoutes;
-use Core\Admin\AdminView;
-use Core\Backup\BackupRestorer;
-use Core\Api\ApiRoutes;
-use Core\Api\ApiTokenManager;
-use Core\Auth\PasswordResetService;
-use Core\Auth\UserRepository;
-use Core\Content\AuthorRepository;
-use Core\Content\CommentEngine;
-use Core\Content\ContentDecayRadar;
-use Core\Content\ContentAccessPolicy;
-use Core\Content\ContentLocker;
-use Core\Content\ContentRenderer;
-use Core\Content\PostRepository;
-use Core\Content\PublicationService;
-use Core\Content\SearchEngine;
-use Core\Content\SeriesRepository;
-use Core\Content\TaxonomyRepository;
-use Core\Controllers\Admin\CronAdminController;
-use Core\Controllers\AffiliateController;
-use Core\Controllers\ContactController;
-use Core\Controllers\EngagementController;
-use Core\Controllers\NewsletterController;
-use Core\Controllers\PaywallController;
-use Core\Controllers\ReactionController;
-use Core\Database\Migrator;
-use Core\Database\SchemaUpdater;
-use Core\Database\SqliteManager;
+use Core\Bootstrap\CoreServices;
+use Core\Bootstrap\HttpRoutes;
+use Core\Bootstrap\ModuleHooks;
+use Core\Bootstrap\ModuleServices;
 use Core\Enums\HttpMethod;
 use Core\Enums\HttpStatus;
-use Core\Jobs\JobQueue;
-use Core\Media\OgImageGenerator;
-use Core\Media\OrphanMediaScanner;
-use Core\Media\S3OffloadJob;
-use Core\Media\S3StorageClient;
-use Core\Performance\SpeculationRules;
+use Core\Modules\ModuleRegistry;
 use Core\Security\AuditLogger;
-use Core\Security\AuthorizationPolicy;
 use Core\Security\InstallProfile;
-use Core\Security\SafeHttpClient;
 use Core\Security\SecretVault;
 use Core\Security\SecurityHeadersPolicy;
-use Core\Security\TransactionalMailer;
-use Core\Seo\BrokenLinkChecker;
-use Core\Seo\FeedGenerator;
-use Core\Modules\ModuleRegistry;
-use Core\Seo\SeoRoutes;
 use Core\Themes\FrontRoutes;
-use Core\Themes\SiteMenu;
 use ErrorException;
-use Modules\Ads\AdManager;
-use Modules\Affiliate\AffiliateHealthJob;
-use Modules\Affiliate\AffiliateManager;
-use Modules\AiAssistant\AiAssistant;
-use Modules\Analytics\AnalyticsEngine;
-use Modules\CodeEmbeds\CodeEmbedsManager;
-use Modules\Contact\ContactManager;
-use Modules\Newsletter\NewsletterManager;
-use Modules\Reactions\ReactionManager;
-use Modules\Webhooks\WebhookDeliveryJob;
-use Modules\Webhooks\WebhookDispatcher;
-use Modules\WpImporter\MigrationReport;
-use Modules\WpImporter\WpImportJob;
-use Modules\WpImporter\WpWxrImporter;
 use RuntimeException;
 use Throwable;
 
@@ -147,505 +96,8 @@ final class App
         $this->instance(Config::class, $this->config);
         $this->instance('config', $this->config);
 
-        $this->singleton(ModuleRegistry::class, static function (self $app): ModuleRegistry {
-            $db = $app->isInstalled ? $app->make(Database::class) : null;
-
-            return new ModuleRegistry($app->config, $db instanceof Database ? $db : null);
-        });
-        $this->singleton(Database::class, static fn(self $app): Database => Database::fromConfig($app->config));
-        $this->singleton('db', static fn(self $app): Database => $app->make(Database::class));
-
-        $this->singleton(SqliteManager::class, static function (self $app): SqliteManager {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new SqliteManager($db, $app->config);
-        });
-        $this->singleton('sqlite', static fn(self $app): SqliteManager => $app->make(SqliteManager::class));
-
-        $this->singleton(Router::class, static fn(): Router => new Router());
-        $this->singleton('router', static fn(self $app): Router => $app->make(Router::class));
-
-        $this->singleton(Session::class, static fn(self $app): Session => new Session($app->config));
-        $this->singleton('session', static fn(self $app): Session => $app->make(Session::class));
-
-        $this->singleton(Auth::class, static function (self $app): Auth {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var Session $session */
-            $session = $app->make(Session::class);
-            /** @var AuditLogger $audit */
-            $audit = $app->make(AuditLogger::class);
-
-            return new Auth($db, $session, $app->config, $audit);
-        });
-        $this->singleton('auth', static fn(self $app): Auth => $app->make(Auth::class));
-
-        $this->singleton(UserRepository::class, static function (self $app): UserRepository {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new UserRepository($db);
-        });
-        $this->singleton('users', static fn(self $app): UserRepository => $app->make(UserRepository::class));
-
-        $this->singleton(AuthorizationPolicy::class, static function (self $app): AuthorizationPolicy {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new AuthorizationPolicy($db);
-        });
-        $this->singleton('authorization_policy', static fn(self $app): AuthorizationPolicy => $app->make(AuthorizationPolicy::class));
-
-        $this->singleton(SecurityHeadersPolicy::class, static function (self $app): SecurityHeadersPolicy {
-            $db = $app->isInstalled ? $app->make(Database::class) : null;
-            /** @var SpeculationRules|null $speculation */
-            $speculation = $app->isInstalled ? $app->make(SpeculationRules::class) : null;
-
-            return new SecurityHeadersPolicy(
-                $app->config,
-                $db instanceof Database ? $db : null,
-                $speculation instanceof SpeculationRules ? $speculation : null,
-            );
-        });
-        $this->singleton('security_headers', static fn(self $app): SecurityHeadersPolicy => $app->make(SecurityHeadersPolicy::class));
-
-        $this->singleton(AdminView::class, static function (self $app): AdminView {
-            /** @var Session $session */
-            $session = $app->make(Session::class);
-            /** @var PluginManager $plugins */
-            $plugins = $app->make(PluginManager::class);
-            /** @var MaintenanceMode $maintenance */
-            $maintenance = $app->make(MaintenanceMode::class);
-            /** @var SecurityHeadersPolicy $headersPolicy */
-            $headersPolicy = $app->make(SecurityHeadersPolicy::class);
-
-            /** @var ModuleRegistry $modules */
-            $modules = $app->make(ModuleRegistry::class);
-
-            return new AdminView($app->config, $session, $plugins, $maintenance, $headersPolicy, $modules);
-        });
-
-        $this->singleton(TaxonomyRepository::class, static function (self $app): TaxonomyRepository {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new TaxonomyRepository($db);
-        });
-
-        $this->singleton(SeriesRepository::class, static function (self $app): SeriesRepository {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new SeriesRepository($db);
-        });
-        $this->singleton('series', static fn(self $app): SeriesRepository => $app->make(SeriesRepository::class));
-
-        $this->singleton(SearchEngine::class, static function (self $app): SearchEngine {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new SearchEngine($db);
-        });
-        $this->singleton('search', static fn(self $app): SearchEngine => $app->make(SearchEngine::class));
-
-        $this->singleton(PostRepository::class, static function (self $app): PostRepository {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var TaxonomyRepository $taxonomies */
-            $taxonomies = $app->make(TaxonomyRepository::class);
-            /** @var SearchEngine $search */
-            $search = $app->make(SearchEngine::class);
-
-            return new PostRepository($db, $taxonomies, max(1, $app->config->int('content.revisions_keep', PostRepository::MAX_REVISIONS)), $search);
-        });
-
-        $this->singleton(PublicationService::class, static function (self $app): PublicationService {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var PostRepository $posts */
-            $posts = $app->make(PostRepository::class);
-            /** @var AuthorizationPolicy $policy */
-            $policy = $app->make(AuthorizationPolicy::class);
-            /** @var Auth $auth */
-            $auth = $app->make(Auth::class);
-
-            return new PublicationService($db, $posts, $policy, $auth);
-        });
-        $this->singleton('publication_service', static fn(self $app): PublicationService => $app->make(PublicationService::class));
-
-        $this->singleton(ContentRenderer::class, static fn(): ContentRenderer => new ContentRenderer());
-
-        $this->singleton(S3StorageClient::class, static function (self $app): S3StorageClient {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new S3StorageClient($db, $app->config, moduleEnabled: $app->make(ModuleRegistry::class)->enabled('s3'));
-        });
-        $this->singleton('s3_storage', static fn(self $app): S3StorageClient => $app->make(S3StorageClient::class));
-
-        $this->singleton(MediaEngine::class, static function (self $app): MediaEngine {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var S3StorageClient $s3 */
-            $s3 = $app->make(S3StorageClient::class);
-
-            return new MediaEngine($db, $app->config, $s3);
-        });
-        $this->singleton('media', static fn(self $app): MediaEngine => $app->make(MediaEngine::class));
-
-        $this->singleton(OrphanMediaScanner::class, static function (self $app): OrphanMediaScanner {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var MediaEngine $media */
-            $media = $app->make(MediaEngine::class);
-
-            return new OrphanMediaScanner($db, $media, $app->config);
-        });
-        $this->singleton('orphan_media', static fn(self $app): OrphanMediaScanner => $app->make(OrphanMediaScanner::class));
-
-        $this->singleton(SeoEngine::class, static function (self $app): SeoEngine {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var ContentRenderer $renderer */
-            $renderer = $app->make(ContentRenderer::class);
-            /** @var ContentLocker $locker */
-            $locker = $app->make(ContentLocker::class);
-            /** @var SafeHttpClient $safeHttp */
-            $safeHttp = $app->make(SafeHttpClient::class);
-            /** @var ThemeManager $themes */
-            $themes = $app->make(ThemeManager::class);
-
-            return new SeoEngine($db, $app->config, $renderer, $locker, $safeHttp, $themes);
-        });
-        $this->singleton('seo', static fn(self $app): SeoEngine => $app->make(SeoEngine::class));
-
-        $this->singleton(SpeculationRules::class, static function (self $app): SpeculationRules {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new SpeculationRules($db, $app->config, $app->make(ModuleRegistry::class)->enabled('speculation'));
-        });
-        $this->singleton('speculation', static fn(self $app): SpeculationRules => $app->make(SpeculationRules::class));
-
-        $this->singleton(FeedGenerator::class, static function (self $app): FeedGenerator {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var PostRepository $posts */
-            $posts = $app->make(PostRepository::class);
-            /** @var ContentRenderer $renderer */
-            $renderer = $app->make(ContentRenderer::class);
-            /** @var ContentLocker $locker */
-            $locker = $app->make(ContentLocker::class);
-            /** @var SeoEngine $seo */
-            $seo = $app->make(SeoEngine::class);
-            /** @var OgImageGenerator $og */
-            $og = $app->make(OgImageGenerator::class);
-
-            return new FeedGenerator($db, $posts, $renderer, $locker, $seo, $og, $app->config);
-        });
-        $this->singleton('feeds', static fn(self $app): FeedGenerator => $app->make(FeedGenerator::class));
-
-        $this->singleton(BrokenLinkChecker::class, static function (self $app): BrokenLinkChecker {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new BrokenLinkChecker($db, $app->config);
-        });
-        $this->singleton('broken_links', static fn(self $app): BrokenLinkChecker => $app->make(BrokenLinkChecker::class));
-
-        $this->singleton(Cache::class, static fn(self $app): Cache => new Cache($app->config));
-        $this->singleton('cache', static fn(self $app): Cache => $app->make(Cache::class));
-
-        $this->singleton(MaintenanceMode::class, static function (self $app): MaintenanceMode {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var Cache $cache */
-            $cache = $app->make(Cache::class);
-            /** @var Auth $auth */
-            $auth = $app->make(Auth::class);
-            /** @var Session $session */
-            $session = $app->make(Session::class);
-            /** @var ThemeManager $themes */
-            $themes = $app->make(ThemeManager::class);
-
-            return new MaintenanceMode($db, $app->config, $cache, $auth, session: $session, themes: $themes);
-        });
-        $this->singleton('maintenance', static fn(self $app): MaintenanceMode => $app->make(MaintenanceMode::class));
-
-        $this->singleton(AuditLogger::class, static function (self $app): AuditLogger {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new AuditLogger($db, $app->config);
-        });
-        $this->singleton('audit', static fn(self $app): AuditLogger => $app->make(AuditLogger::class));
-
-        $this->singleton(SafeHttpClient::class, static fn(self $app): SafeHttpClient => new SafeHttpClient($app->config));
-        $this->singleton('safe_http', static fn(self $app): SafeHttpClient => $app->make(SafeHttpClient::class));
-
-        $this->singleton(SecretVault::class, static fn(self $app): SecretVault => new SecretVault($app->config));
-        $this->singleton('secret_vault', static fn(self $app): SecretVault => $app->make(SecretVault::class));
-
-        $this->singleton(TransactionalMailer::class, static function (self $app): TransactionalMailer {
-            $db = $app->isInstalled ? $app->make(Database::class) : null;
-            /** @var SecretVault $vault */
-            $vault = $app->make(SecretVault::class);
-
-            return new TransactionalMailer(
-                $app->config,
-                null,
-                $db instanceof Database ? $db : null,
-                $vault,
-            );
-        });
-
-        $this->singleton(PasswordResetService::class, static function (self $app): PasswordResetService {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var Auth $auth */
-            $auth = $app->make(Auth::class);
-            /** @var Security $security */
-            $security = $app->make(Security::class);
-            /** @var SecretVault $vault */
-            $vault = $app->make(SecretVault::class);
-            /** @var TransactionalMailer $mailer */
-            $mailer = $app->make(TransactionalMailer::class);
-
-            return new PasswordResetService($db, $app->config, $auth, $security, $vault, $mailer);
-        });
-
-        $this->singleton(Security::class, static function (self $app): Security {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new Security($db, $app->config);
-        });
-        $this->singleton('security', static fn(self $app): Security => $app->make(Security::class));
-
-        $this->singleton(AnalyticsEngine::class, static function (self $app): AnalyticsEngine {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new AnalyticsEngine($db, $app->config, $app->make(ModuleRegistry::class)->enabled('analytics'));
-        });
-
-        $this->singleton(CommentEngine::class, static function (self $app): CommentEngine {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var Security $security */
-            $security = $app->make(Security::class);
-
-            return new CommentEngine($db, $app->config, $security);
-        });
-
-        $this->singleton(PluginManager::class, static function (self $app): PluginManager {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var AuditLogger $audit */
-            $audit = $app->make(AuditLogger::class);
-
-            return new PluginManager($db, $app->config, $audit);
-        });
-        $this->singleton('plugins', static fn(self $app): PluginManager => $app->make(PluginManager::class));
-
-        $this->singleton(ThemeManager::class, static function (self $app): ThemeManager {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new ThemeManager($db, $app->config);
-        });
-        $this->singleton('themes', static fn(self $app): ThemeManager => $app->make(ThemeManager::class));
-
-        $this->singleton(WpWxrImporter::class, static function (self $app): WpWxrImporter {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var PostRepository $posts */
-            $posts = $app->make(PostRepository::class);
-            /** @var TaxonomyRepository $taxonomies */
-            $taxonomies = $app->make(TaxonomyRepository::class);
-            /** @var MediaEngine $media */
-            $media = $app->make(MediaEngine::class);
-            /** @var SeoEngine $seo */
-            $seo = $app->make(SeoEngine::class);
-            /** @var ContentRenderer $renderer */
-            $renderer = $app->make(ContentRenderer::class);
-            /** @var Cache $cache */
-            $cache = $app->make(Cache::class);
-
-            return new WpWxrImporter($db, $posts, $taxonomies, $media, $seo, $renderer, $cache, $app->config);
-        });
-        $this->singleton(MigrationReport::class, static fn(self $app): MigrationReport => new MigrationReport(
-            $app->make(Database::class),
-            $app->make(SeoEngine::class),
-        ));
-
-        $this->singleton(BackupManager::class, static function (self $app): BackupManager {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new BackupManager($db, $app->config);
-        });
-        $this->singleton('backups', static fn(self $app): BackupManager => $app->make(BackupManager::class));
-
-        $this->singleton(Migrator::class, static fn(self $app): Migrator => new Migrator(
-            $app->make(Database::class),
-            lockFile: $app->storagePath('cache/migrate.lock'),
-        ));
-        $this->singleton(AuthorRepository::class, static fn(self $app): AuthorRepository => new AuthorRepository($app->make(Database::class)));
-        $this->singleton(SiteMenu::class, static fn(self $app): SiteMenu => new SiteMenu($app->make(Database::class)));
-        $this->singleton(JobQueue::class, static fn(self $app): JobQueue => new JobQueue($app->make(Database::class)));
-        $this->singleton(BackupRestorer::class, static fn(self $app): BackupRestorer => new BackupRestorer(
-            $app->make(Database::class),
-            $app->config,
-            $app->make(BackupManager::class),
-            $app->make(MaintenanceMode::class),
-            $app->make(Migrator::class),
-        ));
-        $this->singleton(SchemaUpdater::class, static fn(self $app): SchemaUpdater => new SchemaUpdater(
-            $app->make(Migrator::class),
-            $app->make(BackupManager::class),
-            $app->make(MaintenanceMode::class),
-            $app->make(Cache::class),
-        ));
-
-        $this->singleton(AdManager::class, static function (self $app): AdManager {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new AdManager($db, $app->config);
-        });
-        $this->singleton('ads', static fn(self $app): AdManager => $app->make(AdManager::class));
-
-        $this->singleton(AffiliateManager::class, static function (self $app): AffiliateManager {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new AffiliateManager($db, $app->config);
-        });
-        $this->singleton('affiliate', static fn(self $app): AffiliateManager => $app->make(AffiliateManager::class));
-
-        $this->singleton(ContentLocker::class, static function (self $app): ContentLocker {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var Security $security */
-            $security = $app->make(Security::class);
-            /** @var ModuleRegistry $modules */
-            $modules = $app->make(ModuleRegistry::class);
-
-            return new ContentLocker($db, $app->config, $security, moduleEnabled: $modules->enabled('paywall'));
-        });
-        $this->singleton('paywall', static fn(self $app): ContentLocker => $app->make(ContentLocker::class));
-
-        $this->singleton(ContentAccessPolicy::class, static function (self $app): ContentAccessPolicy {
-            /** @var ContentLocker $locker */
-            $locker = $app->make(ContentLocker::class);
-            /** @var AuthorizationPolicy $policy */
-            $policy = $app->make(AuthorizationPolicy::class);
-
-            return new ContentAccessPolicy($locker, $policy, $app->config);
-        });
-        $this->singleton('content_access_policy', static fn(self $app): ContentAccessPolicy => $app->make(ContentAccessPolicy::class));
-
-        $this->singleton(AiAssistant::class, static function (self $app): AiAssistant {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new AiAssistant($db, $app->config);
-        });
-        $this->singleton('ai', static fn(self $app): AiAssistant => $app->make(AiAssistant::class));
-
-        $this->singleton(OgImageGenerator::class, static function (self $app): OgImageGenerator {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new OgImageGenerator($db, $app->config, $app->make(ModuleRegistry::class)->enabled('og_image'));
-        });
-        $this->singleton('og', static fn(self $app): OgImageGenerator => $app->make(OgImageGenerator::class));
-
-        $this->singleton(ContentDecayRadar::class, static function (self $app): ContentDecayRadar {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var PostRepository $posts */
-            $posts = $app->make(PostRepository::class);
-
-            return new ContentDecayRadar($db, $posts);
-        });
-        $this->singleton('decay', static fn(self $app): ContentDecayRadar => $app->make(ContentDecayRadar::class));
-
-        $this->singleton(CodeEmbedsManager::class, static fn(): CodeEmbedsManager => new CodeEmbedsManager());
-        $this->singleton('code_embeds', static fn(self $app): CodeEmbedsManager => $app->make(CodeEmbedsManager::class));
-
-        $this->singleton(NewsletterManager::class, static function (self $app): NewsletterManager {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var ContentRenderer $renderer */
-            $renderer = $app->make(ContentRenderer::class);
-            /** @var Security $security */
-            $security = $app->make(Security::class);
-
-            return new NewsletterManager($db, $app->config, $renderer, $security);
-        });
-        $this->singleton('newsletter', static fn(self $app): NewsletterManager => $app->make(NewsletterManager::class));
-
-        $this->singleton(Cron::class, static function (self $app): Cron {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new Cron($db, $app->config);
-        });
-        $this->singleton('cron', static fn(self $app): Cron => $app->make(Cron::class));
-
-        $this->singleton(ApiTokenManager::class, static function (self $app): ApiTokenManager {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var Security $security */
-            $security = $app->make(Security::class);
-
-            return new ApiTokenManager($db, $app->config, $security);
-        });
-        $this->singleton('api_tokens', static fn(self $app): ApiTokenManager => $app->make(ApiTokenManager::class));
-
-        $this->singleton(Updater::class, static function (self $app): Updater {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-            /** @var BackupManager $backups */
-            $backups = $app->make(BackupManager::class);
-            /** @var Security $security */
-            $security = $app->make(Security::class);
-            /** @var Cache $cache */
-            $cache = $app->make(Cache::class);
-
-            return new Updater($db, $app->config, $backups, $security, $cache);
-        });
-        $this->singleton('updater', static fn(self $app): Updater => $app->make(Updater::class));
-
-        $this->singleton(WebhookDispatcher::class, static function (self $app): WebhookDispatcher {
-            /** @var Database $db */
-            $db = $app->make(Database::class);
-
-            return new WebhookDispatcher($db, $app->config);
-        });
-        $this->singleton('webhooks', static fn(self $app): WebhookDispatcher => $app->make(WebhookDispatcher::class));
-
-        $this->singleton(ContactManager::class, static function (self $app): ContactManager {
-            return new ContactManager(
-                $app->make(Database::class),
-                $app->config,
-                $app->make(Security::class),
-                $app->make(TransactionalMailer::class),
-            );
-        });
-        $this->singleton('contact', static fn(self $app): ContactManager => $app->make(ContactManager::class));
-
-        $this->singleton(ReactionManager::class, static function (self $app): ReactionManager {
-            return new ReactionManager(
-                $app->make(Database::class),
-                $app->config,
-                $app->make(Security::class),
-            );
-        });
-        $this->singleton('reactions', static fn(self $app): ReactionManager => $app->make(ReactionManager::class));
+        CoreServices::register($this);
+        ModuleServices::register($this);
     }
 
     /**
@@ -803,52 +255,7 @@ final class App
             /** @var ModuleRegistry $modules */
             $modules = $this->make(ModuleRegistry::class);
 
-            AdminRoutes::register($this->router(), $this);
-            if ($modules->enabled('api')) {
-                ApiRoutes::register($this->router(), $this);
-            }
-            SeoRoutes::register($this->router(), $modules->enabled('og_image'));
-            if ($modules->enabled('analytics')) {
-                $this->router()->post('/_hb/a', [EngagementController::class, 'trackAnalytics'], 'analytics.beacon');
-            }
-            if ($modules->enabled('paywall')) {
-                $this->router()->post('/_hb/unlock', [PaywallController::class, 'unlock'], 'paywall.unlock');
-            }
-            if ($modules->enabled('reactions')) {
-                $this->router()->post('/_hb/react', [ReactionController::class, 'react'], 'reactions.react');
-            }
-            if ($modules->enabled('contact')) {
-                $this->router()->post('/contact/submit', [ContactController::class, 'submit'], 'contact.submit');
-            }
-            $this->router()->match([HttpMethod::GET, HttpMethod::POST], '/_hb/cron', [CronAdminController::class, 'webhook'], 'cron.webhook');
-            $this->router()->post('/comments', [EngagementController::class, 'submitComment'], 'comments.submit');
-            if ($modules->enabled('newsletter')) {
-                $this->router()->post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'], 'newsletter.subscribe');
-                $this->router()->get('/newsletter/confirm/{token:[a-f0-9]{32,64}}', [NewsletterController::class, 'confirm'], 'newsletter.confirm');
-                $this->router()->match(
-                    [HttpMethod::GET, HttpMethod::POST],
-                    '/newsletter/unsubscribe/{token:[a-f0-9]{32,64}}',
-                    [NewsletterController::class, 'unsubscribe'],
-                    'newsletter.unsubscribe',
-                );
-            }
-            /** @var AffiliateManager $affiliate */
-            $affiliate = $this->make(AffiliateManager::class);
-            if ($modules->enabled('affiliate')) {
-                $affiliatePrefix = $affiliate->prefix;
-                $this->router()->get(
-                    '/' . $affiliatePrefix . '/{slug:[a-zA-Z0-9\-_]+}',
-                    [AffiliateController::class, 'redirect'],
-                    'affiliate.go',
-                );
-                if ($affiliatePrefix !== AffiliateManager::DEFAULT_PREFIX) {
-                    $this->router()->get(
-                        '/' . AffiliateManager::DEFAULT_PREFIX . '/{slug:[a-zA-Z0-9\-_]+}',
-                        [AffiliateController::class, 'redirect'],
-                        'affiliate.go.default',
-                    );
-                }
-            }
+            HttpRoutes::register($this, $modules);
 
             // Boot plugins before wildcard FrontRoutes and Cron::registerDefaultJobs() so plugins
             // can register custom frontend routes and attach `cron.register` tasks cleanly.
@@ -860,99 +267,9 @@ final class App
 
             FrontRoutes::register($this->router());
 
-            /** @var SeoEngine $seo */
-            $seo = $this->make(SeoEngine::class);
-            $seo->registerHooks($this);
+            ModuleHooks::register($this, $modules);
 
-            /** @var SearchEngine $search */
-            $search = $this->make(SearchEngine::class);
-            $search->registerHooks($this);
-
-            if ($modules->enabled('contact')) {
-                /** @var ContactManager $contact */
-                $contact = $this->make(ContactManager::class);
-                $contact->registerHooks($this);
-            }
-
-            if ($modules->enabled('code_embeds')) {
-                /** @var CodeEmbedsManager $codeEmbeds */
-                $codeEmbeds = $this->make(CodeEmbedsManager::class);
-                $codeEmbeds->registerHooks($this);
-            }
-
-            if ($modules->enabled('ads')) {
-                /** @var AdManager $ads */
-                $ads = $this->make(AdManager::class);
-                $ads->registerHooks($this);
-            }
-
-            if ($modules->enabled('affiliate')) {
-                $affiliate->registerHooks($this);
-            }
-
-            /** @var ContentLocker $locker */
-            $locker = $this->make(ContentLocker::class);
-            $locker->registerHooks($this);
-
-            if ($modules->enabled('og_image')) {
-                /** @var OgImageGenerator $og */
-                $og = $this->make(OgImageGenerator::class);
-                $og->registerHooks($this);
-            }
-
-            if ($modules->enabled('speculation')) {
-                /** @var SpeculationRules $speculation */
-                $speculation = $this->make(SpeculationRules::class);
-                $speculation->registerHooks($this);
-            }
-
-            if ($modules->enabled('webhooks')) {
-                /** @var WebhookDispatcher $webhooks */
-                $webhooks = $this->make(WebhookDispatcher::class);
-                $webhooks->registerHooks($this);
-            }
-
-            /** @var JobQueue $jobs */
-            $jobs = $this->make(JobQueue::class);
-            if ($modules->enabled('wp_import')) {
-                $jobs->registerHandler(WpImportJob::TYPE, new WpImportJob($this->make(WpWxrImporter::class)));
-            }
-            if ($modules->enabled('affiliate')) {
-                $jobs->registerHandler(AffiliateHealthJob::TYPE, new AffiliateHealthJob($this->make(AffiliateManager::class)));
-            }
-            if ($modules->enabled('s3')) {
-                $jobs->registerHandler(S3OffloadJob::TYPE, new S3OffloadJob($this->make(MediaEngine::class), $this->make(Cache::class)));
-            }
-            if ($modules->enabled('webhooks')) {
-                $jobs->registerHandler(WebhookDeliveryJob::TYPE, new WebhookDeliveryJob($this->make(WebhookDispatcher::class)));
-            }
-
-            /** @var Cron $cron */
-            $cron = $this->make(Cron::class);
-            $cron->registerDefaultJobs($this);
-            $cron->registerPseudoCronHook($this);
-
-            /** @var MaintenanceMode $maintenance */
-            $maintenance = $this->make(MaintenanceMode::class);
-            $this->addMiddleware($maintenance->middleware());
-
-            /** @var Cache $cache */
-            $cache = $this->make(Cache::class);
-            if (!$cache->publicMirrorEnabled) {
-                $cache->purgePublicMirror();
-            }
-            $cache->registerHooks();
-            Event::listen('comment.status_changed', static function (int $cid, string $status, int $postId) use ($cache): void {
-                $cache->purgeTags(['post:' . $postId]);
-            }, priority: 10);
-            Event::listen('comment.deleted', static function (int $cid, int $postId) use ($cache): void {
-                $cache->purgeTags(['post:' . $postId]);
-            }, priority: 10);
-            $this->addMiddleware($cache->pageCacheMiddleware());
-
-            /** @var Security $security */
-            $security = $this->make(Security::class);
-            $this->addMiddleware($security->headersMiddleware());
+            $this->registerMiddleware();
         }
 
         foreach ($this->bootCallbacks as $callback) {
@@ -1223,6 +540,34 @@ final class App
         }
 
         return $finalized;
+    }
+
+    /**
+     * Request middleware, outermost last: maintenance (503), page cache, security headers.
+     */
+    private function registerMiddleware(): void
+    {
+        /** @var MaintenanceMode $maintenance */
+        $maintenance = $this->make(MaintenanceMode::class);
+        $this->addMiddleware($maintenance->middleware());
+
+        /** @var Cache $cache */
+        $cache = $this->make(Cache::class);
+        if (!$cache->publicMirrorEnabled) {
+            $cache->purgePublicMirror();
+        }
+        $cache->registerHooks();
+        Event::listen('comment.status_changed', static function (int $cid, string $status, int $postId) use ($cache): void {
+            $cache->purgeTags(['post:' . $postId]);
+        }, priority: 10);
+        Event::listen('comment.deleted', static function (int $cid, int $postId) use ($cache): void {
+            $cache->purgeTags(['post:' . $postId]);
+        }, priority: 10);
+        $this->addMiddleware($cache->pageCacheMiddleware());
+
+        /** @var Security $security */
+        $security = $this->make(Security::class);
+        $this->addMiddleware($security->headersMiddleware());
     }
 
     private function configureRuntime(): void

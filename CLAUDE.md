@@ -24,6 +24,7 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 ## Dizinler
 - `core/`: çekirdek (App/DI, Router, Database + QueryBuilder, Auth, Security/*, Content/*, Cache, Cron, Media, SEO, Admin controller'ları)
 - `modules/`: opsiyonel modül kodu (ads, affiliate, newsletter, wp_importer, analytics, contact, reactions, code_embeds; dondurulmuş: ai_assistant, webhooks)
+- `core/Bootstrap/`: açılış kayıtları — `CoreServices`/`ModuleServices` (servis kapsayıcısı), `HttpRoutes` (eklentilerden önce eklenen rotalar), `ModuleHooks` (hook, iş işleyicisi, cron). `App::boot()` yalnızca sırayı yönetir: rotalar → eklentiler → `FrontRoutes` → hook'lar → middleware.
 - `core/Modules/ModuleRegistry.php`: modül açık/kapalı kararlarının tek kaynağı. Yeni bir özellik eklerken rotasını, hook'unu ve menüsünü buradaki `enabled()` ile koşullandır.
 - `themes/default`: ön yüz teması; `public/`: tek web kökü (index.php, assets, uploads)
 - `storage/`: çalışma verisi (DB, cache, session, log, `test-output/`); hiçbiri commit edilmez
@@ -58,7 +59,7 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Sayfa önbelleği tema dosyalarının parmak izini saklar (`Cache::themeFingerprint`); tema değişince eski sayfalar kendiliğinden düşer. Herkese açık HTML tarayıcıda her seferinde doğrulanır (`max-age=0, s-maxage=…`).
 
 ## Arka plan işleri
-- Uzun süren iş `JobQueue::enqueue(type, payload)` ile kuyruğa alınır; işleyici `App::boot()` içinde `registerHandler()` ile kaydedilir (modül açıksa).
+- Uzun süren iş `JobQueue::enqueue(type, payload)` ile kuyruğa alınır; işleyici `core/Bootstrap/ModuleHooks.php` içinde `registerHandler()` ile kaydedilir (modül açıksa).
 - İşleyiciler idempotent olmalı (teslim en az bir kez). Uzun işler `JobContext::shouldYield()` / deadline'a bakıp `JobQueue::again($payload, $progress)` döner.
 - Paylaşımlı hostingte CLI cron olmayabilir: admin sayfası `runOne()` ile adım adım ilerletebilir (`[data-job-runner]`, `public/assets/admin.js`).
 - Örnek çok adımlı iş: `Modules\Affiliate\AffiliateHealthJob` (id imleciyle devam eder, sonucu ayarlara yazar; panel ucu süren işi `JobQueue::activeOfType()` ile bulup bir adım ilerletir).
