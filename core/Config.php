@@ -90,7 +90,7 @@ final class Config
         return [
             'app' => [
                 'name' => 'HiderBlog',
-                'version' => '2.3.1',
+                'version' => '2.3.2',
                 'env' => 'production',
                 'debug' => false,
                 'url' => '',

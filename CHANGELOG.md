@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## 2.3.2 (2026-12-02)
+
+Düzeltme sürümü.
+
+- **Kullanıcı düzenleme/güncelleme/silme 500 veriyordu (1.2.0'dan beri):** `UserAdminController` action'ları Router'ın geçirdiği `(Request, App)` yerine `array $params` bekliyordu. Düzeltildi; tüm rotaların action imzasını denetleyen test ve kullanıcı düzenleme akışının uçtan uca testi eklendi (`tests/core/route_handlers_test.php`).
+- **Yetki kararları tek yerde:** controller'lardaki satır içi rol kontrolleri `AuthorizationPolicy`'ye taşındı (`content.manage_others`, `post.bypass_lock`, `taxonomy.manage`); davranış aynı. Test, controller'lara yeniden satır içi rol kontrolü girmesini engelliyor.
+- **Geliştirme aracı:** `php tools/admin_snapshot.php --out=<klasör> [--compare=<klasör>]` tüm admin ekranlarının normalize HTML'ini kaydeder/karşılaştırır (çıktıyı değiştirmemesi gereken refactor'lar için).
+
 ## 2.3.1 (2026-12-02)
 
 Düzeltme sürümü. **MariaDB/MySQL kullanan siteler bu sürüme mutlaka geçmeli** (2.3.0'ın `0010` migration'ı bu veritabanlarında çöküyordu). Güncellemeden sonra `php migrate.php` çalıştırın; canlıda e-posta için `config.php` → `safety.allow_outbound_dispatches = true` adımına bakın (`deploy/CANLIYA-CIKIS.md`).
