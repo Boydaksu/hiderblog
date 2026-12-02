@@ -32,6 +32,13 @@ final class ContentRenderer
         /** @var array<string, mixed> $context */
         $context = is_array($options['context'] ?? null) ? $options['context'] : [];
 
+        if ($applyFilters) {
+            $filteredRaw = Event::apply('content.before_render', $content, $normalizedFormat, $context);
+            if (is_string($filteredRaw)) {
+                $content = $filteredRaw;
+            }
+        }
+
         $rawHtml = match ($normalizedFormat) {
             'blocks' => $this->blocksToHtml($content),
             'html' => $this->sanitizeHtml($content),
@@ -112,6 +119,16 @@ final class ContentRenderer
                 }
                 $langAttr = $lang !== '' ? ' class="language-' . Response::escape($lang) . '"' : '';
                 $out[] = '<pre><code' . $langAttr . '>' . Response::escape(implode("\n", $codeLines)) . '</code></pre>';
+                continue;
+            }
+
+            // 1a. Built-in contact form directive (:::contact-form ... :::)
+            if (preg_match('/^:::\s*contact-form\b.*$/i', $trimmed) === 1) {
+                $i++;
+                if ($i < $count && trim($lines[$i]) === ':::') {
+                    $i++;
+                }
+                $out[] = '<div class="hb-contact-placeholder" data-hb-contact="1"></div>';
                 continue;
             }
 
@@ -267,6 +284,7 @@ final class ContentRenderer
                     || preg_match('/^[-*+]\s+/', $cur) === 1
                     || preg_match('/^\d+\.\s+/', $cur) === 1
                     || preg_match('/^(?:\[paywall\]|<!--\s*(?:paywall|more)\s*-->)$/i', $cur) === 1
+                    || preg_match('/^:::\s*contact-form\b/i', $cur) === 1
                     || ($paraLines !== [] && preg_match('/^:::\s*([a-z]+)/i', $cur, $dm) === 1 && isset(self::DIRECTIVES[strtolower($dm[1])]))
                 ) {
                     break;

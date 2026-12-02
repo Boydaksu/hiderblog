@@ -330,6 +330,15 @@ final class PluginManager
             return;
         }
 
+        Event::setOwnerExceptionHandler(function (string $slug, Throwable $e, string $hook): void {
+            $this->isolatePlugin(
+                slug: $slug,
+                message: sprintf('Runtime hook exception (%s): %s: %s', $hook, $e::class, $e->getMessage()),
+                file: $e->getFile(),
+                line: $e->getLine(),
+            );
+        });
+
         $active = $this->activeSlugs();
         if ($active === []) {
             return;
@@ -597,12 +606,17 @@ final class PluginManager
      */
     private function requirePluginEntry(string $entryFile, App $app, PluginManifest $manifest): void
     {
-        (static function (string $__file, App $app, PluginManifest $plugin): void {
-            $result = require $__file;
-            if (is_callable($result)) {
-                $result($app, $plugin);
-            }
-        })($entryFile, $app, $manifest);
+        Event::setCurrentOwner($manifest->slug);
+        try {
+            (static function (string $__file, App $app, PluginManifest $plugin): void {
+                $result = require $__file;
+                if (is_callable($result)) {
+                    $result($app, $plugin);
+                }
+            })($entryFile, $app, $manifest);
+        } finally {
+            Event::setCurrentOwner(null);
+        }
     }
 
     /**

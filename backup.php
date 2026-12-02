@@ -5,11 +5,12 @@ declare(strict_types=1);
 /**
  * HiderBlog backups (CLI).
  *
- *   php backup.php create [--no-uploads]          new archive in storage/backups/
+ *   php backup.php create [--no-uploads] [--encrypt]
  *   php backup.php list
  *   php backup.php verify <file|path>             checks + test restore into a scratch DB (changes nothing)
  *   php backup.php restore <file|path> --yes [--no-uploads]
  *                                                 safety backup of the current site, then restore
+ *   php backup.php prune [--keep=7] [--days=30]   applies retention policy
  *   --json                                        machine-readable output
  *
  * <file> is a name from `list`; a path elsewhere (e.g. uploaded over FTP) is first copied into
@@ -67,8 +68,29 @@ $resolve = static function (string $target) use ($backups): string {
 
 switch ($command) {
     case 'create':
-        $info = $backups->createBackup(includeUploads: !in_array('--no-uploads', $args, true));
+        $includeUploads = !in_array('--no-uploads', $args, true);
+        if (in_array('--encrypt', $args, true)) {
+            $enc = $backups->createEncryptedBackup(includeUploads: $includeUploads);
+            $name = basename($enc['encrypted_path']);
+            $out(['filename' => $name, 'bytes' => $enc['bytes'], 'encrypted' => true], sprintf("Şifreli yedek oluşturuldu: %s (%d B)\n", $name, $enc['bytes']));
+            exit(0);
+        }
+        $info = $backups->createBackup(includeUploads: $includeUploads);
         $out($info->toArray(), sprintf("Yedek oluşturuldu: %s (%s)\n", $info->filename, $info->humanSize()));
+        exit(0);
+
+    case 'prune':
+        $keep = 7;
+        $days = 0;
+        foreach ($args as $a) {
+            if (str_starts_with($a, '--keep=')) {
+                $keep = max(1, (int) substr($a, 7));
+            } elseif (str_starts_with($a, '--days=')) {
+                $days = max(0, (int) substr($a, 7));
+            }
+        }
+        $pruned = $backups->pruneOldBackups($keep, $days);
+        $out($pruned, sprintf("Temizlendi: %d, korunan: %d\n", count($pruned['deleted']), $pruned['kept']));
         exit(0);
 
     case 'list':

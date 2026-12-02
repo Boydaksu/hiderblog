@@ -271,6 +271,49 @@ final class Cron
             );
         }
 
+        $this->registerJob(
+            name: 'scheduled_backup',
+            label: 'Zamanlanmış Otomatik Yedek & Saklama Politikası',
+            description: 'Yapılandırılan aralıklarla yedek (opsiyonel AEAD şifreli) alır ve eski arşivleri saklama politikasına göre temizler.',
+            intervalSeconds: 3600,
+            handler: static function () use ($app): array {
+                /** @var BackupManager $backups */
+                $backups = $app->make(BackupManager::class);
+                $cfg = $backups->scheduleSettings();
+                if (!$cfg['enabled']) {
+                    return ['summary' => 'Zamanlanmış yedekleme devre dışı'];
+                }
+
+                $existing = $backups->list();
+                if ($existing !== []) {
+                    $latestTs = @filemtime($existing[0]->path) ?: 0;
+                    if ($latestTs > 0 && (time() - $latestTs) < $cfg['interval']) {
+                        return ['summary' => 'Son yedek henüz güncel (aralık dolmadı)'];
+                    }
+                }
+
+                if ($cfg['encrypt']) {
+                    $res = $backups->createEncryptedBackup($cfg['include_uploads']);
+                    $createdName = basename($res['encrypted_path']);
+                } else {
+                    $createdName = $backups->createBackup($cfg['include_uploads'])->filename;
+                }
+
+                $pruned = $backups->pruneOldBackups($cfg['retention_count'], $cfg['retention_days']);
+
+                return [
+                    'summary' => sprintf(
+                        'Yedek alındı (%s); %d eski arşiv silindi (%d korundu)',
+                        $createdName,
+                        count($pruned['deleted']),
+                        $pruned['kept'],
+                    ),
+                    'created' => $createdName,
+                    'pruned' => $pruned,
+                ];
+            },
+        );
+
         Event::dispatch('cron.register', $this, $app);
     }
 

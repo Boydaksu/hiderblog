@@ -56,7 +56,7 @@ $copyTree = static function (string $src, string $dst) use (&$copyTree): void {
 };
 
 $frozen = ['ai', 'api', 'webhooks', 'updater', 'plugins', 'paywall', 's3', 'og_image', 'speculation', 'decay'];
-$optional = ['ads', 'affiliate', 'newsletter', 'wp_import', 'analytics'];
+$optional = ['ads', 'affiliate', 'newsletter', 'wp_import', 'analytics', 'contact', 'reactions'];
 
 // ---------------------------------------------------------------------------
 // 1. Registry unit behaviour
@@ -160,7 +160,7 @@ try {
     $present = array_values(array_filter($frozenRouteNames, static fn(string $n): bool => $defaultRouter->hasNamedRoute($n)));
     $assert('frozen_routes_absent_by_default', $present === [], implode(', ', $present));
 
-    $optionalRouteNames = ['admin.ads.index', 'admin.affiliate.index', 'admin.newsletter.index', 'admin.import.index', 'admin.analytics.index', 'newsletter.subscribe', 'affiliate.go', 'analytics.beacon', 'admin.posts.index', 'admin.seo.index', 'admin.media.index'];
+    $optionalRouteNames = ['admin.ads.index', 'admin.affiliate.index', 'admin.newsletter.index', 'admin.import.index', 'admin.analytics.index', 'admin.contact.index', 'contact.submit', 'reactions.react', 'newsletter.subscribe', 'affiliate.go', 'analytics.beacon', 'admin.posts.index', 'admin.seo.index', 'admin.media.index'];
     $missing = array_values(array_filter($optionalRouteNames, static fn(string $n): bool => !$defaultRouter->hasNamedRoute($n)));
     $assert('optional_and_core_routes_present_by_default', $missing === [], implode(', ', $missing));
 
@@ -211,7 +211,7 @@ try {
         return $app->handle(new Request(HttpMethod::GET, $path, cookies: [$cookieName => $sessId]));
     };
 
-    $pages = ['', '/posts', '/posts/create', '/posts/' . $postId . '/edit', '/pages', '/taxonomies', '/series', '/media', '/media/orphans', '/seo', '/security', '/analytics', '/comments', '/themes', '/import', '/backups', '/database', '/ads', '/affiliate', '/newsletter', '/cron', '/maintenance', '/audit-logs'];
+    $pages = ['', '/posts', '/posts/create', '/posts/' . $postId . '/edit', '/pages', '/taxonomies', '/series', '/media', '/media/orphans', '/seo', '/security', '/analytics', '/comments', '/contact', '/themes', '/import', '/backups', '/database', '/ads', '/affiliate', '/newsletter', '/cron', '/maintenance', '/audit-logs', '/logs'];
     $bad = [];
     foreach ($pages as $p) {
         $res = $get('/yonetim-mod' . $p);

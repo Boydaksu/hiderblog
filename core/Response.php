@@ -29,6 +29,8 @@ final class Response
 
     public private(set) string $body = '';
 
+    public private(set) ?string $filePath = null;
+
     /** @var array<string, array{name: string, values: list<string>}> */
     public private(set) array $headers = [];
 
@@ -173,6 +175,34 @@ final class Response
     public static function noContent(): self
     {
         return new self(body: '', status: HttpStatus::NO_CONTENT);
+    }
+
+    /**
+     * Streams a local file from disk in 64 KB chunks without buffering the full payload in RAM.
+     */
+    public static function file(
+        string $path,
+        string $contentType,
+        string $downloadName,
+        HttpStatus|int $status = HttpStatus::OK,
+    ): self {
+        $safeName = preg_replace('/[^a-zA-Z0-9._\-]/', '_', basename($downloadName)) ?: 'download.bin';
+        self::assertSafeHeaderValue($safeName);
+        self::assertSafeHeaderValue($contentType);
+
+        $size = is_file($path) ? (int) @filesize($path) : 0;
+        $resp = new self(
+            body: '',
+            status: $status,
+            headers: [
+                'Content-Type' => $contentType,
+                'Content-Disposition' => 'attachment; filename="' . $safeName . '"',
+                'Content-Length' => (string) max(0, $size),
+            ],
+        );
+        $resp->filePath = $path;
+
+        return $resp;
     }
 
     /**
@@ -445,6 +475,22 @@ HTML;
         }
 
         if ($headOnly || $this->statusCode === 204 || $this->statusCode === 304) {
+            return;
+        }
+
+        if ($this->filePath !== null && is_file($this->filePath)) {
+            $fp = @fopen($this->filePath, 'rb');
+            if ($fp !== false) {
+                while (!feof($fp)) {
+                    $chunk = fread($fp, 65536);
+                    if ($chunk === false || $chunk === '') {
+                        break;
+                    }
+                    echo $chunk;
+                }
+                fclose($fp);
+            }
+
             return;
         }
 

@@ -545,6 +545,12 @@ HTML;
                 'label' => 'Yorumlar',
                 'href' => $adminBase . '/comments',
             ];
+            $items[] = [
+                'id' => 'contact',
+                'section' => 'İçerik',
+                'label' => 'İletişim Kutusu',
+                'href' => $adminBase . '/contact',
+            ];
         }
 
         if ($user->role->canManageSettings()) {
@@ -692,6 +698,12 @@ HTML;
                 'section' => 'Büyüme & Sistem',
                 'label' => 'Denetim Günlüğü',
                 'href' => $adminBase . '/audit-logs',
+            ];
+            $items[] = [
+                'id' => 'logs',
+                'section' => 'Büyüme & Sistem',
+                'label' => 'Sistem Günlükleri',
+                'href' => $adminBase . '/logs',
             ];
         }
 

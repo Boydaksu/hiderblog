@@ -25,7 +25,7 @@ use ZipArchive;
  */
 final class BackupManager
 {
-    private const string FILENAME_PATTERN = '/^hiderblog-backup-[0-9]{8}-[0-9]{6}-[a-f0-9]{6}\.zip$/';
+    private const string FILENAME_PATTERN = '/^hiderblog-backup-[0-9]{8}-[0-9]{6}-[a-f0-9]{6}\.zip(?:\.hbenc)?$/';
 
     public private(set) string $backupsDir;
 
@@ -328,7 +328,10 @@ final class BackupManager
             return [];
         }
 
-        $files = glob($this->backupsDir . '/hiderblog-backup-*.zip') ?: [];
+        $files = array_merge(
+            glob($this->backupsDir . '/hiderblog-backup-*.zip') ?: [],
+            glob($this->backupsDir . '/hiderblog-backup-*.zip.hbenc') ?: [],
+        );
         rsort($files);
 
         $items = [];
@@ -338,7 +341,8 @@ final class BackupManager
                 continue;
             }
 
-            $meta = $this->readManifestFromZip($abs);
+            $isEncrypted = str_ends_with($name, '.hbenc');
+            $meta = $isEncrypted ? [] : $this->readManifestFromZip($abs);
             $items[] = new BackupInfo(
                 filename: $name,
                 path: $abs,
@@ -348,6 +352,7 @@ final class BackupManager
                     : gmdate('c', (int) filemtime($abs)),
                 tableCount: (int) ($meta['table_count'] ?? 0),
                 uploadFilesCount: (int) ($meta['upload_files_count'] ?? 0),
+                encrypted: $isEncrypted,
             );
         }
 
@@ -381,7 +386,7 @@ final class BackupManager
     }
 
     /**
-     * Builds an authenticated download Response for a validated .zip backup file.
+     * Builds a streaming authenticated download Response for a validated .zip or .zip.hbenc backup file.
      */
     public function buildDownloadResponse(string $filename): ?Response
     {
@@ -390,16 +395,108 @@ final class BackupManager
             return null;
         }
 
-        $bytes = @file_get_contents($path);
-        if (!is_string($bytes)) {
-            return null;
+        $contentType = str_ends_with($filename, '.hbenc')
+            ? 'application/octet-stream'
+            : 'application/zip';
+
+        return Response::file($path, $contentType, $filename)->withNoCache();
+    }
+
+    /**
+     * Applies backup retention policy: keeps the newest $keepCount archives and
+     * optionally prunes older ones exceeding $maxAgeDays.
+     *
+     * @return array{deleted: list<string>, kept: int}
+     */
+    public function pruneOldBackups(int $keepCount = 7, int $maxAgeDays = 0, ?int $now = null): array
+    {
+        $items = $this->list();
+        $keepCount = max(1, $keepCount);
+        $maxAgeSeconds = $maxAgeDays > 0 ? $maxAgeDays * 86400 : 0;
+        $ts = $now ?? time();
+
+        $deleted = [];
+        $kept = 0;
+
+        foreach ($items as $idx => $item) {
+            $overCount = $idx >= $keepCount;
+            $mtime = @filemtime($item->path) ?: $ts;
+            $overAge = $maxAgeSeconds > 0 && ($ts - $mtime) > $maxAgeSeconds;
+
+            if ($overCount || ($maxAgeSeconds > 0 && $idx >= 1 && $overAge)) {
+                if (@unlink($item->path)) {
+                    $deleted[] = $item->filename;
+                    Event::dispatch('backup.deleted', $item->filename);
+                    continue;
+                }
+            }
+            $kept++;
         }
 
-        return (new Response($bytes, HttpStatus::OK, [
-            'Content-Type' => 'application/zip',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-            'Content-Length' => (string) strlen($bytes),
-        ]))->withNoCache();
+        return ['deleted' => $deleted, 'kept' => $kept];
+    }
+
+    /**
+     * @return array{enabled: bool, interval: int, include_uploads: bool, encrypt: bool, retention_count: int, retention_days: int}
+     */
+    public function scheduleSettings(): array
+    {
+        $defaults = [
+            'backup_schedule_enabled' => '0',
+            'backup_schedule_interval' => '86400',
+            'backup_schedule_uploads' => '1',
+            'backup_schedule_encrypt' => '0',
+            'backup_retention_count' => '7',
+            'backup_retention_days' => '30',
+        ];
+        $rows = [];
+        try {
+            $fetched = $this->db->fetchAll(
+                "SELECT setting_key, setting_value FROM settings WHERE setting_key LIKE 'backup_%'"
+            );
+            foreach ($fetched as $r) {
+                $rows[(string) $r['setting_key']] = (string) ($r['setting_value'] ?? '');
+            }
+        } catch (\Throwable) {
+            // Fresh DB before install
+        }
+        $cfg = array_merge($defaults, $rows);
+
+        return [
+            'enabled' => $cfg['backup_schedule_enabled'] === '1',
+            'interval' => max(3600, min(2_592_000, (int) $cfg['backup_schedule_interval'])),
+            'include_uploads' => $cfg['backup_schedule_uploads'] !== '0',
+            'encrypt' => $cfg['backup_schedule_encrypt'] === '1',
+            'retention_count' => max(1, min(100, (int) $cfg['backup_retention_count'])),
+            'retention_days' => max(0, min(3650, (int) $cfg['backup_retention_days'])),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    public function saveScheduleSettings(array $input): void
+    {
+        $interval = max(3600, min(2_592_000, (int) ($input['backup_schedule_interval'] ?? 86400)));
+        $keepCount = max(1, min(100, (int) ($input['backup_retention_count'] ?? 7)));
+        $keepDays = max(0, min(3650, (int) ($input['backup_retention_days'] ?? 30)));
+
+        $pairs = [
+            'backup_schedule_enabled' => !empty($input['backup_schedule_enabled']) ? '1' : '0',
+            'backup_schedule_interval' => (string) $interval,
+            'backup_schedule_uploads' => !empty($input['backup_schedule_uploads']) ? '1' : '0',
+            'backup_schedule_encrypt' => !empty($input['backup_schedule_encrypt']) ? '1' : '0',
+            'backup_retention_count' => (string) $keepCount,
+            'backup_retention_days' => (string) $keepDays,
+        ];
+
+        foreach ($pairs as $k => $v) {
+            $this->db->table('settings')->upsert(
+                ['setting_key' => $k, 'setting_value' => $v, 'autoload' => 0],
+                ['setting_key'],
+                ['setting_value', 'autoload'],
+            );
+        }
     }
 
     public function delete(string $filename): bool

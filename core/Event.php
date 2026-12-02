@@ -15,12 +15,12 @@ use Throwable;
 final class Event
 {
     /**
-     * @var array<string, list<array{id: string, callback: callable, priority: int, order: int, once: bool}>>
+     * @var array<string, list<array{id: string, callback: callable, priority: int, order: int, once: bool, owner: ?string}>>
      */
     private static array $listeners = [];
 
     /**
-     * @var array<string, list<array{id: string, callback: callable, priority: int, order: int}>>
+     * @var array<string, list<array{id: string, callback: callable, priority: int, order: int, owner: ?string}>>
      */
     private static array $filters = [];
 
@@ -34,6 +34,24 @@ final class Event
     private static array $dispatchCounts = [];
 
     private static int $sequence = 0;
+
+    private static ?string $currentOwner = null;
+
+    /** @var (callable(string, Throwable, string): void)|null */
+    private static mixed $ownerExceptionHandler = null;
+
+    public static function setCurrentOwner(?string $owner): void
+    {
+        self::$currentOwner = $owner !== null && $owner !== '' ? $owner : null;
+    }
+
+    /**
+     * @param (callable(string, Throwable, string): void)|null $handler
+     */
+    public static function setOwnerExceptionHandler(?callable $handler): void
+    {
+        self::$ownerExceptionHandler = $handler;
+    }
 
     /**
      * Registers an action listener for an event (supports wildcard patterns like "post.*" or "*").
@@ -55,6 +73,7 @@ final class Event
             'priority' => $priority,
             'order' => self::$sequence,
             'once' => $once,
+            'owner' => self::$currentOwner,
         ];
         self::$listenersSorted[$name] = false;
 
@@ -88,6 +107,19 @@ final class Event
         foreach ($matched as $entry) {
             if ($entry['once']) {
                 self::forget($entry['source'], $entry['id']);
+            }
+
+            $owner = $entry['owner'] ?? null;
+            if ($owner !== null && self::$ownerExceptionHandler !== null) {
+                try {
+                    $result = ($entry['callback'])(...$payload);
+                    if ($result !== null) {
+                        $results[] = $result;
+                    }
+                } catch (Throwable $e) {
+                    (self::$ownerExceptionHandler)($owner, $e, $name);
+                }
+                continue;
             }
 
             $result = ($entry['callback'])(...$payload);
@@ -149,6 +181,7 @@ final class Event
             'callback' => $callback,
             'priority' => $priority,
             'order' => self::$sequence,
+            'owner' => self::$currentOwner,
         ];
         self::$filtersSorted[$name] = false;
 
@@ -169,6 +202,15 @@ final class Event
 
         $current = $value;
         foreach ($matched as $entry) {
+            $owner = $entry['owner'] ?? null;
+            if ($owner !== null && self::$ownerExceptionHandler !== null) {
+                try {
+                    $current = ($entry['callback'])($current, ...$args);
+                } catch (Throwable $e) {
+                    (self::$ownerExceptionHandler)($owner, $e, $name);
+                }
+                continue;
+            }
             $current = ($entry['callback'])($current, ...$args);
         }
 
@@ -296,6 +338,8 @@ final class Event
         self::$filtersSorted = [];
         self::$dispatchCounts = [];
         self::$sequence = 0;
+        self::$currentOwner = null;
+        self::$ownerExceptionHandler = null;
     }
 
     /**

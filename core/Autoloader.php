@@ -29,6 +29,8 @@ final class Autoloader
         $loader->addNamespace('Modules\\AiAssistant', $root . '/modules/ai_assistant');
         $loader->addNamespace('Modules\\Newsletter', $root . '/modules/newsletter');
         $loader->addNamespace('Modules\\Webhooks', $root . '/modules/webhooks');
+        $loader->addNamespace('Modules\\Contact', $root . '/modules/contact');
+        $loader->addNamespace('Modules\\Reactions', $root . '/modules/reactions');
         $loader->addNamespace('Modules', $root . '/modules');
         $loader->addNamespace('Plugins', $root . '/plugins');
         $loader->addNamespace('Themes', $root . '/themes');

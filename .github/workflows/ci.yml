@@ -1,0 +1,41 @@
+name: HiderBlog CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, pdo_mysql, gd, zip, mbstring, sodium, xml, dom, curl
+          coverage: none
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check JavaScript syntax
+        run: npm run lint:js
+
+      - name: Run PHP lint and asset manifest checks
+        run: php tools/test_runner.php --only=lint
+
+      - name: Build and verify clean production release ZIP
+        run: |
+          php tools/build_clean_release.php
+          php tools/verify_release_zip.php
+
+      - name: Run full unified test suite
+        run: php tools/test_runner.php --json

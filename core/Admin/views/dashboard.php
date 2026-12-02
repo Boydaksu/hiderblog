@@ -137,3 +137,14 @@ declare(strict_types=1);
 </article>
 </section>
 <?php endif; ?>
+
+<?php if (!empty($widgets) && is_array($widgets)): ?>
+<section class="grid-2">
+<?php foreach ($widgets as $widget): ?>
+<article class="card stack-sm">
+<div class="card-header"><h2 class="card-title"><?= $e((string) ($widget['title'] ?? 'Eklenti')) ?></h2></div>
+<div><?= (string) ($widget['html'] ?? '') ?></div>
+</article>
+<?php endforeach; ?>
+</section>
+<?php endif; ?>

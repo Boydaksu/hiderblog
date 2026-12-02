@@ -14,6 +14,7 @@ use Core\Database\SqliteManager;
 use Core\Enums\DatabaseDriver;
 use Core\Enums\HttpStatus;
 use Core\Enums\PostStatus;
+use Core\Event;
 use Core\MaintenanceMode;
 use Core\Database\SchemaUpdater;
 use Core\Modules\ModuleRegistry;
@@ -186,8 +187,22 @@ final class DashboardController
             );
         }
 
+        $rawWidgets = Event::apply('admin.dashboard.widgets', [], $user);
+        $widgets = [];
+        if (is_array($rawWidgets)) {
+            foreach ($rawWidgets as $w) {
+                if (is_array($w) && isset($w['title'], $w['html'])) {
+                    $widgets[] = [
+                        'title' => (string) $w['title'],
+                        'html' => (string) $w['html'],
+                    ];
+                }
+            }
+        }
+
         return $this->view->page('Kontrol Paneli', 'dashboard', [
             'banners' => $integrityBanner . $schemaBanner . $decayBanner,
+            'widgets' => $widgets,
             'adminBase' => $this->config->adminPath,
             'csrf' => $this->session->csrfToken,
             'stats' => [

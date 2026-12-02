@@ -16,6 +16,7 @@ final readonly class BackupInfo
         public string $createdAt,
         public int $tableCount = 0,
         public int $uploadFilesCount = 0,
+        public bool $encrypted = false,
     ) {}
 
     public function humanSize(): string
@@ -42,6 +43,7 @@ final readonly class BackupInfo
             'created_at' => $this->createdAt,
             'table_count' => $this->tableCount,
             'upload_files_count' => $this->uploadFilesCount,
+            'encrypted' => $this->encrypted,
         ];
     }
 }

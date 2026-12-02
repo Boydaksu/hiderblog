@@ -37,6 +37,7 @@ $accentColor = trim((string) ($appCfg['accent_color'] ?? ''));
 <style>:root{--accent:<?= $e($accentColor) ?>}</style>
 <?php endif; ?>
 <script src="<?= $e($asset('theme-mode.js')) ?>"></script>
+<?= (string) \Core\Event::apply('theme.head', '', $lang ?? 'tr') ?>
 </head>
 <body>
 <a class="skip-link" href="#main"><?= $e($t('skip_to_content', [], ($lang ?? 'tr') === 'en' ? 'Skip to content' : 'İçeriğe geç')) ?></a>
@@ -46,5 +47,6 @@ $accentColor = trim((string) ($appCfg['accent_color'] ?? ''));
 </main>
 <?= $partial('partials/footer.php') ?>
 <?= $analyticsBeacon ?? '' ?>
+<?= (string) \Core\Event::apply('theme.footer', '', $lang ?? 'tr') ?>
 </body>
 </html>

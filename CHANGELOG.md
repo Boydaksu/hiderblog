@@ -1,5 +1,22 @@
 # Değişiklik Günlüğü
 
+## 2.0.0 (2026-12-02)
+
+Faz 4 — Modüller, Plugin SDK v1, Operasyonel Dayanıklılık, Refactoring ve CI/CD: yeni yerleşik `contact` ve `reactions` modülleri, sertleştirilmiş Plugin SDK v1, zamanlanmış/şifreli yedekleme + saklama politikası + streaming indirme, log rotasyonu + panel log görüntüleyici, `SeoEngine` modülerleştirmesi ve GitHub Actions CI.
+
+### Yeni Yerleşik Modüller (`contact` & `reactions`)
+- **İletişim Formu & Gelen Kutusu (`contact`):** `0009_contact_and_reactions` migration'ı (`contact_messages`), `:::contact-form` / `[contact-form]` blok desteği, honeypot + imzalı zamanlayıcı + IP hız sınırlamalı `POST /contact/submit` ve yönetim panelinde `/contact` gelen kutusu + e-posta bildirim ayarları eklendi.
+- **Okuyucu Tepkileri & Okuma İlerleme Çubuğu (`reactions`):** Çerezsiz günlük tekilleştirmeli `POST /_hb/react` (`clap`, `helpful`, `insightful`), tek tıkla bağlantı kopyalama düğmesi ve yazı üstü okuma ilerleme çubuğu (sıfır inline JS) eklendi.
+
+### Plugin SDK v1 & Genişletilmiş Hook Yüzeyi
+- **Boot Sırası & Aktivasyon Güvenliği:** `PluginManager::bootPlugins()` çağrısı wildcard `FrontRoutes` ve `Cron::registerDefaultJobs()` öncesine alındı; `PluginAdminController::activate()` üzerinden panel aktivasyonlarına anlık dry-run geri alma (rollback) eklendi.
+- **Çalışma Zamanı Hook İzolasyonu:** `Event` dinleyici ve filtre kayıtlarına eklenti sahipliği (`owner`) izlemesi eklendi; çalışma zamanı hook istisnaları siteyi 500'e düşürmeden Panic Shield tarafından otomatik karantinaya alınıyor.
+- **Yeni Hook Slotları:** `theme.head`, `theme.footer`, `content.before_render`, `admin.dashboard.widgets` ve `seo.sitemap_entries` kancaları eklendi.
+
+### Operasyon, Yedekleme, Refactoring & CI/CD
+- **Yedekleme & Log İzleme:** `Response::file()` 64 KB akışlı indirme, SecretVault `.hbenc` AEAD şifreli yedeklerin panel/CLI üzerinden yönetimi, `pruneOldBackups()` saklama politikası (`backup.php create --encrypt` ve `backup.php prune`), `scheduled_backup` cron görevi, `App::log()` gizli alan maskelemesi + 5 MB rotasyonu ve `/logs` günlük görüntüleyici eklendi.
+- **`SeoEngine` Modülerleştirmesi & CI/CD:** `Core\Seo\SitemapGenerator` ve `Core\Seo\JsonLdBuilder` sınıfları ayrıştırıldı ve [ci.yml](file:///.github/workflows/ci.yml) iş akışı eklendi.
+
 ## 1.3.0 (2026-12-02)
 
 Faz 3 — Tasarım, Tema ve Arama Modernizasyonu: merkezi i18n sözlüğü, Tema Özelleştirici, `page`/`404`/`maintenance` şablonları, Türkçe FTS5 arama, WordPress WXR göç iyileştirmeleri ve admin toplu işlem/diff UX.

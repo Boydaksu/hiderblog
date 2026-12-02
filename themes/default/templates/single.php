@@ -31,6 +31,7 @@ $shareLinks = $shareUrl === '' ? [] : [
     ($en ? 'E-mail' : 'E-posta') => 'mailto:?subject=' . rawurlencode($shareText) . '&body=' . rawurlencode($shareUrl),
 ];
 ?>
+<div class="reading-progress" data-reading-progress aria-hidden="true"></div>
 <article class="article">
 <nav class="breadcrumb" aria-label="Gezinme">
 <a href="/<?= $e($lang ?? 'tr') ?>"><?= ($lang ?? 'tr') === 'en' ? 'Home' : 'Ana Sayfa' ?></a>
@@ -120,6 +121,8 @@ $shareLinks = $shareUrl === '' ? [] : [
 <?php endforeach; ?>
 </p>
 <?php endif; ?>
+
+<?= $reactionsHtml ?? '' ?>
 
 <?php $authorBio = trim((string) ($post['author_bio'] ?? '')); ?>
 <?php if (($post['type'] ?? 'post') === 'post' && ($authorBio !== '' || ($authorUrl ?? '') !== '')): ?>

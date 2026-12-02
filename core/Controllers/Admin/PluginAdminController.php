@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Core\Controllers\Admin;
 
 use Core\Admin\AdminView;
+use Core\App;
 use Core\Auth;
 use Core\Config;
 use Core\Enums\HttpStatus;
@@ -25,6 +26,7 @@ final class PluginAdminController
         private readonly Config $config,
         private readonly AdminView $view,
         private readonly PluginManager $plugins,
+        private readonly ?App $app = null,
     ) {}
 
     public function index(Request $request): Response
@@ -146,7 +148,7 @@ final class PluginAdminController
     public function activate(Request $request): Response
     {
         $slug = (string) $request->routeParam('slug', '');
-        $result = $this->plugins->activate($slug);
+        $result = $this->plugins->activate($slug, $this->app);
         $user = $this->auth->user();
 
         if ($result['ok']) {

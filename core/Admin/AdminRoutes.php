@@ -14,11 +14,13 @@ use Core\Controllers\Admin\AuditAdminController;
 use Core\Controllers\Admin\AuthController;
 use Core\Controllers\Admin\BackupAdminController;
 use Core\Controllers\Admin\CommandPaletteController;
+use Core\Controllers\Admin\ContactAdminController;
 use Core\Controllers\Admin\CronAdminController;
 use Core\Controllers\Admin\DashboardController;
 use Core\Controllers\Admin\DatabaseAdminController;
 use Core\Controllers\Admin\DecayAdminController;
 use Core\Controllers\Admin\EngagementAdminController;
+use Core\Controllers\Admin\LogAdminController;
 use Core\Controllers\Admin\MaintenanceAdminController;
 use Core\Controllers\Admin\MediaController;
 use Core\Controllers\Admin\MenuAdminController;
@@ -210,6 +212,7 @@ final class AdminRoutes
             // One-Click Backup (.sql + uploads/ -> .zip) (Admin)
             $r->get('/backups', [BackupAdminController::class, 'index'], 'backups.index', $adminOnlyMiddleware);
             $r->post('/backups/create', [BackupAdminController::class, 'create'], 'backups.create', $adminOnlyMiddleware);
+            $r->post('/backups/schedule', [BackupAdminController::class, 'saveSchedule'], 'backups.schedule', $adminOnlyMiddleware);
             $r->get('/backups/{file:[a-zA-Z0-9._\-]+}/download', [BackupAdminController::class, 'download'], 'backups.download', $adminOnlyMiddleware);
             $r->post('/backups/{file:[a-zA-Z0-9._\-]+}/delete', [BackupAdminController::class, 'destroy'], 'backups.delete', $adminOnlyMiddleware);
             $r->post('/backups/upload', [BackupAdminController::class, 'upload'], 'backups.upload', $adminOnlyMiddleware);
@@ -349,6 +352,18 @@ final class AdminRoutes
             $r->get('/settings', [SettingsAdminController::class, 'index'], 'settings.index', $adminOnlyMiddleware);
             $r->post('/settings/general', [SettingsAdminController::class, 'saveGeneral'], 'settings.general', $adminOnlyMiddleware);
             $r->post('/settings/modules', [SettingsAdminController::class, 'saveModules'], 'settings.modules', $adminOnlyMiddleware);
+
+            // Contact Inbox (Optional Module)
+            if ($modules->enabled('contact')) {
+                $r->get('/contact', [ContactAdminController::class, 'index'], 'contact.index', $editorMiddleware);
+                $r->post('/contact/{id:\d+}/status', [ContactAdminController::class, 'updateStatus'], 'contact.status', $editorMiddleware);
+                $r->post('/contact/{id:\d+}/delete', [ContactAdminController::class, 'destroy'], 'contact.delete', $editorMiddleware);
+                $r->post('/contact/settings', [ContactAdminController::class, 'saveSettings'], 'contact.settings', $adminOnlyMiddleware);
+            }
+
+            // Operational & Panic Log Viewer (Admin)
+            $r->get('/logs', [LogAdminController::class, 'index'], 'logs.index', $adminOnlyMiddleware);
+            $r->post('/logs/clear', [LogAdminController::class, 'clear'], 'logs.clear', $adminOnlyMiddleware);
         }, $baseMiddlewares, 'admin.');
     }
 }

@@ -14,6 +14,8 @@ use Core\Enums\TaxonomyType;
 use Core\Security\SafeHttpClient;
 use Core\Security\SafetyFlags;
 use Core\Seo\IndexabilityPolicy;
+use Core\Seo\JsonLdBuilder;
+use Core\Seo\SitemapGenerator;
 use InvalidArgumentException;
 use Throwable;
 
@@ -69,7 +71,9 @@ final class SeoEngine
 
     private readonly SafeHttpClient $safeHttp;
 
-    private ?bool $noindexColumn = null;
+    private readonly SitemapGenerator $sitemapGenerator;
+
+    private readonly JsonLdBuilder $jsonLdBuilder;
 
     public function __construct(
         private readonly Database $db,
@@ -80,6 +84,8 @@ final class SeoEngine
         private readonly ?ThemeManager $themes = null,
     ) {
         $this->safeHttp = $safeHttp ?? new SafeHttpClient($this->config);
+        $this->sitemapGenerator = new SitemapGenerator($this->db, self::SITEMAP_CHUNK_SIZE);
+        $this->jsonLdBuilder = new JsonLdBuilder($this->db, $this->renderer, $this->config->defaultLocale);
     }
 
     // ========================================================================
@@ -95,166 +101,7 @@ final class SeoEngine
      */
     public function buildJsonLdGraph(array $post, array $options = []): array
     {
-        $siteUrl = $this->siteUrl;
-        $siteName = $this->siteName;
-        $lang = (string) ($post['lang'] ?? $this->config->defaultLocale);
-        $slug = (string) ($post['slug'] ?? '');
-        $postUrl = $this->postUrl($lang, $slug);
-        $canonical = !empty($post['canonical_url']) ? (string) $post['canonical_url'] : $postUrl;
-
-        $orgId = $siteUrl . '/#organization';
-        $webSiteId = $siteUrl . '/#website';
-        $authorId = $siteUrl . '/#author-' . (int) ($post['author_id'] ?? 1);
-        $breadcrumbId = $canonical . '#breadcrumb';
-
-        $graph = [];
-
-        // 1. Organization
-        $graph[] = [
-            '@type' => 'Organization',
-            '@id' => $orgId,
-            'name' => $siteName,
-            'url' => $siteUrl . '/',
-        ];
-
-        // 2. WebSite
-        $graph[] = [
-            '@type' => 'WebSite',
-            '@id' => $webSiteId,
-            'url' => $siteUrl . '/',
-            'name' => $siteName,
-            'inLanguage' => $lang,
-            'publisher' => ['@id' => $orgId],
-        ];
-
-        // 3. BreadcrumbList
-        $breadcrumbs = [
-            [
-                '@type' => 'ListItem',
-                'position' => 1,
-                'name' => $siteName,
-                'item' => $siteUrl . '/' . $lang,
-            ],
-        ];
-        $position = 2;
-        if (isset($options['category']) && is_array($options['category'])) {
-            $cat = $options['category'];
-            $breadcrumbs[] = [
-                '@type' => 'ListItem',
-                'position' => $position++,
-                'name' => (string) ($cat['name'] ?? ''),
-                'item' => $siteUrl . '/' . $lang . '/category/' . (string) ($cat['slug'] ?? ''),
-            ];
-        }
-        $breadcrumbs[] = [
-            '@type' => 'ListItem',
-            'position' => $position,
-            'name' => (string) ($post['title'] ?? ''),
-            'item' => $canonical,
-        ];
-        $graph[] = [
-            '@type' => 'BreadcrumbList',
-            '@id' => $breadcrumbId,
-            'itemListElement' => $breadcrumbs,
-        ];
-
-        // 4. Author Person (E-E-A-T)
-        $authorRow = $this->loadAuthor((int) ($post['author_id'] ?? 0));
-        $personNode = [
-            '@type' => 'Person',
-            '@id' => $authorId,
-            'name' => (string) ($authorRow['display_name'] ?? ($post['author_name'] ?? $siteName)),
-        ];
-        if (!empty($authorRow['bio'])) {
-            $personNode['description'] = (string) $authorRow['bio'];
-        }
-        if (!empty($authorRow['avatar_url'])) {
-            $personNode['image'] = $this->absoluteUrl((string) $authorRow['avatar_url']);
-        }
-        $sameAs = $this->extractSocialSameAs($authorRow['social_links'] ?? null);
-        if ($sameAs !== []) {
-            $personNode['sameAs'] = $sameAs;
-        }
-        $graph[] = $personNode;
-
-        // 5. Primary Content Node (Article / NewsArticle / FAQPage / HowTo)
-        $schemaType = (string) ($post['schema_type'] ?? 'Article');
-        $headline = !empty($post['seo_title']) ? (string) $post['seo_title'] : (string) ($post['title'] ?? '');
-        $description = !empty($post['seo_description'])
-            ? (string) $post['seo_description']
-            : (!empty($post['tldr_summary']) ? (string) $post['tldr_summary'] : (string) ($post['excerpt'] ?? ''));
-        if (trim($description) === '' && !empty($options['description_fallback'])) {
-            $description = (string) $options['description_fallback'];
-        }
-
-        $publishedIso = $this->toIso8601($post['published_at'] ?? ($post['created_at'] ?? null));
-        $modifiedIso = $this->toIso8601($post['updated_at'] ?? ($post['published_at'] ?? null));
-
-        $articleType = in_array($schemaType, ['Article', 'NewsArticle'], true) ? $schemaType : 'Article';
-        $articleNode = [
-            '@type' => $articleType,
-            '@id' => $canonical . '#article',
-            'isPartOf' => ['@id' => $webSiteId],
-            'mainEntityOfPage' => ['@id' => $canonical],
-            'headline' => $headline,
-            'inLanguage' => $lang,
-            'author' => ['@id' => $authorId],
-            'publisher' => ['@id' => $orgId],
-            'datePublished' => $publishedIso,
-            'dateModified' => $modifiedIso,
-        ];
-
-        if ($description !== '') {
-            $articleNode['description'] = $description;
-        }
-        if (!empty($post['tldr_summary'])) {
-            $articleNode['abstract'] = (string) $post['tldr_summary'];
-        }
-        if (isset($options['word_count']) && $options['word_count'] > 0) {
-            $articleNode['wordCount'] = $options['word_count'];
-        }
-        if (!empty($options['image_url'])) {
-            $articleNode['image'] = $this->absoluteUrl((string) $options['image_url']);
-        }
-        $graph[] = $articleNode;
-
-        // Add specialized FAQPage or HowTo node when selected (or when FAQ blocks exist)
-        $faqEntities = $this->extractFaqEntities($post);
-        if ($schemaType === 'FAQPage' || $faqEntities !== []) {
-            if ($faqEntities !== []) {
-                $graph[] = [
-                    '@type' => 'FAQPage',
-                    '@id' => $canonical . '#faq',
-                    'mainEntity' => $faqEntities,
-                ];
-            }
-        }
-
-        if ($schemaType === 'HowTo') {
-            $steps = $this->extractHowToSteps($post);
-            $howToNode = [
-                '@type' => 'HowTo',
-                '@id' => $canonical . '#howto',
-                'name' => $headline,
-                'inLanguage' => $lang,
-            ];
-            if ($description !== '') {
-                $howToNode['description'] = $description;
-            }
-            if ($steps !== []) {
-                $howToNode['step'] = $steps;
-            }
-            $graph[] = $howToNode;
-        }
-
-        $payload = [
-            '@context' => 'https://schema.org',
-            '@graph' => $graph,
-        ];
-
-        $filtered = Event::apply('seo.json_ld', $payload, $post);
-
-        return is_array($filtered) ? $filtered : $payload;
+        return $this->jsonLdBuilder->buildGraph($post, $this->siteUrl, $this->siteName, $options);
     }
 
     /**
@@ -265,13 +112,7 @@ final class SeoEngine
      */
     public function renderJsonLdScript(array $post, array $options = []): string
     {
-        $graph = $this->buildJsonLdGraph($post, $options);
-        $json = json_encode(
-            $graph,
-            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP,
-        );
-
-        return '<script type="application/ld+json">' . ($json ?: '{}') . '</script>';
+        return $this->jsonLdBuilder->renderScript($post, $this->siteUrl, $this->siteName, $options);
     }
 
     /**
@@ -720,183 +561,22 @@ final class SeoEngine
 
     public function generateSitemapIndex(): string
     {
-        $siteUrl = $this->siteUrl;
-        $now = gmdate('c');
-
-        $postCount = $this->sitemapPostQuery('post')->count();
-        $pageCount = $this->sitemapPostQuery('page')->count();
-        $taxCount = count($this->sitemapTaxonomies());
-
-        $postChunks = max(1, (int) ceil($postCount / self::SITEMAP_CHUNK_SIZE));
-        $pageChunks = $pageCount > 0 ? (int) ceil($pageCount / self::SITEMAP_CHUNK_SIZE) : 0;
-
-        $entries = [];
-        for ($i = 1; $i <= $postChunks; $i++) {
-            $entries[] = sprintf(
-                '  <sitemap><loc>%s</loc><lastmod>%s</lastmod></sitemap>',
-                $this->xmlEscape($siteUrl . '/sitemap-posts-' . $i . '.xml'),
-                $this->xmlEscape($now),
-            );
-        }
-        for ($i = 1; $i <= $pageChunks; $i++) {
-            $entries[] = sprintf(
-                '  <sitemap><loc>%s</loc><lastmod>%s</lastmod></sitemap>',
-                $this->xmlEscape($siteUrl . '/sitemap-pages-' . $i . '.xml'),
-                $this->xmlEscape($now),
-            );
-        }
-        if ($taxCount > 0) {
-            $entries[] = sprintf(
-                '  <sitemap><loc>%s</loc><lastmod>%s</lastmod></sitemap>',
-                $this->xmlEscape($siteUrl . '/sitemap-taxonomies.xml'),
-                $this->xmlEscape($now),
-            );
-        }
-
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-            . "<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
-            . implode("\n", $entries) . "\n"
-            . "</sitemapindex>\n";
+        return $this->sitemapGenerator->generateIndex($this->siteUrl);
     }
 
     public function generatePostsSitemap(string $type = 'post', int $page = 1): string
     {
-        $safeType = $type === 'page' ? 'page' : 'post';
-        $safePage = max(1, $page);
-
-        $policy = $this->indexability();
-        $rows = array_values(array_filter(
-            $this->sitemapPostQuery($safeType)
-                ->select('id', 'lang', 'slug', 'status', 'canonical_url', 'translation_group_id', 'updated_at', 'published_at')
-                ->orderBy('id', 'ASC')
-                ->forPage($safePage, self::SITEMAP_CHUNK_SIZE)
-                ->get(),
-            static fn(array $r): bool => $policy->forPost($r)['in_sitemap'],
-        ));
-
-        // Batch-load multilingual translation pairs for hreflang links
-        $groupIds = array_values(array_unique(array_filter(
-            array_map(static fn(array $r): int => (int) ($r['translation_group_id'] ?? 0), $rows),
-            static fn(int $gid): bool => $gid > 0,
-        )));
-
-        $groupSiblings = [];
-        if ($groupIds !== []) {
-            $siblings = $this->db->table('posts')
-                ->select('lang', 'slug', 'translation_group_id')
-                ->where('status', PostStatus::PUBLISHED->value)
-                ->whereIn('translation_group_id', $groupIds)
-                ->get();
-            foreach ($siblings as $s) {
-                $groupSiblings[(int) $s['translation_group_id']][(string) $s['lang']] = (string) $s['slug'];
-            }
-        }
-
-        $urlNodes = [];
-        foreach ($rows as $row) {
-            $lang = (string) $row['lang'];
-            $slug = (string) $row['slug'];
-            $loc = $this->postUrl($lang, $slug);
-            $lastmod = $this->toIso8601($row['updated_at'] ?? ($row['published_at'] ?? null));
-            $gid = (int) ($row['translation_group_id'] ?? 0);
-
-            $altLinks = '';
-            $pairs = $gid > 0 ? ($groupSiblings[$gid] ?? []) : [];
-            if (count($pairs) > 1) {
-                foreach ($pairs as $altLang => $altSlug) {
-                    $altLinks .= sprintf(
-                        "\n    <xhtml:link rel=\"alternate\" hreflang=\"%s\" href=\"%s\"/>",
-                        $this->xmlEscape($altLang),
-                        $this->xmlEscape($this->postUrl($altLang, $altSlug)),
-                    );
-                }
-            }
-
-            $urlNodes[] = sprintf(
-                "  <url>\n    <loc>%s</loc>\n    <lastmod>%s</lastmod>%s\n  </url>",
-                $this->xmlEscape($loc),
-                $this->xmlEscape($lastmod),
-                $altLinks,
-            );
-        }
-
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-            . "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n"
-            . implode("\n", $urlNodes) . ($urlNodes !== [] ? "\n" : '')
-            . "</urlset>\n";
+        return $this->sitemapGenerator->generatePosts($this->siteUrl, $type, $page);
     }
 
     public function generateTaxonomiesSitemap(): string
     {
-        $urlNodes = [];
-        foreach ($this->sitemapTaxonomies() as $row) {
-            $segment = $row['type'] === TaxonomyType::TAG->value ? 'tag' : 'category';
-            $loc = sprintf('%s/%s/%s/%s', $this->siteUrl, (string) $row['lang'], $segment, (string) $row['slug']);
-            $urlNodes[] = sprintf(
-                "  <url>\n    <loc>%s</loc>\n    <lastmod>%s</lastmod>\n  </url>",
-                $this->xmlEscape($loc),
-                $this->xmlEscape($this->toIso8601($row['last_published'] ?? null)),
-            );
-        }
-
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-            . "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
-            . implode("\n", $urlNodes) . ($urlNodes !== [] ? "\n" : '')
-            . "</urlset>\n";
+        return $this->sitemapGenerator->generateTaxonomies($this->siteUrl);
     }
 
     public function indexability(): IndexabilityPolicy
     {
         return new IndexabilityPolicy($this->siteUrl);
-    }
-
-    /**
-     * Published posts/pages that may appear in the sitemap (noindex excluded in SQL; foreign
-     * canonicals are filtered per row by IndexabilityPolicy).
-     */
-    private function sitemapPostQuery(string $type): Database\QueryBuilder
-    {
-        $q = $this->db->table('posts')->where('type', $type)->where('status', PostStatus::PUBLISHED->value);
-        if ($this->hasNoindexColumn()) {
-            $q->where('robots_noindex', 0);
-        }
-
-        return $q;
-    }
-
-    /**
-     * Categories/tags that have at least one published, indexable post in their language
-     * (empty archives are noindex, so they are not listed).
-     *
-     * @return list<array<string, mixed>>
-     */
-    private function sitemapTaxonomies(): array
-    {
-        $noindex = $this->hasNoindexColumn() ? ' AND p.robots_noindex = 0' : '';
-
-        return $this->db->fetchAll(
-            'SELECT t.type, t.lang, t.slug, MAX(p.published_at) AS last_published
-             FROM taxonomies t
-             JOIN post_taxonomies pt ON pt.taxonomy_id = t.id
-             JOIN posts p ON p.id = pt.post_id AND p.status = ? AND p.lang = t.lang' . $noindex . '
-             GROUP BY t.id, t.type, t.lang, t.slug
-             ORDER BY t.type, t.lang, t.slug',
-            [PostStatus::PUBLISHED->value],
-        );
-    }
-
-    private function hasNoindexColumn(): bool
-    {
-        if ($this->noindexColumn === null) {
-            try {
-                $this->db->fetchAll('SELECT robots_noindex FROM posts WHERE 1 = 0');
-                $this->noindexColumn = true;
-            } catch (\Throwable) {
-                $this->noindexColumn = false;
-            }
-        }
-
-        return $this->noindexColumn;
     }
 
     /**
@@ -1448,142 +1128,6 @@ final class SeoEngine
         }
 
         return $this->settingsCache[$key] ?? $default;
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function loadAuthor(int $authorId): ?array
-    {
-        if ($authorId <= 0) {
-            return null;
-        }
-
-        return $this->db->table('users')
-            ->select('id', 'display_name', 'bio', 'avatar_url', 'social_links')
-            ->where('id', $authorId)
-            ->first();
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function extractSocialSameAs(mixed $rawSocial): array
-    {
-        if (is_string($rawSocial) && trim($rawSocial) !== '') {
-            $decoded = json_decode($rawSocial, true);
-            $rawSocial = is_array($decoded) ? $decoded : [];
-        }
-        if (!is_array($rawSocial)) {
-            return [];
-        }
-
-        $urls = [];
-        foreach ($rawSocial as $val) {
-            if (is_string($val) && filter_var($val, FILTER_VALIDATE_URL) !== false) {
-                $urls[] = $val;
-            } elseif (is_array($val) && isset($val['url']) && is_string($val['url']) && filter_var($val['url'], FILTER_VALIDATE_URL) !== false) {
-                $urls[] = $val['url'];
-            }
-        }
-
-        return array_values(array_unique($urls));
-    }
-
-    /**
-     * Extracts Schema.org Question/Answer entries from blocks JSON or schema_data JSON.
-     *
-     * @param array<string, mixed> $post
-     * @return list<array<string, mixed>>
-     */
-    private function extractFaqEntities(array $post): array
-    {
-        $pairs = [];
-
-        // 1. Explicit schema_data.faq
-        $schemaData = $this->decodeJsonField($post['schema_data'] ?? null);
-        if (isset($schemaData['faq']) && is_array($schemaData['faq'])) {
-            foreach ($schemaData['faq'] as $item) {
-                if (is_array($item) && !empty($item['question']) && !empty($item['answer'])) {
-                    $pairs[] = ['q' => trim((string) $item['question']), 'a' => trim((string) $item['answer'])];
-                }
-            }
-        }
-
-        // 2. Native FAQ blocks inside content_format=blocks
-        if (($post['content_format'] ?? '') === 'blocks') {
-            $blocks = $this->decodeJsonField($post['content'] ?? null);
-            foreach ($blocks as $block) {
-                if (is_array($block) && ($block['type'] ?? '') === 'faq' && is_array($block['data'] ?? null)) {
-                    $q = trim((string) ($block['data']['question'] ?? ''));
-                    $a = trim((string) ($block['data']['answer'] ?? ''));
-                    if ($q !== '' && $a !== '') {
-                        $pairs[] = ['q' => $q, 'a' => $a];
-                    }
-                }
-            }
-        }
-
-        $entities = [];
-        foreach ($pairs as $pair) {
-            $entities[] = [
-                '@type' => 'Question',
-                'name' => $pair['q'],
-                'acceptedAnswer' => [
-                    '@type' => 'Answer',
-                    'text' => $pair['a'],
-                ],
-            ];
-        }
-
-        return $entities;
-    }
-
-    /**
-     * Extracts Schema.org HowToStep entries from schema_data.steps or H2/H3 Markdown headings.
-     *
-     * @param array<string, mixed> $post
-     * @return list<array<string, mixed>>
-     */
-    private function extractHowToSteps(array $post): array
-    {
-        $steps = [];
-        $schemaData = $this->decodeJsonField($post['schema_data'] ?? null);
-
-        if (isset($schemaData['steps']) && is_array($schemaData['steps'])) {
-            $pos = 1;
-            foreach ($schemaData['steps'] as $step) {
-                if (is_string($step) && trim($step) !== '') {
-                    $steps[] = ['@type' => 'HowToStep', 'position' => $pos++, 'text' => trim($step)];
-                } elseif (is_array($step) && !empty($step['text'])) {
-                    $steps[] = [
-                        '@type' => 'HowToStep',
-                        'position' => $pos++,
-                        'name' => trim((string) ($step['name'] ?? '')),
-                        'text' => trim((string) $step['text']),
-                    ];
-                }
-            }
-            return $steps;
-        }
-
-        $rendered = $this->renderer->render(
-            (string) ($post['content'] ?? ''),
-            (string) ($post['content_format'] ?? 'markdown'),
-            ['apply_filters' => false, 'min_toc_headings' => 1],
-        );
-
-        $pos = 1;
-        foreach ($rendered->tocItems as $item) {
-            $steps[] = [
-                '@type' => 'HowToStep',
-                'position' => $pos++,
-                'name' => $item->text,
-                'text' => $item->text,
-            ];
-        }
-
-        return $steps;
     }
 
     /**

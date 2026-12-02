@@ -34,6 +34,7 @@ use Modules\Ads\AdManager;
 use Modules\Ads\AdPosition;
 use Modules\Analytics\AnalyticsEngine;
 use Modules\Newsletter\NewsletterManager;
+use Modules\Reactions\ReactionManager;
 
 /**
  * Public Frontend Controller delivering 100/100 Core Web Vitals HTML via ThemeManager,
@@ -254,6 +255,8 @@ final class FrontController
                     'post_type' => $postType,
                     'lang' => $lang,
                     'device' => $visitorDevice,
+                    'page_url' => $request->path,
+                    'contact_state' => (string) ($request->queryParam('contact') ?? ''),
                 ],
             ],
         );
@@ -348,6 +351,14 @@ final class FrontController
             ? 'templates/page.php'
             : 'templates/single.php';
 
+        $canonicalUrl = rtrim($this->seo->siteUrl, '/') . '/' . $lang . '/' . (string) $post['slug'];
+        $reactionsHtml = '';
+        if ($postType === 'post' && $this->moduleEnabled('reactions') && $this->app->has(ReactionManager::class)) {
+            /** @var ReactionManager $reactions */
+            $reactions = $this->app->make(ReactionManager::class);
+            $reactionsHtml = $reactions->renderWidget($postId, $lang, $canonicalUrl, (string) ($post['title'] ?? ''));
+        }
+
         $html = $this->themes->render($template, [
             'lang' => $lang,
             'locales' => $this->configuredLocales(),
@@ -361,7 +372,8 @@ final class FrontController
             'rendered' => $rendered,
             'heroPicture' => $heroPicture,
             'seriesNav' => $seriesNav,
-            'canonicalUrl' => rtrim($this->seo->siteUrl, '/') . '/' . $lang . '/' . (string) $post['slug'],
+            'canonicalUrl' => $canonicalUrl,
+            'reactionsHtml' => $reactionsHtml,
             'relatedPosts' => $relatedPosts,
             'relatedPictures' => $this->renderCardPictures($relatedPosts, lazyAll: true),
             'relatedCategories' => $this->posts->primaryCategories(array_map(static fn(array $r): int => (int) $r['id'], $relatedPosts)),

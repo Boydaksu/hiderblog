@@ -24,9 +24,11 @@ use Core\Content\SeriesRepository;
 use Core\Content\TaxonomyRepository;
 use Core\Controllers\Admin\CronAdminController;
 use Core\Controllers\AffiliateController;
+use Core\Controllers\ContactController;
 use Core\Controllers\EngagementController;
 use Core\Controllers\NewsletterController;
 use Core\Controllers\PaywallController;
+use Core\Controllers\ReactionController;
 use Core\Database\Migrator;
 use Core\Database\SchemaUpdater;
 use Core\Database\SqliteManager;
@@ -55,7 +57,9 @@ use Modules\Ads\AdManager;
 use Modules\Affiliate\AffiliateManager;
 use Modules\AiAssistant\AiAssistant;
 use Modules\Analytics\AnalyticsEngine;
+use Modules\Contact\ContactManager;
 use Modules\Newsletter\NewsletterManager;
+use Modules\Reactions\ReactionManager;
 use Modules\Webhooks\WebhookDispatcher;
 use Modules\WpImporter\MigrationReport;
 use Modules\WpImporter\WpImportJob;
@@ -68,7 +72,7 @@ use Throwable;
  */
 final class App
 {
-    public const string VERSION = '1.3.0';
+    public const string VERSION = '2.0.0';
 
     public private(set) string $basePath;
 
@@ -616,6 +620,25 @@ final class App
             return new WebhookDispatcher($db, $app->config);
         });
         $this->singleton('webhooks', static fn(self $app): WebhookDispatcher => $app->make(WebhookDispatcher::class));
+
+        $this->singleton(ContactManager::class, static function (self $app): ContactManager {
+            return new ContactManager(
+                $app->make(Database::class),
+                $app->config,
+                $app->make(Security::class),
+                $app->make(TransactionalMailer::class),
+            );
+        });
+        $this->singleton('contact', static fn(self $app): ContactManager => $app->make(ContactManager::class));
+
+        $this->singleton(ReactionManager::class, static function (self $app): ReactionManager {
+            return new ReactionManager(
+                $app->make(Database::class),
+                $app->config,
+                $app->make(Security::class),
+            );
+        });
+        $this->singleton('reactions', static fn(self $app): ReactionManager => $app->make(ReactionManager::class));
     }
 
     /**
@@ -784,6 +807,12 @@ final class App
             if ($modules->enabled('paywall')) {
                 $this->router()->post('/_hb/unlock', [PaywallController::class, 'unlock'], 'paywall.unlock');
             }
+            if ($modules->enabled('reactions')) {
+                $this->router()->post('/_hb/react', [ReactionController::class, 'react'], 'reactions.react');
+            }
+            if ($modules->enabled('contact')) {
+                $this->router()->post('/contact/submit', [ContactController::class, 'submit'], 'contact.submit');
+            }
             $this->router()->match([HttpMethod::GET, HttpMethod::POST], '/_hb/cron', [CronAdminController::class, 'webhook'], 'cron.webhook');
             $this->router()->post('/comments', [EngagementController::class, 'submitComment'], 'comments.submit');
             if ($modules->enabled('newsletter')) {
@@ -814,6 +843,14 @@ final class App
                 }
             }
 
+            // Boot plugins before wildcard FrontRoutes and Cron::registerDefaultJobs() so plugins
+            // can register custom frontend routes and attach `cron.register` tasks cleanly.
+            if ($modules->enabled('plugins')) {
+                /** @var PluginManager $plugins */
+                $plugins = $this->make(PluginManager::class);
+                $plugins->bootPlugins($this);
+            }
+
             FrontRoutes::register($this->router());
 
             /** @var SeoEngine $seo */
@@ -823,6 +860,12 @@ final class App
             /** @var SearchEngine $search */
             $search = $this->make(SearchEngine::class);
             $search->registerHooks($this);
+
+            if ($modules->enabled('contact')) {
+                /** @var ContactManager $contact */
+                $contact = $this->make(ContactManager::class);
+                $contact->registerHooks($this);
+            }
 
             if ($modules->enabled('ads')) {
                 /** @var AdManager $ads */
@@ -888,12 +931,6 @@ final class App
             /** @var Security $security */
             $security = $this->make(Security::class);
             $this->addMiddleware($security->headersMiddleware());
-
-            if ($modules->enabled('plugins')) {
-                /** @var PluginManager $plugins */
-                $plugins = $this->make(PluginManager::class);
-                $plugins->bootPlugins($this);
-            }
         }
 
         foreach ($this->bootCallbacks as $callback) {
@@ -1038,11 +1075,20 @@ final class App
             return;
         }
 
+        $correlationId = '';
+        if ($this->has(Request::class)) {
+            $req = $this->make(Request::class);
+            if ($req instanceof Request) {
+                $correlationId = $req->correlationId;
+            }
+        }
+
         $record = [
             'timestamp' => gmdate('c'),
             'level' => strtolower($level),
+            'correlation_id' => $correlationId,
             'message' => $message,
-            'context' => $context,
+            'context' => SecretVault::sanitizeForLog($context),
         ];
 
         $line = json_encode($record, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -1050,7 +1096,19 @@ final class App
             return;
         }
 
-        @file_put_contents($logDir . '/' . $safeChannel . '.log', $line . PHP_EOL, FILE_APPEND | LOCK_EX);
+        $targetFile = $logDir . '/' . $safeChannel . '.log';
+        clearstatcache(true, $targetFile);
+        if (is_file($targetFile) && (@filesize($targetFile) ?: 0) >= 5 * 1024 * 1024) {
+            for ($gen = 2; $gen >= 1; $gen--) {
+                $older = $targetFile . '.' . $gen;
+                if (is_file($older)) {
+                    @rename($older, $targetFile . '.' . ($gen + 1));
+                }
+            }
+            @rename($targetFile, $targetFile . '.1');
+        }
+
+        @file_put_contents($targetFile, $line . PHP_EOL, FILE_APPEND | LOCK_EX);
     }
 
     public function basePath(string $subPath = ''): string

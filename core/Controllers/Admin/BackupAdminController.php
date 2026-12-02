@@ -174,40 +174,58 @@ final class BackupAdminController
         } else {
             $rows = '';
             foreach ($items as $item) {
+                if ($item->encrypted) {
+                    $metaText = '<span class="badge badge-info">Şifreli (.hbenc)</span>';
+                    $actionsHtml = sprintf(
+                        '<div class="row-actions">'
+                        . '<a href="%s" class="btn btn-primary btn-sm">İndir (.hbenc)</a>'
+                        . '<form method="post" action="%s" style="margin:0" data-confirm="Bu şifreli yedeği silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
+                        . '</div>',
+                        $e($baseUrl . '/' . $item->filename . '/download'),
+                        $e($baseUrl . '/' . $item->filename . '/delete'),
+                        $e($csrf),
+                    );
+                } else {
+                    $metaText = sprintf('%d tablo &bull; %d medya dosyası', $item->tableCount, $item->uploadFilesCount);
+                    $actionsHtml = sprintf(
+                        '<div class="row-actions">'
+                        . '<a href="%s" class="btn btn-primary btn-sm">İndir (.zip)</a>'
+                        . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-ghost btn-sm">Doğrula</button></form>'
+                        . '<form method="post" action="%s" style="margin:0" data-confirm="Bu yedek arşivini kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
+                        . '</div>'
+                        . '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:.85rem">Bu yedeğe geri dön…</summary>'
+                        . '<form method="post" action="%s" class="stack-sm" style="margin-top:.4rem"><input type="hidden" name="_csrf" value="%s">'
+                        . '<p style="margin:0;font-size:.82rem;color:var(--fg-muted)">Veritabanının tamamı bu yedekle değiştirilir. Önce mevcut durumun yedeği otomatik alınır.</p>'
+                        . '<label class="checkbox-item"><input type="checkbox" name="with_uploads" value="1" checked><span>Medya dosyalarını da geri yükle (mevcut dosyalar silinmez)</span></label>'
+                        . '<input name="confirm" placeholder="Onay için: GERİ YÜKLE" autocomplete="off" aria-label="Onay ifadesi">'
+                        . '<button type="submit" class="btn btn-danger-ghost btn-sm">Geri yükle</button></form></details>',
+                        $e($baseUrl . '/' . $item->filename . '/download'),
+                        $e($baseUrl . '/' . $item->filename . '/verify'),
+                        $e($csrf),
+                        $e($baseUrl . '/' . $item->filename . '/delete'),
+                        $e($csrf),
+                        $e($baseUrl . '/' . $item->filename . '/restore'),
+                        $e($csrf),
+                    );
+                }
+
                 $rows .= sprintf(
-                    '<tr><td><code>%s</code><div class="sub-path">%d tablo &bull; %d medya dosyası</div></td>'
+                    '<tr><td><code>%s</code><div class="sub-path">%s</div></td>'
                     . '<td>%s</td><td>%s</td>'
-                    . '<td><div class="row-actions">'
-                    . '<a href="%s" class="btn btn-primary btn-sm">İndir (.zip)</a>'
-                    . '<form method="post" action="%s" style="margin:0"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-ghost btn-sm">Doğrula</button></form>'
-                    . '<form method="post" action="%s" style="margin:0" data-confirm="Bu yedek arşivini kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="%s"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form>'
-                    . '</div>'
-                    . '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:.85rem">Bu yedeğe geri dön…</summary>'
-                    . '<form method="post" action="%s" class="stack-sm" style="margin-top:.4rem"><input type="hidden" name="_csrf" value="%s">'
-                    . '<p style="margin:0;font-size:.82rem;color:var(--fg-muted)">Veritabanının tamamı bu yedekle değiştirilir. Önce mevcut durumun yedeği otomatik alınır.</p>'
-                    . '<label class="checkbox-item"><input type="checkbox" name="with_uploads" value="1" checked><span>Medya dosyalarını da geri yükle (mevcut dosyalar silinmez)</span></label>'
-                    . '<input name="confirm" placeholder="Onay için: GERİ YÜKLE" autocomplete="off" aria-label="Onay ifadesi">'
-                    . '<button type="submit" class="btn btn-danger-ghost btn-sm">Geri yükle</button></form></details>'
-                    . '</td></tr>',
+                    . '<td>%s</td></tr>',
                     $e($item->filename),
-                    $item->tableCount,
-                    $item->uploadFilesCount,
+                    $metaText,
                     $e($item->humanSize()),
                     $e(substr($item->createdAt, 0, 19)),
-                    $e($baseUrl . '/' . $item->filename . '/download'),
-                    $e($baseUrl . '/' . $item->filename . '/verify'),
-                    $e($csrf),
-                    $e($baseUrl . '/' . $item->filename . '/delete'),
-                    $e($csrf),
-                    $e($baseUrl . '/' . $item->filename . '/restore'),
-                    $e($csrf),
+                    $actionsHtml,
                 );
             }
             $tableHtml = '<div class="table-wrap"><table class="table-cards"><thead><tr><th>Arşiv Dosyası</th><th>Boyut</th><th>Tarih (UTC)</th><th>İşlemler</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
         }
 
+        $schedule = $this->backups->scheduleSettings();
         $stepupBanner = $this->view->stepupBanner($this->auth, $baseUrl, 'Yedek oluşturma, indirme, yükleme, silme ve geri yükleme işlemleri için');
-        $content = $this->view->template('backups/index', compact('baseUrl', 'csrf', 'disabledAttr', 'items', 'stepupBanner', 'tableHtml', 'zipBadge'));
+        $content = $this->view->template('backups/index', compact('baseUrl', 'csrf', 'disabledAttr', 'items', 'schedule', 'stepupBanner', 'tableHtml', 'zipBadge'));
 
         return $this->view->render('Tek Tıkla Yedekleme', $content, $user, [
             'activeNav' => 'backups',
@@ -222,33 +240,62 @@ final class BackupAdminController
 
         $includeUploads = $request->input('include_uploads', '1') !== '0';
         $downloadNow = (string) ($request->input('download_now') ?? '0') === '1';
+        $encrypt = (string) ($request->input('encrypt') ?? '0') === '1';
 
         try {
-            $info = $this->backups->createBackup($includeUploads);
-            $user = $this->auth->user();
-            $this->auth->recordAudit($user?->id, 'backup.create', 'backup', null, $info->toArray(), $request->ip);
+            if ($encrypt) {
+                $enc = $this->backups->createEncryptedBackup($includeUploads);
+                $encFile = basename($enc['encrypted_path']);
+                $user = $this->auth->user();
+                $this->auth->recordAudit($user?->id, 'backup.create', 'backup', null, ['filename' => $encFile, 'encrypted' => true, 'bytes' => $enc['bytes']], $request->ip);
 
-            if ($downloadNow) {
-                $download = $this->backups->buildDownloadResponse($info->filename);
-                if ($download !== null) {
-                    return $download;
+                if ($downloadNow) {
+                    $download = $this->backups->buildDownloadResponse($encFile);
+                    if ($download !== null) {
+                        return $download;
+                    }
                 }
-            }
+                if ($request->wantsJson) {
+                    return Response::json(['ok' => true, 'encrypted' => true, 'filename' => $encFile, 'bytes' => $enc['bytes']], HttpStatus::CREATED);
+                }
+                $this->session->flash('success', sprintf('Şifreli yedek oluşturuldu: %s (%d B).', $encFile, $enc['bytes']));
+            } else {
+                $info = $this->backups->createBackup($includeUploads);
+                $user = $this->auth->user();
+                $this->auth->recordAudit($user?->id, 'backup.create', 'backup', null, $info->toArray(), $request->ip);
 
-            if ($request->wantsJson) {
-                return Response::json(['ok' => true, 'backup' => $info->toArray()], HttpStatus::CREATED);
-            }
+                if ($downloadNow) {
+                    $download = $this->backups->buildDownloadResponse($info->filename);
+                    if ($download !== null) {
+                        return $download;
+                    }
+                }
 
-            $this->session->flash(
-                'success',
-                sprintf('Yedek oluşturuldu: %s (%s, %d tablo, %d medya dosyası).', $info->filename, $info->humanSize(), $info->tableCount, $info->uploadFilesCount),
-            );
+                if ($request->wantsJson) {
+                    return Response::json(['ok' => true, 'backup' => $info->toArray()], HttpStatus::CREATED);
+                }
+
+                $this->session->flash(
+                    'success',
+                    sprintf('Yedek oluşturuldu: %s (%s, %d tablo, %d medya dosyası).', $info->filename, $info->humanSize(), $info->tableCount, $info->uploadFilesCount),
+                );
+            }
         } catch (Throwable $e) {
             if ($request->wantsJson) {
                 return Response::json(['ok' => false, 'error' => $e->getMessage()], HttpStatus::UNPROCESSABLE_ENTITY);
             }
             $this->session->flash('error', 'Yedek oluşturulamadı: ' . $e->getMessage());
         }
+
+        return Response::redirect($this->config->adminPath . '/backups', HttpStatus::SEE_OTHER);
+    }
+
+    public function saveSchedule(Request $request): Response
+    {
+        $this->backups->saveScheduleSettings($request->allInput());
+        $user = $this->auth->user();
+        $this->auth->recordAudit($user?->id, 'backup.schedule', 'settings', null, [], $request->ip);
+        $this->session->flash('success', 'Otomatik yedekleme ve saklama politikası kaydedildi.');
 
         return Response::redirect($this->config->adminPath . '/backups', HttpStatus::SEE_OTHER);
     }
