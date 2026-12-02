@@ -19,13 +19,13 @@ declare(strict_types=1);
 <?php endif ?>
 <?php if (!empty($hasImports) && $jobHtml === ''): ?>
 <section class="card stack-sm">
-<div class="card-header"><h2 class="card-title">Göç raporu</h2><a class="btn btn-ghost btn-sm" href="<?= $e($baseUrl . '/report') ?>">Raporu aç</a></div>
+<div class="card-header"><h2 class="card-title">Aktarma raporu</h2><a class="btn btn-ghost btn-sm" href="<?= $e($baseUrl . '/report') ?>">Raporu aç</a></div>
 <p class="hint">Aktarılan her yazının eski adresinin yeni sitede doğru sayfaya gidip gitmediğini gösterir.</p>
 </section>
 <?php endif; ?>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">WordPress WXR (.xml) Göç Motoru</h2>
+<h2 class="card-title">WordPress dosyasını yükle</h2>
 <span class="badge badge-ok">XMLReader Stream &bull; Düşük RAM</span>
 </div>
 <p class="hint">WordPress yönetim panelinden (<em>Araçlar &rarr; Dışa Aktar</em>) indirdiğiniz <code>.xml</code> dosyasını yükleyin. Gutenberg blok yorumları temizlenir, <code>[caption]</code>/<code>[gallery]</code> shortcode'ları HTML5'e çevrilir, görseller WebP + srcset'e dönüştürülür ve değişen kalıcı bağlantılar için otomatik 301 yönlendirme oluşturulur. Türkçe karakterli adresler, kategori/etiket arşivleri, RSS, eski görsel adresleri ve <code>?p=123</code> kısa bağlantıları da yönlendirilir; yazılar arasındaki bağlantılar yeni adreslere çevrilir.</p>

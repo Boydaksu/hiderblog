@@ -25,7 +25,7 @@ declare(strict_types=1);
 ?>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Çekirdek Dosya Bütünlük Monitörü (SHA-256)</h2>
+<h2 class="card-title">Dosya bütünlüğü</h2>
 <form method="post" action="<?= $e($baseUrl . '/integrity/refresh') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-ghost btn-sm">Referans Hash Listesini Güncelle</button>
@@ -42,7 +42,7 @@ declare(strict_types=1);
 <section class="grid-2">
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">İki Adımlı Doğrulama (2FA / TOTP)</h2>
+<h2 class="card-title">İki adımlı doğrulama</h2>
 <span class="badge <?= $e($user->totpEnabled ? 'badge-ok' : 'badge-warn') ?>"><?= $e($user->totpEnabled ? 'Aktif' : 'Pasif') ?></span>
 </div>
 <?= $totpHtml ?>
@@ -50,7 +50,7 @@ declare(strict_types=1);
 
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Güvenlik Başlıkları &amp; Kademeli Rate Limiting</h2>
+<h2 class="card-title">Güvenlik başlıkları ve giriş sınırı</h2>
 <span class="badge badge-ok"><?= $e($rlBackend) ?></span>
 </div>
 <form method="post" action="<?= $e($baseUrl . '/headers') ?>" class="stack-md">
@@ -88,7 +88,7 @@ declare(strict_types=1);
 
 <article class="card stack-sm" style="margin-top:1rem">
 <div class="card-header">
-<h2 class="card-title">Oturum Güvenliği</h2>
+<h2 class="card-title">Oturumlar</h2>
 </div>
 <p class="help">Hesabınızla açık olan diğer tüm tarayıcı ve cihaz oturumlarını anında sonlandırabilirsiniz.</p>
 <form method="post" action="<?= $e($adminPath . '/security/sessions/revoke') ?>" data-confirm="Tüm cihazlardaki aktif oturumlarınız kapatılacak ve yeniden giriş yapmanız gerekecek. Devam edilsin mi?">

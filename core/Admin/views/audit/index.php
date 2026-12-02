@@ -53,14 +53,14 @@ foreach ($result['users'] as $actor) {
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Denetim Günlüğü Filtreleri</h2>
+<h2 class="card-title">Filtre</h2>
 <div class="chip-row">
 <a href="<?= $e($exportCsvHref) ?>" class="btn btn-ghost btn-sm">CSV İndir</a>
 <a href="<?= $e($exportJsonHref) ?>" class="btn btn-ghost btn-sm">JSON İndir</a>
 </div>
 </div>
 <form method="get" action="<?= $e($baseUrl) ?>" class="stack-md">
-<div class="stats-grid">
+<div class="form-grid">
 <div class="field">
 <label for="audit-q">Arama (IP, detay, aksiyon, kullanıcı)</label>
 <input id="audit-q" name="q" type="search" value="<?= $e($filters['q']) ?>" placeholder="plugin.activate, 127.0.0.1, slug...">
@@ -74,7 +74,7 @@ foreach ($result['users'] as $actor) {
 <select id="audit-action" name="action"><?= $options($actionChoices, $filters['action']) ?></select>
 </div>
 </div>
-<div class="stats-grid">
+<div class="form-grid">
 <div class="field">
 <label for="audit-user">Kullanıcı</label>
 <select id="audit-user" name="user_id"><?= $options($userChoices, $filters['user_id']) ?></select>
@@ -105,7 +105,7 @@ foreach ($result['users'] as $actor) {
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Kayıtlı Yönetici &amp; Sistem İşlemleri (<?= $e((string) $result['total']) ?>)</h2>
+<h2 class="card-title">Kayıtlar (<?= $e((string) $result['total']) ?>)</h2>
 </div>
 <?php if ($items === []): ?>
 <div class="empty-state">Seçilen kriterlere uygun denetim kaydı bulunamadı.</div>
@@ -131,7 +131,7 @@ foreach ($result['users'] as $actor) {
 <section class="grid-2">
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Saklama Politikası (Otomatik Cron Temizliği)</h2>
+<h2 class="card-title">Otomatik temizlik</h2>
 </div>
 <form method="post" action="<?= $e($baseUrl . '/settings') ?>" class="stack-md">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -145,7 +145,7 @@ foreach ($result['users'] as $actor) {
 
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Manuel Eski Kayıt Temizliği</h2>
+<h2 class="card-title">Eski kayıtları sil</h2>
 </div>
 <p class="hint">Aktif politika olan <strong><?= $e((string) $retentionDays) ?></strong> günden eski denetim kayıtlarını hemen siler (0 ise temizlemez).</p>
 <form method="post" action="<?= $e($baseUrl . '/purge') ?>" data-confirm="Süresi dolan tüm denetim günlükleri silinecek. Devam edilsin mi?">

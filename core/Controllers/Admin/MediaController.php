@@ -98,7 +98,7 @@ final class MediaController
         $canManage = $this->authz->can($user, 'settings.manage');
         $content = $this->view->template('media/index', compact('baseUrl', 'canManage', 'caps', 'csrf', 'driverLabel', 'listing', 'pageLinks', 'remoteActive', 'search', 'storagePanelHtml'));
 
-        return $this->view->render('Medya Kütüphanesi', $content, $user, [
+        return $this->view->render('Medya', $content, $user, [
             'activeNav' => 'media',
         ]);
     }

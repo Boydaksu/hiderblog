@@ -83,7 +83,7 @@ final class DecayAdminController
         $analyticsEnabled = $this->modules?->enabled('analytics') ?? true;
         $content = $this->view->template('decay/index', compact('adminBase', 'analyticsEnabled', 'baseUrl', 'items', 'report', 'settings', 'settingsCard', 'summary', 'urgentCount', 'windowDays'));
 
-        return $this->view->render('İçerik Tazeliği Radarı', $content, $user, [
+        return $this->view->render('İçerik tazeliği', $content, $user, [
             'activeNav' => 'decay',
         ]);
     }

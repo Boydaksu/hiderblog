@@ -21,7 +21,7 @@ declare(strict_types=1);
 ?>
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Maskeleme &amp; SEO Ayarları</h2>
+<h2 class="card-title">Ayarlar</h2>
 <span class="badge <?= $e($settings['affiliate_enabled'] ? 'badge-ok' : 'badge-warn') ?>"><?= $e($settings['affiliate_enabled'] ? 'Aktif' : 'Duraklatıldı') ?></span>
 </div>
 <form method="post" action="<?= $e($baseUrl . '/settings') ?>" class="stack-md">

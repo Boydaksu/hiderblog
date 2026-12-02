@@ -47,7 +47,7 @@ final class SeriesController
 
         $content = $this->view->template('series/index', compact('baseUrl', 'csrf', 'defaultLang', 'items'));
 
-        return $this->view->render('Yazı Serileri (Kılavuz Modu)', $content, $user, [
+        return $this->view->render('Yazı serileri', $content, $user, [
             'activeNav' => 'series',
         ]);
     }

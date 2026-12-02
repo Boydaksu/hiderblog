@@ -26,7 +26,7 @@ $statusLabels = [
 ?>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">İletişim Gelen Kutusu <span class="count">(<?= (int) $counts['all'] ?>)</span></h2>
+<h2 class="card-title">Mesajlar <span class="count">(<?= (int) $counts['all'] ?>)</span></h2>
 <div class="chip-row">
 <a href="<?= $e($baseUrl) ?>" class="badge <?= $activeStatus === '' ? 'badge-ok' : 'badge-neutral' ?>">Tümü (<?= (int) $counts['all'] ?>)</a>
 <a href="<?= $e($baseUrl . '?status=new') ?>" class="badge <?= $activeStatus === 'new' ? 'badge-ok' : 'badge-info' ?>">Yeni (<?= (int) $counts['new'] ?>)</a>
@@ -112,7 +112,7 @@ $href = $baseUrl . ($qParams !== [] ? '?' . http_build_query($qParams) : '');
 <?php if ($canManageSettings): ?>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">E-posta Bildirim Ayarları</h2>
+<h2 class="card-title">E-posta bildirimi</h2>
 </div>
 <?php if (is_array($mailStatus ?? null) && in_array($mailStatus['state'], ['off', 'none'], true)): ?>
 <p class="alert alert-warn">Bildirimler şu an gönderilemez. <?= $e($mailStatus['detail']) ?> Mesajlar yine de bu gelen kutusuna kaydedilir.</p>

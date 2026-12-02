@@ -54,7 +54,7 @@ $statusBadge = static function (string $status): array {
 <section class="card stack-md">
 <div class="card-header">
 <div>
-<h2 class="card-title">İnceleme Bekleyen Yazılar (<?= count($pendingRows) ?>)</h2>
+<h2 class="card-title">İnceleme bekleyenler (<?= count($pendingRows) ?>)</h2>
 <p class="help" style="margin:.2rem 0 0">Yazarların onaya gönderdiği içerikleri dahili editoryal notlarla birlikte inceleyip tek tıkla yayınlayın.</p>
 </div>
 </div>
@@ -115,7 +115,7 @@ $note = trim((string) ($row['editorial_note'] ?? ''));
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Aylık Yayın Zaman Çizelgesi — <?= $e($monthKey) ?></h2>
+<h2 class="card-title">Yayın takvimi — <?= $e($monthKey) ?></h2>
 <div class="row-actions">
 <a href="<?= $e($adminBase . '/calendar?month=' . $prevMonth) ?>" class="btn btn-ghost btn-sm">&larr; <?= $e($prevMonth) ?></a>
 <a href="<?= $e($adminBase . '/calendar') ?>" class="btn btn-ghost btn-sm">Bu Ay</a>

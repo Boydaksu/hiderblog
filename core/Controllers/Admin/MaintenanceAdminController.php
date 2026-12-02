@@ -55,7 +55,7 @@ final class MaintenanceAdminController
 
         $content = $this->view->template('maintenance/index', compact('allowAdminsChecked', 'baseUrl', 'csrf', 'enabledChecked', 'isEnabled', 'previewBoxHtml', 'status'));
 
-        return $this->view->render('Bakım Modu (503)', $content, $user, [
+        return $this->view->render('Bakım modu', $content, $user, [
             'activeNav' => 'maintenance',
         ]);
     }

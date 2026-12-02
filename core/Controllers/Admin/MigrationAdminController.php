@@ -57,7 +57,7 @@ final class MigrationAdminController
         $baseUrl = $this->config->adminPath . '/import';
         $shown = array_slice($data['rows'], 0, 500);
 
-        return $this->view->page('Göç Raporu', 'import/report', [
+        return $this->view->page('Aktarma raporu', 'import/report', [
             'summary' => $data['summary'],
             'okCount' => $data['ok'],
             'problemCount' => $data['problems'],
@@ -237,7 +237,7 @@ final class MigrationAdminController
         $hasImports = $this->report?->hasItems() ?? false;
         $content = $this->view->template('import/render-page', compact('baseUrl', 'csrf', 'defaultLocale', 'hasImports', 'importJob', 'locales'));
 
-        return $this->view->render('WordPress Göç Motoru', $content, $user, [
+        return $this->view->render('WordPress\'ten aktar', $content, $user, [
             'activeNav' => 'import',
         ]);
     }

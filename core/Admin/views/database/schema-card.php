@@ -17,7 +17,7 @@ declare(strict_types=1);
 ?>
 <section class="card stack-md" id="schema-migrations">
 <div class="card-header">
-<h2 class="card-title">Şema Güncellemesi</h2>
+<h2 class="card-title">Şema güncellemesi</h2>
 <?php if ($problems !== []): ?><span class="badge badge-err">Sorun var</span><?php elseif ($pendingCount > 0): ?><span class="badge badge-warn"><?= $pendingCount ?> bekleyen</span><?php else: ?><span class="badge badge-ok">Güncel</span><?php endif ?>
 </div>
 <?php foreach ($problems as $p): ?><div class="alert alert-err" role="alert"><?= $e($p) ?></div><?php endforeach ?>

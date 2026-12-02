@@ -18,7 +18,7 @@ declare(strict_types=1);
 ?>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Göç raporu</h2>
+<h2 class="card-title">Aktarma raporu</h2>
 <div class="row-actions">
 <a class="btn btn-ghost btn-sm" href="<?= $e($baseUrl) ?>">← İçe aktarma</a>
 <?php if ($total > 0): ?><a class="btn btn-primary btn-sm" href="<?= $e($baseUrl . '/report?format=csv') ?>">CSV indir</a><?php endif; ?>

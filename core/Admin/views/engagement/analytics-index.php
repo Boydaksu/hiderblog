@@ -33,7 +33,7 @@ declare(strict_types=1);
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Son 14 Günlük Görüntülenme Trendi (Sıfır JS Grafik)</h2>
+<h2 class="card-title">Son 14 gün</h2>
 <span class="badge badge-ok">0 Çerez &bull; 0 Harici İzleyici</span>
 </div>
 <div class="chart-bars" role="img" aria-label="Günlük görüntülenme grafiği"><?php foreach ($series as $point): ?><div class="chart-col" title="<?= $e($point['stat_date']) ?>: <?= (int) $point['views'] ?> görüntülenme, <?= (int) $point['unique_visitors'] ?> tekil"><div class="chart-track"><div class="chart-fill" style="height:<?= (int) round(($point['views'] / $maxViews) * 100) ?>%"></div></div><span class="chart-label"><?= $e(substr($point['stat_date'], 5)) ?></span></div><?php endforeach ?></div>
@@ -41,7 +41,7 @@ declare(strict_types=1);
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">En Çok Okunan İçerikler</h2>
+<h2 class="card-title">En çok okunanlar</h2>
 </div>
 <?php if ($topPages === []): ?>
 <div class="empty-state">Seçilen dönemde henüz okuma verisi yok.</div>

@@ -142,7 +142,7 @@ final class AffiliateAdminController
 
         $content = $this->view->template('affiliate/index', compact('baseUrl', 'csrf', 'formAction', 'formTitle', 'healthProgress', 'healthReport', 'healthRunning', 'isEditing', 'linkRows', 'listing', 'pageLinks', 'prefix', 'search', 'settings', 'settingsCard', 'slugVal', 'sort', 'stats', 'submitLabel', 'targetVal', 'topLinkText'));
 
-        return $this->view->render('Affiliate Link Maskeleme', $content, $user, [
+        return $this->view->render('Affiliate linkleri', $content, $user, [
             'activeNav' => 'affiliate',
         ]);
     }

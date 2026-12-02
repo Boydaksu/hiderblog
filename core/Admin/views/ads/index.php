@@ -95,7 +95,7 @@ declare(strict_types=1);
 
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Genel Reklam &amp; Cihaz Teslimat Ayarları</h2>
+<h2 class="card-title">Genel reklam ayarları</h2>
 <span class="badge <?= $e($settings['ads_enabled'] ? 'badge-ok' : 'badge-warn') ?>"><?= $e($settings['ads_enabled'] ? 'Aktif' : 'Duraklatıldı') ?></span>
 </div>
 <form method="post" action="<?= $e($baseUrl . '/settings') ?>" class="stack-md">
@@ -145,7 +145,7 @@ declare(strict_types=1);
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Tanımlı Reklam Slotları (<?= $e((string) count($slots)) ?>)</h2>
+<h2 class="card-title">Reklam alanları (<?= $e((string) count($slots)) ?>)</h2>
 <div class="chip-row">
 <a href="<?= $e($baseUrl) ?>" class="btn btn-ghost btn-sm">Tümü</a>
 <a href="<?= $e($baseUrl . '?position=after_paragraph') ?>" class="btn btn-ghost btn-sm">Paragraf İçi</a>
@@ -169,7 +169,7 @@ declare(strict_types=1);
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Canlı Paragraf &amp; Cihaz Enjeksiyon Testi</h2>
+<h2 class="card-title">Yerleşim önizlemesi</h2>
 <div class="row-actions">
 <select id="ad-preview-device" aria-label="Test cihazı" style="padding:.35rem .6rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg)">
 <option value="desktop">Masaüstü Ziyaretçi</option>

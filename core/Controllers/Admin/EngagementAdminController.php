@@ -55,7 +55,7 @@ final class EngagementAdminController
 
         $content = $this->view->template('engagement/analytics-index', compact('days', 'maxViews', 'series', 'summary', 'topPages'));
 
-        return $this->view->render('Çerezsiz Analitik', $content, $user, [
+        return $this->view->render('İstatistikler', $content, $user, [
             'activeNav' => 'analytics',
         ]);
     }

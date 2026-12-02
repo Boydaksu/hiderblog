@@ -107,7 +107,7 @@ final class DatabaseAdminController
             $schemaCard = $this->schemaCard($baseUrl, $csrf);
             $content = $stepupBanner . $this->view->template('database/index', compact('driver', 'schemaCard', 'version'));
 
-            return $this->view->render('Veritabanı & WAL', $content, $user, [
+            return $this->view->render('Veritabanı', $content, $user, [
                 'activeNav' => 'database',
             ]);
         }
@@ -123,7 +123,7 @@ final class DatabaseAdminController
 
         $content = $stepupBanner . $this->schemaCard($baseUrl, $csrf) . $content;
 
-        return $this->view->render('Veritabanı (SQLite WAL)', $content, $user, [
+        return $this->view->render('Veritabanı', $content, $user, [
             'activeNav' => 'database',
         ]);
     }

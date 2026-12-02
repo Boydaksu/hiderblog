@@ -42,9 +42,9 @@ declare(strict_types=1);
 ?>
 <div data-tab-group="seo">
 <div class="admin-tabs" role="tablist" aria-label="SEO ve GEO bölümleri">
-<button type="button" class="admin-tab is-active" role="tab" aria-selected="true" data-tab-btn="seo-general">Genel SEO &amp; GEO</button>
-<button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab-btn="seo-redirects">301 / 410 Yönlendirmeler (<?= $e((string) count($redirects)) ?>)</button>
-<button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab-btn="seo-404">404 Avcısı (<?= $e((string) count($logs404)) ?>)</button>
+<button type="button" class="admin-tab is-active" role="tab" aria-selected="true" data-tab-btn="seo-general">Genel</button>
+<button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab-btn="seo-redirects">Yönlendirmeler (<?= $e((string) count($redirects)) ?>)</button>
+<button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab-btn="seo-404">Bulunamayan sayfalar (<?= $e((string) count($logs404)) ?>)</button>
 <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab-btn="broken-links">Kırık Bağlantılar (<?= $e((string) $brokenCount) ?>)</button>
 </div>
 
@@ -52,7 +52,7 @@ declare(strict_types=1);
 <section class="grid-2">
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">2026 GEO &amp; IndexNow Ayarları</h2>
+<h2 class="card-title">Arama motorları ve yapay zekâ</h2>
 <div class="chip-row">
 <a href="/llms.txt" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">/llms.txt</a>
 <a href="/sitemap.xml" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">/sitemap.xml</a>
@@ -72,7 +72,7 @@ declare(strict_types=1);
 <label for="seo-indexnow">IndexNow API Anahtarı (Doğrulama: <code>/<?= $e($indexNowKey) ?>.txt</code>)</label>
 <input id="seo-indexnow" name="indexnow_key" type="text" value="<?= $e($indexNowKey) ?>" pattern="[a-fA-F0-9]{16,64}">
 </div>
-<button type="submit" class="btn btn-primary">SEO / GEO Ayarlarını Kaydet</button>
+<button type="submit" class="btn btn-primary">Kaydet</button>
 </form>
 </article>
 </section>
@@ -80,7 +80,7 @@ declare(strict_types=1);
 <?php if (!empty($ogEnabled)): ?>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Dinamik OG (1200&times;630) Sosyal Medya Görsel Üreticisi</h2>
+<h2 class="card-title">Sosyal medya görseli</h2>
 <div class="row-actions">
 <span class="badge <?= $e($ogStats['gd_available'] ? 'badge-ok' : 'badge-err') ?>"><?= $e($ogStats['gd_available'] ? 'PHP GD Aktif' : 'GD Eksik') ?></span>
 <span class="badge badge-neutral"><?= $ogStats['files'] ?> önbellek (<?= $e($ogCacheKb) ?> KB)</span>
@@ -131,7 +131,7 @@ declare(strict_types=1);
 <?php if (!empty($speculationEnabled)): ?>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Speculation Rules API (0ms Sayfa Geçişi)</h2>
+<h2 class="card-title">Sayfa ön yükleme</h2>
 <?php if ($spec['enabled']): ?><span class="badge badge-ok">Aktif (<?= $e($spec['mode'] . ' / ' . $spec['eagerness']) ?>)</span><?php else: ?><span class="badge badge-neutral">Kapalı</span><?php endif ?>
 </div>
 <p class="hint">Modern tarayıcılarda fare linkin üzerine geldiğinde arka planda anlık ön yükleme/ön oluşturma (<code>&lt;script type="speculationrules"&gt;</code>) yapar. Admin, <code>/go/</code> affiliate ve API yolları otomatik hariç tutulur.</p>
@@ -175,7 +175,7 @@ declare(strict_types=1);
 <div class="stack-md" data-tab-panel="seo-redirects" hidden>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Yeni 301 / 410 Yönlendirme Ekle</h2>
+<h2 class="card-title">Yönlendirme ekle</h2>
 </div>
 <form method="post" action="<?= $e($baseUrl . '/redirects') ?>" class="grid-2">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -196,14 +196,14 @@ declare(strict_types=1);
 </select>
 </div>
 <div style="display:flex;align-items:flex-end">
-<button type="submit" class="btn btn-primary">Yönlendirme Kaydet</button>
+<button type="submit" class="btn btn-primary">Yönlendirme ekle</button>
 </div>
 </form>
 </section>
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Aktif Yönlendirmeler (<?= $e((string) count($redirects)) ?>)</h2>
+<h2 class="card-title">Yönlendirmeler (<?= $e((string) count($redirects)) ?>)</h2>
 </div>
 <?php if ($redirects === []): ?>
 <div class="empty-state">Henüz tanımlı 301/410 yönlendirme yok. Yayınlanmış bir yazının slug'ı değiştiğinde otomatik 301 oluşturulur.</div>
@@ -220,10 +220,10 @@ declare(strict_types=1);
 <div class="stack-md" data-tab-panel="seo-404" hidden>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">404 Avcısı (<?= $e((string) count($logs404)) ?>)</h2>
+<h2 class="card-title">Bulunamayan sayfalar (<?= $e((string) count($logs404)) ?>)</h2>
 </div>
 <?php if ($logs404 === []): ?>
-<div class="empty-state">404 Avcısı temiz! Henüz kaydedilmiş kırık URL yok.</div>
+<div class="empty-state">Henüz bulunamayan sayfa kaydı yok.</div>
 <?php else: ?>
 <div class="table-wrap"><table class="table-cards"><thead><tr><th>Kırık Yol / Referrer</th><th>Hit</th><th>Son Görülme</th><th>Hızlı 301 Dönüştür</th><th>Sil</th></tr></thead><tbody>
 <?php foreach ($logs404 as $log): ?>
@@ -237,7 +237,7 @@ declare(strict_types=1);
 <div class="stack-md" data-tab-panel="broken-links" hidden>
 <section class="card stack-md" id="broken-links">
 <div class="card-header">
-<h2 class="card-title">Kırık Dış Link Avcısı (<?= $e((string) $brokenCount) ?>)</h2>
+<h2 class="card-title">Kırık dış bağlantılar (<?= $e((string) $brokenCount) ?>)</h2>
 <div class="chip-row">
 <?php if ($brokenReport['scanned_at'] === null): ?><span class="badge badge-info">Henüz taranmadı</span><?php elseif ($brokenCount > 0): ?><span class="badge badge-err"><?= (int) $brokenCount ?> kırık link</span><?php else: ?><span class="badge badge-ok">Tüm linkler sağlıklı</span><?php endif ?>
 <form method="post" action="<?= $e($baseUrl . '/broken-links/scan') ?>">

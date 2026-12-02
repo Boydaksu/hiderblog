@@ -17,57 +17,57 @@ declare(strict_types=1);
 <?= $stepupBanner ?? '' ?>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Tek Tıkla Yedekleme (.sql + uploads/ &rarr; .zip)</h2>
-<?php if ($zipSupported): ?><span class="badge badge-ok">ZipArchive Aktif</span><?php else: ?><span class="badge badge-err">ZipArchive Eksik</span><?php endif ?>
+<h2 class="card-title">Şimdi yedek al</h2>
+<?php if (!$zipSupported): ?><span class="badge badge-err">ZIP desteği yok</span><?php endif ?>
 </div>
-<p class="hint">Saf PDO ile tüm veritabanı tabloları (<code>database.sql</code>) ve <code>public/uploads/</code> medya klasörü tek bir <code>.zip</code> arşivinde paketlenir. Yedekler web erişimine kapalı <code>storage/backups/</code> dizininde saklanır.</p>
+<p class="hint">Veritabanı ve isterseniz yüklenen dosyalar tek bir <code>.zip</code> dosyasına konur. Yedekler dışarıdan erişilemeyen <code>storage/backups/</code> klasöründe saklanır; bir kopyasını bilgisayarınıza indirmeniz önerilir.</p>
 
 <form method="post" action="<?= $e($baseUrl . '/create') ?>" class="stack-sm">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<label class="checkbox-item"><input type="checkbox" name="include_uploads" value="1" checked><span><code>public/uploads/</code> medya dosyalarını yedeğe dahil et</span></label>
-<label class="checkbox-item"><input type="checkbox" name="encrypt" value="1"><span>SecretVault (AEAD <code>.hbenc</code>) ile şifreli yedek oluştur</span></label>
+<label class="checkbox-item"><input type="checkbox" name="include_uploads" value="1" checked><span>Yüklenen dosyaları (görseller, PDF) dahil et</span></label>
+<label class="checkbox-item"><input type="checkbox" name="encrypt" value="1"><span>Yedeği şifrele (<code>.hbenc</code>; yalnızca bu sitenin anahtarıyla açılır)</span></label>
 <div class="row-actions">
-<button type="submit" name="download_now" value="0" class="btn btn-primary"<?= $disabledAttr ?>>Sunucuda Yedek Oluştur</button>
-<button type="submit" name="download_now" value="1" class="btn btn-ghost"<?= $disabledAttr ?>>Oluştur ve Hemen İndir</button>
+<button type="submit" name="download_now" value="0" class="btn btn-primary"<?= $disabledAttr ?>>Yedek al</button>
+<button type="submit" name="download_now" value="1" class="btn btn-ghost"<?= $disabledAttr ?>>Yedek al ve indir</button>
 </div>
 </form>
 </section>
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Zamanlanmış Yedekleme &amp; Saklama Politikası</h2>
+<h2 class="card-title">Otomatik yedekleme</h2>
 </div>
 <?php $sched = is_array($schedule ?? null) ? $schedule : ['enabled' => false, 'interval' => 86400, 'include_uploads' => true, 'encrypt' => false, 'retention_count' => 7, 'retention_days' => 30]; ?>
 <form method="post" action="<?= $e($baseUrl . '/schedule') ?>" class="stack-sm">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<label class="checkbox-item"><input type="checkbox" name="backup_schedule_enabled" value="1"<?= !empty($sched['enabled']) ? ' checked' : '' ?>><span>Hibrit Cron üzerinden otomatik zamanlanmış yedeklemeyi etkinleştir</span></label>
+<label class="checkbox-item"><input type="checkbox" name="backup_schedule_enabled" value="1"<?= !empty($sched['enabled']) ? ' checked' : '' ?>><span>Otomatik yedek al</span></label>
 <div class="grid-2">
 <label class="field">
-<span>Yedekleme Sıklığı</span>
+<span>Sıklık</span>
 <select name="backup_schedule_interval">
-<option value="21600"<?= (int) ($sched['interval'] ?? 86400) === 21600 ? ' selected' : '' ?>>6 Saatte Bir</option>
-<option value="86400"<?= (int) ($sched['interval'] ?? 86400) === 86400 ? ' selected' : '' ?>>Günlük (24 saat)</option>
-<option value="604800"<?= (int) ($sched['interval'] ?? 86400) === 604800 ? ' selected' : '' ?>>Haftalık (7 gün)</option>
+<option value="21600"<?= (int) ($sched['interval'] ?? 86400) === 21600 ? ' selected' : '' ?>>6 saatte bir</option>
+<option value="86400"<?= (int) ($sched['interval'] ?? 86400) === 86400 ? ' selected' : '' ?>>Günde bir</option>
+<option value="604800"<?= (int) ($sched['interval'] ?? 86400) === 604800 ? ' selected' : '' ?>>Haftada bir</option>
 </select>
 </label>
 <label class="field">
-<span>Saklanacak Maksimum Arşiv Sayısı</span>
+<span>En çok kaç yedek saklansın</span>
 <input type="number" name="backup_retention_count" min="1" max="100" value="<?= (int) ($sched['retention_count'] ?? 7) ?>">
 </label>
 <label class="field">
-<span>Maksimum Saklama Süresi (gün, 0 = sınırsız)</span>
+<span>En çok kaç gün saklansın (0 = sınırsız)</span>
 <input type="number" name="backup_retention_days" min="0" max="3650" value="<?= (int) ($sched['retention_days'] ?? 30) ?>">
 </label>
 </div>
-<label class="checkbox-item"><input type="checkbox" name="backup_schedule_uploads" value="1"<?= !empty($sched['include_uploads']) ? ' checked' : '' ?>><span>Zamanlanmış yedeklere <code>public/uploads/</code> klasörünü dahil et</span></label>
-<label class="checkbox-item"><input type="checkbox" name="backup_schedule_encrypt" value="1"<?= !empty($sched['encrypt']) ? ' checked' : '' ?>><span>Zamanlanmış yedekleri AEAD (<code>.hbenc</code>) ile şifrele</span></label>
-<div><button type="submit" class="btn btn-ghost">Zamanlama Ayarlarını Kaydet</button></div>
+<label class="checkbox-item"><input type="checkbox" name="backup_schedule_uploads" value="1"<?= !empty($sched['include_uploads']) ? ' checked' : '' ?>><span>Yüklenen dosyaları dahil et</span></label>
+<label class="checkbox-item"><input type="checkbox" name="backup_schedule_encrypt" value="1"<?= !empty($sched['encrypt']) ? ' checked' : '' ?>><span>Yedekleri şifrele</span></label>
+<div><button type="submit" class="btn btn-ghost">Kaydet</button></div>
 </form>
 </section>
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Başka Sunucudan Yedek Yükle</h2>
+<h2 class="card-title">Yedek dosyası yükle</h2>
 </div>
 <p class="hint">Taşınma ya da kurtarma için daha önce indirdiğiniz <code>.zip</code> yedeğini yükleyin. Arşiv yüklenirken doğrulanır; geri yükleme ayrı bir adımdır.</p>
 <form method="post" action="<?= $e($baseUrl . '/upload') ?>" enctype="multipart/form-data" class="row-actions">
@@ -78,7 +78,7 @@ declare(strict_types=1);
 </section>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Mevcut Yedekler (<?= $e((string) count($items)) ?>)</h2>
+<h2 class="card-title">Yedekler (<?= $e((string) count($items)) ?>)</h2>
 </div>
 <?php if ($items === []): ?>
 <div class="empty-state">Henüz oluşturulmuş yedek arşivi bulunmuyor.</div>

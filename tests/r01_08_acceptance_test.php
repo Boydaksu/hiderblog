@@ -500,7 +500,7 @@ try {
     $assert(
         'perf01_admin_cron_ui_displays_zero_traffic_warning_banner',
         $cronAdminRes->statusCode === HttpStatus::OK->value
-            && str_contains($cronAdminRes->body, 'Cron Sağlık Uyarısı')
+            && str_contains($cronAdminRes->body, 'Görevler yalnızca ziyaretçi geldikçe çalışıyor')
             && str_contains($cronAdminRes->body, 'trafik yokken')
             && str_contains($cronAdminRes->body, 'cron.php'),
     );

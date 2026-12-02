@@ -127,7 +127,7 @@ final class SeoAdminController
 
         $content = $this->view->template('seo/index', compact('baseUrl', 'brokenCount', 'brokenReport', 'brokenRows', 'csrf', 'indexNowKey', 'llmsChecked', 'logoChoices', 'ogLogoId', 'logs404', 'mdChecked', 'ogAccent', 'ogCacheKb', 'ogEnabled', 'ogEnabledChecked', 'ogModeAlwaysSel', 'ogModeFallbackSel', 'ogPreviewUrl', 'ogStats', 'ogThemeLightSel', 'ogThemeMidnightSel', 'ogThemeOceanSel', 'redirects', 'siteDesc', 'spec', 'specEagConservative', 'specEagEager', 'specEagModerate', 'specEnabledChecked', 'specModeBoth', 'specModePrefetch', 'specModePrerender', 'specPreviewJson', 'speculationEnabled'));
 
-        return $this->view->render('SEO & GEO Motoru', $content, $user, [
+        return $this->view->render('SEO ve yönlendirmeler', $content, $user, [
             'activeNav' => 'seo',
         ]);
     }

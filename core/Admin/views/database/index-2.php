@@ -42,7 +42,7 @@ declare(strict_types=1);
 <section class="grid-2">
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">SQLite Sıfır-Konfigürasyon &amp; PRAGMA Sağlığı</h2>
+<h2 class="card-title">SQLite ayarları</h2>
 <div class="row-actions"><?php if ($isWal): ?><span class="badge badge-ok">WAL Modu Aktif</span><?php elseif ($isMemory): ?><span class="badge badge-neutral">Bellek İçi (:memory:)</span><?php else: ?><span class="badge badge-warn">Mod: <?= $e(strtoupper((string) $health['journal_mode'])) ?></span><?php endif ?><?php if ($writable): ?><span class="badge badge-ok">Okuma / Yazma Hazır</span><?php elseif ($isMemory): ?><span class="badge badge-neutral">Bellek</span><?php else: ?><span class="badge badge-err">Yazma İzni Sorunu</span><?php endif ?></div>
 </div>
 <div class="table-wrap">
@@ -62,7 +62,7 @@ declare(strict_types=1);
 
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">WAL Bakım &amp; Tek Dosya Taşınabilirlik</h2>
+<h2 class="card-title">SQLite bakımı</h2>
 </div>
 <p class="hint">Write-Ahead Logging (WAL) modunda okuma istekleri yazma kilitlerine takılmaz. Periyodik checkpoint ve VACUUM işlemleri dosya boyutunu dengede tutar.</p>
 

@@ -18,7 +18,7 @@ declare(strict_types=1);
 <section class="grid-2">
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">SEO Dostu Bakım Modu (503 Service Unavailable)</h2>
+<h2 class="card-title">Bakım modu</h2>
 <?php if ($isEnabled): ?><span class="badge badge-warn">Bakım Modu Aktif (503)</span><?php else: ?><span class="badge badge-ok">Site Yayında (200)</span><?php endif ?>
 </div>
 <p class="hint">Bakım modu açıldığında tüm statik sayfa önbelleği temizlenir; ziyaretçilere ve arama motorlarına <code>HTTP 503</code> + <code>Retry-After</code> + <code>X-Robots-Tag: noindex, nofollow</code> döndürülür.</p>
@@ -45,7 +45,7 @@ declare(strict_types=1);
 
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Gizli Önizleme Linki</h2>
+<h2 class="card-title">Önizleme bağlantısı</h2>
 <?php switch ($status['preview_state']):
     case 'active': ?><span class="badge badge-ok"><?= !empty($status['preview_single_use']) ? 'Tek Kullanımlık Link Hazır' : 'Süreli Link Aktif' ?></span><?php break;
     case 'consumed': ?><span class="badge badge-warn">Tek Kullanımlık Link Kullanıldı</span><?php break;

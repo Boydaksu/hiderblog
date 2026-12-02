@@ -56,7 +56,7 @@ final class LogAdminController
             ]);
         }
 
-        return $this->view->page('Sistem Günlükleri', 'logs/index', [
+        return $this->view->page('Hata günlükleri', 'logs/index', [
             'baseUrl' => $this->config->adminPath . '/logs',
             'csrf' => $this->session->csrfToken,
             'channels' => $channels,

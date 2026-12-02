@@ -167,7 +167,7 @@ final class BackupAdminController
         $stepupBanner = $this->view->stepupBanner($this->auth, $baseUrl, 'Yedek oluşturma, indirme, yükleme, silme ve geri yükleme işlemleri için');
         $content = $this->view->template('backups/index', compact('baseUrl', 'csrf', 'disabledAttr', 'items', 'schedule', 'stepupBanner', 'zipSupported'));
 
-        return $this->view->render('Tek Tıkla Yedekleme', $content, $user, [
+        return $this->view->render('Yedekler', $content, $user, [
             'activeNav' => 'backups',
         ]);
     }

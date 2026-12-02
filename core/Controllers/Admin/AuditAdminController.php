@@ -94,7 +94,7 @@ final class AuditAdminController
 
         $content = $this->view->template('audit/index', compact('baseUrl', 'csrf', 'exportCsvHref', 'exportJsonHref', 'filters', 'items', 'nextHref', 'policy', 'prefixChoices', 'prevHref', 'result', 'retentionDays', 'summary'));
 
-        return $this->view->render('Denetim Günlüğü (Audit Log)', $content, $user, [
+        return $this->view->render('Denetim günlüğü', $content, $user, [
             'activeNav' => 'audit',
         ]);
     }

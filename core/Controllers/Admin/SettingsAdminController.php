@@ -57,7 +57,7 @@ final class SettingsAdminController
             ]);
         }
 
-        return $this->view->page('Genel Ayarlar & Modüller', 'settings/index', [
+        return $this->view->page('Genel ayarlar', 'settings/index', [
             'adminBase' => $this->config->adminPath,
             'csrf' => $this->session->csrfToken,
             'settings' => $settings,

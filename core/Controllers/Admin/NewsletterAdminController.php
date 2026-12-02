@@ -69,6 +69,7 @@ final class NewsletterAdminController
             $subscriberRows[] = [
                 'id' => (int) $sub['id'],
                 'email' => (string) $sub['email'],
+                'status' => $st->value,
                 'badge' => $st->badgeClass(),
                 'label' => $st->label(),
                 'created' => substr((string) ($sub['created_at'] ?? ''), 0, 16),
@@ -80,7 +81,7 @@ final class NewsletterAdminController
 
         $content = $this->view->template('newsletter/index', compact('baseUrl', 'csrf', 'driverEnum', 'queue', 'search', 'settings', 'settingsCard', 'stats', 'subStatus', 'subscriberRows', 'subscribers', 'user'));
 
-        return $this->view->render('E-Bülten & Partili SMTP Kuyruğu', $content, $user, [
+        return $this->view->render('E-bülten', $content, $user, [
             'activeNav' => 'newsletter',
         ]);
     }

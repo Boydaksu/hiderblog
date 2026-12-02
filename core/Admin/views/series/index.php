@@ -15,7 +15,7 @@ declare(strict_types=1);
 <section class="grid-2">
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Yazı Serileri / Kılavuzlar (<?= $e((string) count($items)) ?>)</h2>
+<h2 class="card-title">Seriler (<?= $e((string) count($items)) ?>)</h2>
 </div>
 <p class="hint">Çok bölümlü eğitim ve rehber yazılarını tek seride toplayın. Üye yazılarda otomatik üst bölüm listesi ve alt Önceki/Sonraki bölüm navigasyonu gösterilir.</p>
 <?php if ($items === []): ?>
@@ -31,7 +31,7 @@ declare(strict_types=1);
 
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Yeni Seri Oluştur</h2>
+<h2 class="card-title">Yeni seri</h2>
 </div>
 <form method="post" action="<?= $e($baseUrl) ?>" class="stack-md">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">

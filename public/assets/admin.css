@@ -372,6 +372,10 @@ code {
     line-height: 1.15;
 }
 
+.stat-value.stat-value-sm {
+    font-size: 1.05rem;
+}
+
 .stat-sub {
     font-size: 0.8rem;
     color: var(--fg-muted);
@@ -560,6 +564,7 @@ textarea:focus-visible {
     gap: 0.35rem;
 }
 
+label.field > span:first-child,
 .field label {
     font-size: 0.86rem;
     font-weight: 600;
@@ -762,6 +767,10 @@ form {
     font-size: 0.82rem;
 }
 
+.text-err {
+    color: var(--err);
+}
+
 .text-muted {
     color: var(--fg-muted);
 }
@@ -820,6 +829,12 @@ form {
 
 summary {
     cursor: pointer;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0.75rem 1rem;
 }
 
 .split-row {

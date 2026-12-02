@@ -46,7 +46,7 @@ final class UserAdminController
             return Response::json(['items' => $items, 'total' => count($items)]);
         }
 
-        return $this->view->page('Kullanıcılar & Roller', 'users/index', [
+        return $this->view->page('Kullanıcılar', 'users/index', [
             'adminBase' => $this->config->adminPath,
             'csrf' => $this->session->csrfToken,
             'currentUser' => $user,
@@ -66,7 +66,7 @@ final class UserAdminController
             return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
         }
 
-        return $this->view->page('Yeni Kullanıcı', 'users/form', [
+        return $this->view->page('Yeni kullanıcı', 'users/form', [
             'adminBase' => $this->config->adminPath,
             'csrf' => $this->session->csrfToken,
             'currentUser' => $user,
@@ -128,7 +128,7 @@ final class UserAdminController
             return Response::redirect($this->config->adminPath . '/users', HttpStatus::SEE_OTHER);
         }
 
-        return $this->view->page('Kullanıcı Düzenle', 'users/form', [
+        return $this->view->page('Kullanıcıyı düzenle', 'users/form', [
             'adminBase' => $this->config->adminPath,
             'csrf' => $this->session->csrfToken,
             'currentUser' => $actor,
@@ -246,7 +246,7 @@ final class UserAdminController
             $newRecoveryCodes = [];
         }
 
-        return $this->view->page('Profilim & Hesap Güvenliği', 'profile/index', [
+        return $this->view->page('Profilim', 'profile/index', [
             'adminBase' => $this->config->adminPath,
             'csrf' => $this->session->csrfToken,
             'defaultLocale' => $this->config->defaultLocale,

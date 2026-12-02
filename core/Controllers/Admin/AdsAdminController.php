@@ -119,7 +119,7 @@ final class AdsAdminController
 
         $content = $this->view->template('ads/index', compact('baseUrl', 'customCsp', 'csrf', 'deviceChoices', 'editing', 'enabledChecked', 'formAction', 'formHeading', 'modeLabel', 'onPagesChecked', 'paraHiddenStyle', 'positionChoices', 'responsiveSelected', 'serverSelected', 'settings', 'slotActiveChecked', 'slotDeviceValue', 'slotHtml', 'slotName', 'slotParaIdx', 'slotPositionValue', 'slotRows', 'slots', 'stats', 'submitLabel'));
 
-        return $this->view->render('Akıllı Reklam Yöneticisi', $content, $user, [
+        return $this->view->render('Reklamlar', $content, $user, [
             'activeNav' => 'ads',
         ]);
     }

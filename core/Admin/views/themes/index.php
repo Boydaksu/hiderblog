@@ -19,7 +19,7 @@ $accentValue = $appearance['accent_color'] !== '' ? $appearance['accent_color'] 
 ?>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Görünüm &amp; Tema Özelleştirici</h2>
+<h2 class="card-title">Görünüm</h2>
 <span class="badge badge-neutral">100/100 CWV Uyumlu</span>
 </div>
 <form method="post" action="<?= $e($baseUrl . '/appearance') ?>" class="stack-md">
@@ -69,7 +69,7 @@ $accentValue = $appearance['accent_color'] !== '' ? $appearance['accent_color'] 
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Temalar &amp; Child-Theme Motoru (<?= $e((string) count($discovered)) ?>)</h2>
+<h2 class="card-title">Temalar (<?= $e((string) count($discovered)) ?>)</h2>
 <span class="badge badge-ok">Saf PHP &bull; 100/100 CWV</span>
 </div>
 <div class="grid-2"><?php foreach ($themes as $t): ?>

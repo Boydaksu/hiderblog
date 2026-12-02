@@ -94,7 +94,7 @@ final class SecurityAdminController
         $adminPath = $this->config->adminPath;
         $content = $this->view->template('security/index', compact('adminPath', 'baseUrl', 'cspEnforceSel', 'cspOffSel', 'cspReportSel', 'csrf', 'denySel', 'headers', 'hstsChecked', 'hstsSubChecked', 'integrity', 'rlBackend', 'sameSel', 'totpHtml', 'user'));
 
-        return $this->view->render('Güvenlik Kalkanı & 2FA', $content, $user, [
+        return $this->view->render('Güvenlik ayarları', $content, $user, [
             'activeNav' => 'security',
         ]);
     }

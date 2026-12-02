@@ -11,7 +11,7 @@ declare(strict_types=1);
 ?>
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Kullanım Kılavuzu</h2>
+<h2 class="card-title">Nasıl kullanılır</h2>
 <span class="badge badge-ok">Otomatik rel="sponsored nofollow"</span>
 </div>
 <p class="hint">Yazı editöründe <code>[Ürünü İncele](/<?= $e($prefix) ?>/urun-adi)</code> şeklinde eklediğiniz tüm bağlantılar ziyaretçi çıktısında otomatik olarak <code>rel="sponsored nofollow noopener"</code> özniteliğini alır.</p>

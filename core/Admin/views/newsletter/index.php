@@ -44,7 +44,7 @@ declare(strict_types=1);
 <section class="grid-2">
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Yeni E-Bülten Kampanyası Kuyruğa Ekle</h2>
+<h2 class="card-title">Yeni bülten gönder</h2>
 <span class="badge badge-ok">Saatlik Partili Dağıtım</span>
 </div>
 <form method="post" action="<?= $e($baseUrl . '/campaign') ?>" class="stack-md">
@@ -63,7 +63,7 @@ declare(strict_types=1);
 
 <article class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Kuyruk Kontrolü &amp; Canlı Test</h2>
+<h2 class="card-title">Gönderim kuyruğu</h2>
 <span class="badge badge-neutral">Paylaşımlı Hosting Dostu</span>
 </div>
 <div class="stack-sm">
@@ -117,7 +117,7 @@ declare(strict_types=1);
 
 <section class="card stack-md">
 <div class="card-header" style="flex-wrap:wrap;gap:.75rem">
-<h2 class="card-title">Abone Listesi (<?= $subscribers['total'] ?>)</h2>
+<h2 class="card-title">Aboneler (<?= $subscribers['total'] ?>)</h2>
 <form method="get" action="<?= $e($baseUrl) ?>" class="row-actions" style="margin:0;flex:1;max-width:22rem">
 <?php if (!empty($subStatus)): ?><input type="hidden" name="status" value="<?= $e((string) $subStatus) ?>"><?php endif; ?>
 <input class="grow" type="search" name="q" value="<?= $e((string) ($search ?? '')) ?>" placeholder="E-posta ara..." aria-label="E-posta ara">
@@ -136,7 +136,7 @@ declare(strict_types=1);
 <?php else: ?>
 <div class="table-wrap"><table class="table-cards"><thead><tr><th>E-Posta</th><th>Durum</th><th>Kayıt Tarihi</th><th>İşlemler</th></tr></thead><tbody>
 <?php foreach ($subscriberRows as $sub): $subUrl = $baseUrl . '/subscribers/' . $sub['id']; ?>
-<tr><td data-label="E-Posta"><strong><?= $e($sub['email']) ?></strong></td><td data-label="Durum"><span class="badge <?= $e($sub['badge']) ?>"><?= $e($sub['label']) ?></span></td><td data-label="Kayıt Tarihi"><span class="sub-path"><?= $e($sub['created']) ?></span></td><td data-label="İşlemler"><div class="row-actions"><form method="post" action="<?= $e($subUrl . '/status') ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="active"><button type="submit" class="btn btn-ghost btn-sm">Aktifleştir</button></form><form method="post" action="<?= $e($subUrl . '/status') ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="unsubscribed"><button type="submit" class="btn btn-ghost btn-sm">Çıkar</button></form><form method="post" action="<?= $e($subUrl . '/delete') ?>" data-confirm="Bu aboneyi kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
+<tr><td data-label="E-Posta"><strong><?= $e($sub['email']) ?></strong></td><td data-label="Durum"><span class="badge <?= $e($sub['badge']) ?>"><?= $e($sub['label']) ?></span></td><td data-label="Kayıt Tarihi"><span class="sub-path"><?= $e($sub['created']) ?></span></td><td data-label="İşlemler"><div class="row-actions"><?php if ($sub['status'] !== 'active'): ?><form method="post" action="<?= $e($subUrl . '/status') ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="active"><button type="submit" class="btn btn-ghost btn-sm">Aktifleştir</button></form><?php endif ?><?php if ($sub['status'] !== 'unsubscribed'): ?><form method="post" action="<?= $e($subUrl . '/status') ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="status" value="unsubscribed"><button type="submit" class="btn btn-ghost btn-sm">Listeden çıkar</button></form><?php endif ?><form method="post" action="<?= $e($subUrl . '/delete') ?>" data-confirm="Bu aboneyi kalıcı olarak silmek istediğinize emin misiniz?"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-danger-ghost btn-sm">Sil</button></form></div></td></tr>
 <?php endforeach ?>
 </tbody></table></div>
 <?php endif ?>
@@ -169,14 +169,14 @@ if ($lastSubPage > 1):
 
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Partili E-Posta Kuyruğu (Son 40 Kayıt)</h2>
+<h2 class="card-title">Son gönderimler</h2>
 </div>
 <?php if ($queue === []): ?>
 <div class="empty-state">Kuyrukta henüz e-posta kaydı yok.</div>
 <?php else: ?>
 <div class="table-wrap"><table class="table-cards"><thead><tr><th>Alıcı</th><th>Konu</th><th>Durum</th><th>Deneme</th><th>Planlanan (UTC)</th><th>Gönderim</th></tr></thead><tbody>
 <?php foreach ($queue as $row): $st = (string) ($row['status'] ?? 'pending'); ?>
-<tr><td data-label="Alıcı"><code><?= $e($row['to_email']) ?></code></td><td data-label="Konu"><?= $e($row['subject']) ?></td><td data-label="Durum"><span class="badge <?= match ($st) { 'sent' => 'badge-ok', 'failed' => 'badge-err', default => 'badge-warn' } ?>"><?= $e($st) ?></span></td><td data-label="Deneme"><?= (int) ($row['attempts'] ?? 0) ?></td><td data-label="Planlanan (UTC)"><span class="sub-path"><?= $e($row['scheduled_at'] ?? '') ?></span></td><td data-label="Gönderim"><span class="sub-path"><?= $e($row['sent_at'] ?? '—') ?></span></td></tr>
+<tr><td data-label="Alıcı"><code><?= $e($row['to_email']) ?></code></td><td data-label="Konu"><?= $e($row['subject']) ?></td><td data-label="Durum"><span class="badge <?= match ($st) { 'sent' => 'badge-ok', 'failed' => 'badge-err', default => 'badge-warn' } ?>"><?= $e(['sent' => 'Gönderildi', 'failed' => 'Başarısız', 'pending' => 'Sırada'][$st] ?? $st) ?></span></td><td data-label="Deneme"><?= (int) ($row['attempts'] ?? 0) ?></td><td data-label="Planlanan (UTC)"><span class="sub-path"><?= $e($row['scheduled_at'] ?? '') ?></span></td><td data-label="Gönderim"><span class="sub-path"><?= $e($row['sent_at'] ?? '—') ?></span></td></tr>
 <?php endforeach ?>
 </tbody></table></div>
 <?php endif ?>

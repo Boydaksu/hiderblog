@@ -22,7 +22,7 @@ $levelBadge = static fn(string $lvl): string => match ($lvl) {
 ?>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">Sistem Günlükleri (<?= $e($activeChannel . '.log') ?>)</h2>
+<h2 class="card-title">Hata günlükleri (<?= $e($activeChannel . '.log') ?>)</h2>
 <div class="row-actions">
 <?php foreach ($channels as $ch): ?>
 <a href="<?= $e($baseUrl . '?channel=' . rawurlencode($ch)) ?>" class="badge <?= $ch === $activeChannel ? 'badge-ok' : 'badge-neutral' ?>"><?= $e($ch) ?></a>

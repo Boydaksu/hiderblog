@@ -146,7 +146,7 @@ $authorSlug = trim((string) ($record['author_slug'] ?? ''));
 </section>
 
 <section class="card stack-sm">
-<h2 class="card-title">Oturum Güvenliği</h2>
+<h2 class="card-title">Oturumlar</h2>
 <p class="help">Diğer tarayıcılar veya cihazlar dahil tüm aktif oturumlarınızı anında sonlandırabilirsiniz.</p>
 <form method="post" action="<?= $e($adminBase . '/security/sessions/revoke') ?>" data-confirm="Tüm cihazlardaki aktif oturumlar kapatılacak ve yeniden giriş yapmanız gerekecek. Devam edilsin mi?">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">

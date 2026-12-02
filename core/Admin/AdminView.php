@@ -497,7 +497,7 @@ HTML;
             [
                 'id' => 'profile',
                 'section' => 'Genel',
-                'label' => 'Profilim & 2FA',
+                'label' => 'Profilim',
                 'href' => $adminBase . '/profile',
             ],
             [
@@ -527,7 +527,7 @@ HTML;
             [
                 'id' => 'media',
                 'section' => 'İçerik',
-                'label' => 'Medya Kütüphanesi',
+                'label' => 'Medya',
                 'href' => $adminBase . '/media',
             ],
         ];
@@ -554,7 +554,7 @@ HTML;
             $items[] = [
                 'id' => 'contact',
                 'section' => 'İçerik',
-                'label' => 'İletişim Kutusu',
+                'label' => 'İletişim mesajları',
                 'href' => $adminBase . '/contact',
             ];
         }
@@ -562,8 +562,8 @@ HTML;
         if ($user->role->canManageSettings()) {
             $items[] = [
                 'id' => 'ads',
-                'section' => 'Gelir Motoru',
-                'label' => 'Reklam Yöneticisi',
+                'section' => 'Gelir',
+                'label' => 'Reklamlar',
                 'href' => $adminBase . '/ads',
             ];
         }
@@ -571,8 +571,8 @@ HTML;
         if ($user->role->canPublish()) {
             $items[] = [
                 'id' => 'affiliate',
-                'section' => 'Gelir Motoru',
-                'label' => 'Affiliate (/go/)',
+                'section' => 'Gelir',
+                'label' => 'Affiliate linkleri',
                 'href' => $adminBase . '/affiliate',
             ];
         }
@@ -580,7 +580,7 @@ HTML;
         if ($user->role->canManageSettings()) {
             $items[] = [
                 'id' => 'paywall',
-                'section' => 'Gelir Motoru',
+                'section' => 'Gelir',
                 'label' => 'İçerik Kilidi (Paywall)',
                 'href' => $adminBase . '/paywall',
             ];
@@ -588,28 +588,28 @@ HTML;
 
         $items[] = [
             'id' => 'analytics',
-            'section' => 'Büyüme & Sistem',
-            'label' => 'Çerezsiz Analitik',
+            'section' => 'Büyüme',
+            'label' => 'İstatistikler',
             'href' => $adminBase . '/analytics',
         ];
 
         if ($user->role->canPublish()) {
             $items[] = [
                 'id' => 'newsletter',
-                'section' => 'Büyüme & Sistem',
-                'label' => 'E-Bülten & Kuyruk',
+                'section' => 'Büyüme',
+                'label' => 'E-bülten',
                 'href' => $adminBase . '/newsletter',
             ];
             $items[] = [
                 'id' => 'decay',
-                'section' => 'Büyüme & Sistem',
-                'label' => 'İçerik Tazeliği Radarı',
+                'section' => 'Büyüme',
+                'label' => 'İçerik tazeliği',
                 'href' => $adminBase . '/content-decay',
             ];
             $items[] = [
                 'id' => 'seo',
-                'section' => 'Büyüme & Sistem',
-                'label' => 'SEO, GEO & 301/404',
+                'section' => 'Büyüme',
+                'label' => 'SEO ve yönlendirmeler',
                 'href' => $adminBase . '/seo',
             ];
         }
@@ -617,98 +617,98 @@ HTML;
         if ($user->role->canManageSettings()) {
             $items[] = [
                 'id' => 'settings',
-                'section' => 'Büyüme & Sistem',
-                'label' => 'Genel Ayarlar',
+                'section' => 'Site',
+                'label' => 'Genel ayarlar',
                 'href' => $adminBase . '/settings',
             ];
             $items[] = [
                 'id' => 'ai',
-                'section' => 'Büyüme & Sistem',
+                'section' => 'Site',
                 'label' => 'AI Asistanı (BYOK)',
                 'href' => $adminBase . '/ai',
             ];
             $items[] = [
                 'id' => 'themes',
-                'section' => 'Büyüme & Sistem',
+                'section' => 'Site',
                 'label' => 'Temalar',
                 'href' => $adminBase . '/themes',
             ];
             $items[] = [
                 'id' => 'plugins',
-                'section' => 'Büyüme & Sistem',
+                'section' => 'Site',
                 'label' => 'Eklentiler',
                 'href' => $adminBase . '/plugins',
             ];
             $items[] = [
                 'id' => 'import',
-                'section' => 'Büyüme & Sistem',
-                'label' => 'WP Göç (WXR)',
+                'section' => 'Bakım',
+                'label' => 'WordPress\'ten aktar',
                 'href' => $adminBase . '/import',
             ];
             $items[] = [
                 'id' => 'backups',
-                'section' => 'Büyüme & Sistem',
-                'label' => 'Yedekleme (.zip)',
+                'section' => 'Bakım',
+                'label' => 'Yedekler',
                 'href' => $adminBase . '/backups',
             ];
             $items[] = [
                 'id' => 'database',
-                'section' => 'Büyüme & Sistem',
-                'label' => 'Veritabanı (WAL)',
+                'section' => 'Bakım',
+                'label' => 'Veritabanı',
                 'href' => $adminBase . '/database',
             ];
             $items[] = [
                 'id' => 'cron',
-                'section' => 'Büyüme & Sistem',
-                'label' => 'Hibrit Cron',
+                'section' => 'Bakım',
+                'label' => 'Zamanlanmış görevler',
                 'href' => $adminBase . '/cron',
             ];
             $items[] = [
                 'id' => 'api',
-                'section' => 'Büyüme & Sistem',
+                'section' => 'Bakım',
                 'label' => 'Headless REST API',
                 'href' => $adminBase . '/api-tokens',
             ];
             $items[] = [
                 'id' => 'webhooks',
-                'section' => 'Büyüme & Sistem',
+                'section' => 'Bakım',
                 'label' => 'Webhook & Otopilot',
                 'href' => $adminBase . '/webhooks',
             ];
             $items[] = [
                 'id' => 'updates',
-                'section' => 'Büyüme & Sistem',
+                'section' => 'Bakım',
                 'label' => 'Güncellemeler',
                 'href' => $adminBase . '/updates',
             ];
             $items[] = [
                 'id' => 'maintenance',
-                'section' => 'Büyüme & Sistem',
-                'label' => 'Bakım Modu (503)',
+                'section' => 'Bakım',
+                'label' => 'Bakım modu',
                 'href' => $adminBase . '/maintenance',
             ];
             $items[] = [
                 'id' => 'users',
-                'section' => 'Büyüme & Sistem',
-                'label' => 'Kullanıcılar & Roller',
+                'section' => 'Güvenlik',
+                'label' => 'Kullanıcılar',
                 'href' => $adminBase . '/users',
             ];
             $items[] = [
                 'id' => 'security',
-                'section' => 'Büyüme & Sistem',
-                'label' => 'Güvenlik & 2FA',
+                'section' => 'Güvenlik',
+                'label' => 'Güvenlik ayarları',
                 'href' => $adminBase . '/security',
             ];
             $items[] = [
                 'id' => 'audit',
-                'section' => 'Büyüme & Sistem',
-                'label' => 'Denetim Günlüğü',
+                'section' => 'Güvenlik',
+                'label' => 'Denetim günlüğü',
                 'href' => $adminBase . '/audit-logs',
             ];
             $items[] = [
                 'id' => 'logs',
-                'section' => 'Büyüme & Sistem',
-                'label' => 'Sistem Günlükleri',
+                'section' => 'Güvenlik',
+                'label' => 'Hata günlükleri',
                 'href' => $adminBase . '/logs',
             ];
         }

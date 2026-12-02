@@ -18,7 +18,7 @@ declare(strict_types=1);
 ?>
 <section class="card stack-md">
 <div class="card-header">
-<h2 class="card-title">SMTP / Amazon SES / Resend &amp; Saatlik Parti Limit Ayarları</h2>
+<h2 class="card-title">Gönderim ayarları</h2>
 <span class="badge badge-ok">AES-256-GCM Şifreli</span>
 </div>
 <form method="post" action="<?= $e($baseUrl . '/settings') ?>" class="stack-md">

@@ -55,7 +55,7 @@ final class ContactAdminController
             ]);
         }
 
-        return $this->view->page('İletişim Gelen Kutusu', 'contact/index', [
+        return $this->view->page('İletişim mesajları', 'contact/index', [
             'baseUrl' => $this->config->adminPath . '/contact',
             'csrf' => $this->session->csrfToken,
             'activeStatus' => $activeStatus ?? '',

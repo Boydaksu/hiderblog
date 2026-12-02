@@ -70,6 +70,13 @@ final class CronAdminController
                     JobQueue::RUNNING => 'badge-warn',
                     default => 'badge-neutral',
                 },
+                'status_label' => match ($status) {
+                    JobQueue::DONE => 'Bitti',
+                    JobQueue::DEAD => 'Başarısız',
+                    JobQueue::RUNNING => 'Çalışıyor',
+                    JobQueue::QUEUED => 'Sırada',
+                    default => $status,
+                },
                 'retryable' => $status === JobQueue::DEAD,
             ];
         }
@@ -146,6 +153,12 @@ final class CronAdminController
                     'error' => 'badge-err',
                     default => 'badge-neutral',
                 },
+                'status_label' => match ($st) {
+                    'ok' => 'Başarılı',
+                    'error' => 'Hata',
+                    'never' => 'Çalışmadı',
+                    default => $st,
+                },
                 'last_run' => $job['last_run_at'] > 0 ? gmdate('Y-m-d H:i:s', (int) $job['last_run_at']) : '—',
                 'interval_label' => $job['interval'] >= 3600
                     ? sprintf('%d saat', intdiv((int) $job['interval'], 3600))
@@ -157,7 +170,7 @@ final class CronAdminController
 
         $content = $this->view->template('cron/index', compact('baseUrl', 'cliCommand', 'csrf', 'healthWarnings', 'jobs', 'lastTickText', 'pseudoChecked', 'queue', 'status', 'webhookUrl'));
 
-        return $this->view->render('Hibrit Cron Sistemi', $content, $user, [
+        return $this->view->render('Zamanlanmış görevler', $content, $user, [
             'activeNav' => 'cron',
         ]);
     }
