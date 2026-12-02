@@ -1,6 +1,6 @@
 {
   "name": "hiderblog-toolchain",
-  "version": "2.3.2",
+  "version": "2.4.0",
   "license": "MIT",
   "private": true,
   "description": "Dev/build/lint/browser verification scripts for HiderBlog",

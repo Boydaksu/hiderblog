@@ -1,6 +1,8 @@
 # Değişiklik Günlüğü
 
-## Yayımlanmamış
+## 2.4.0 (2026-12-03)
+
+Admin paneli yenilemesi: telefonda kullanılabilir listeler, sade Türkçe ve tutarlı görünüm; kod tarafında admin HTML'i şablonlarda ve `App::boot()` bölündü.
 
 - **Admin HTML'i tamamen şablonlarda:** 28 controller'daki satır içi HTML (tablolar, rozetler, seçenek listeleri, sayfalama, satır içi script'ler) `core/Admin/views/` şablonlarına taşındı; controller'lar yalnızca veri hazırlıyor. Her ekranın çıktısı taşıma öncesiyle birebir karşılaştırıldı (`tools/admin_snapshot.php`, 59 ekran). Kural testi: `tests/admin/no_inline_html_test.php`.
 - **Yorum moderasyonu:** durum filtresi (ör. spam) sayfalama bağlantılarında kayboluyordu; düzeltildi ve test eklendi.
