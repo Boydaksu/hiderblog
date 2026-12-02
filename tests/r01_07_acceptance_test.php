@@ -364,7 +364,7 @@ try {
             'password' => 'MyPlainPassword!99',
             'api_key' => 'sk-live-secret9876543210abcd',
             'bearer_header' => 'Authorization: Bearer TopSecretJwtPayloadValue',
-            'gh_token' => 'token=ghp_abcdefghijklmnopqrstuvwxyz1234',
+            'gh_token' => 'token=ghp_abcdefghijklmnopqrstuvwxyz1234', // secret-scan: fixture (sahte test anahtarı)
             'remote_url' => 'https://dbuser:SuperSecretPass@db.internal.test/app',
             'formula_payload' => '=cmd|"/C calc"!A0',
             'note' => 'harmless-value',
@@ -381,7 +381,7 @@ try {
         return !str_contains($blob, 'MyPlainPassword!99')
             && !str_contains($blob, 'sk-live-secret9876543210abcd')
             && !str_contains($blob, 'TopSecretJwtPayloadValue')
-            && !str_contains($blob, 'ghp_abcdefghijklmnopqrstuvwxyz1234')
+            && !str_contains($blob, 'ghp_abcdefghijklmnopqrstuvwxyz1234') // secret-scan: fixture (sahte test anahtarı)
             && !str_contains($blob, 'SuperSecretPass');
     };
 

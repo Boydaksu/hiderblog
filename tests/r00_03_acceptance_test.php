@@ -105,7 +105,7 @@ try {
         'seo' => [
             'markdown_endpoint' => true,
             'llms_txt' => true,
-            'indexnow_key' => 'testindexnowkey12345',
+            'indexnow_key' => 'testindexnowkey12345', // secret-scan: fixture (sahte test anahtarı)
         ],
     ], true) . ";\n";
     file_put_contents($tmpDir . '/config.php', $configPhp);
@@ -187,7 +187,7 @@ try {
     $stmtSet->execute(['media_storage_driver', 's3']);
     $stmtSet->execute(['media_s3_bucket', 'fixture-bucket']);
     $stmtSet->execute(['media_s3_region', 'eu-central-1']);
-    $stmtSet->execute(['media_s3_access_key', 'AKIAFIXTUREKEY123456']);
+    $stmtSet->execute(['media_s3_access_key', 'AKIAFIXTUREKEY123456']); // secret-scan: fixture (sahte test anahtarı)
     $stmtSet->execute(['media_s3_secret_key', 'SecretFixtureKey1234567890']);
     $stmtSet->execute(['media_s3_public_url', 'https://cdn.example.invalid']);
 

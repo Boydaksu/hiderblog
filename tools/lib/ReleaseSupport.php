@@ -187,6 +187,13 @@ final class ReleaseSupport
         $findings = [];
         $scanned = 0;
 
+        // Source mode answers "could this be committed?": files the repo's .gitignore already
+        // excludes (config.php, storage/*, .DS_Store …) cannot leak through git and are skipped.
+        // Release mode scans everything in the artifact.
+        $gitignore = $mode === 'source' && is_file($root . '/.gitignore')
+            ? (string) file_get_contents($root . '/.gitignore')
+            : '';
+
         $it = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
         );
@@ -201,6 +208,8 @@ final class ReleaseSupport
             if ($mode === 'source' && (
                 str_starts_with($rel, '.local-private/')
                 || str_starts_with($rel, 'dist/')
+                || str_starts_with($rel, '.git/')
+                || ($gitignore !== '' && self::matchesGitignore($gitignore, $rel))
             )) {
                 continue;
             }
@@ -426,8 +435,18 @@ final class ReleaseSupport
             'non_empty_indexnow_key_literal' => "/'indexnow_key'\\s*=>\\s*'[A-Za-z0-9_-]{16,}'/",
         ];
 
+        // Fake keys in tests may be marked line by line with "secret-scan: fixture". Only under
+        // tests/ and only in source mode: production code and release ZIPs get no exemptions.
+        $scanned = $content;
+        if ($mode === 'source' && str_starts_with($rel, 'tests/') && str_contains($content, 'secret-scan: fixture')) {
+            $scanned = implode("\n", array_filter(
+                explode("\n", $content),
+                static fn(string $line): bool => !str_contains($line, 'secret-scan: fixture'),
+            ));
+        }
+
         foreach ($contentRules as $rule => $pattern) {
-            if (preg_match($pattern, $content) === 1) {
+            if (preg_match($pattern, $scanned) === 1) {
                 $findings[] = [
                     'severity' => 'critical',
                     'rule' => $rule,

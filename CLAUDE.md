@@ -8,14 +8,15 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
   - Ekran görüntüleri için Chrome/Edge otomatik bulunur (`HB_CHROME_PATH` ile değiştirilebilir); tarayıcı yoksa atlanır.
 - Veritabanı güncellemesi: `php migrate.php` (önce yedek alır), `--status` yalnızca durumu gösterir
 - Yedek: `php backup.php create|list|verify <dosya>|restore <dosya> --yes`
-- MariaDB testi (isteğe bağlı): `HB_TEST_MYSQL_DSN="mysql:host=127.0.0.1;port=3306" HB_TEST_MYSQL_USER=… HB_TEST_MYSQL_PASS=… php tests/database/migrator_test.php`
+- MariaDB testi (CI'da MariaDB 10.11 ile her push'ta koşar): `HB_TEST_MYSQL_DSN="mysql:host=127.0.0.1;port=3306" HB_TEST_MYSQL_USER=… HB_TEST_MYSQL_PASS=… php tests/database/migrator_test.php`
 - Arayüz kontrolü: `php tools/ui/capture.php [--only=front|admin]` → `storage/test-output/ui/*.png` + `report.json` (360 px gerçek mobil, açık/koyu, taşma raporu). Arayüz değişikliğinden sonra çalıştır ve görüntülere bak.
 - Sağlık raporu: `php doctor.php` (canlıya çıkış / güncelleme sonrası)
 - Parola sıfırlama: `php user.php reset-password <kullanıcı>` (gizli giriş; parolayı asla komut argümanı yapma)
+- Sürüm etiketleri `vX.Y.Z` (açıklamalı), `App::VERSION` ile aynı commit'e konur.
 - Release: `php tools/build_clean_release.php` → `php tools/verify_release_zip.php`; uçtan uca prova `tests/release/rehearsal_test.php`
 - Canlıya çıkış ve güncelleme prosedürü: `deploy/CANLIYA-CIKIS.md`. Pakete giren her kök dosya `build/release-allowlist.json` içinde olmalı.
 - CSS/JS adresleri her zaman sürümlü: admin `$view->asset('/assets/x.css')`, tema `$asset('style.css')`.
-- Secret tarama: `php tools/secret_scan.php --target=. --mode=source`
+- Secret tarama: `php tools/secret_scan.php --target=. --mode=source` (`.gitignore`'daki dosyaları atlar; testlerdeki sahte anahtar satırı `// secret-scan: fixture` ile işaretlenir, yalnızca `tests/` altında geçerli)
 - Yerel sunucu: `php -S 127.0.0.1:8080 -t public public/index.php` (config: `config.php`, gitignore'lu)
 - Ortam: ServBay (PHP 8.4, MariaDB, nginx), SQLite `storage/database.sqlite`
 
@@ -80,4 +81,4 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 ## Bilinen açıklar (sıradaki aşamalar)
 - Admin ekranlarının çoğunun görsel tasarımı eski (yapı şablonda, tasarım yenilenmedi).
 - Bazı controller'larda hâlâ satır içi HTML (PostController, MediaController, Engagement…) ve `role->can…` kontrolleri var; dokunulduğunda şablona / `AuthorizationPolicy`'ye taşı.
-- MySQL/MariaDB yolu CI'da test edilmiyor (yalnızca SQLite).
+- MariaDB'de CI yalnızca migration'ları test eder; çalışma zamanı testleri SQLite ile koşar.

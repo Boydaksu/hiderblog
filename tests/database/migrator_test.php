@@ -39,7 +39,8 @@ $sqlite = static function (string $name) use ($tmpRoot): Database {
 $shape = static function (Database $db): array {
     $out = [];
     if ($db->driver === Core\Enums\DatabaseDriver::SQLITE) {
-        foreach ($db->fetchAll("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'") as $t) {
+        // posts_fts* is SQLite's FTS5 search index (MySQL uses a FULLTEXT key on posts instead).
+        foreach ($db->fetchAll("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'posts_fts%'") as $t) {
             $cols = array_map(static fn(array $c): string => (string) $c['name'], $db->fetchAll('PRAGMA table_info(' . $t['name'] . ')'));
             sort($cols);
             $out[(string) $t['name']] = $cols;
@@ -84,6 +85,8 @@ try {
     $second = $m->migrate();
     $assert('second_run_is_noop', $second['ok'] && $second['applied'] === []);
     $assert('fresh_status_clean', $m->status()['pending'] === [] && $m->status()['problems'] === []);
+    // 0010 calls Migrator::tableExists() on MySQL only; keep the helper covered on SQLite too.
+    $assert('migrator_table_exists_helper', $m->tableExists('affiliate_links') && !$m->tableExists('no_such_table'));
 
     // 2. Legacy database (created before the ledger, missing audit_logs.correlation_id)
     $legacy = $sqlite('legacy');
@@ -222,7 +225,20 @@ try {
             $myRes = $myM->migrate();
             $assert('mysql_fresh_install', $myRes['ok'] && $myM->status()['pending'] === [], json_encode($myRes) ?: '');
             $assert('mysql_second_run_noop', $myM->migrate()['applied'] === []);
-            $assert('mysql_shape_matches_sqlite', $shape($my) === $shape($fresh), json_encode(array_keys(array_diff_key($shape($my), $shape($fresh)))) ?: '');
+            $myShape = $shape($my);
+            $liteShape = $shape($fresh);
+            $shapeDiff = [
+                'only_mysql' => array_keys(array_diff_key($myShape, $liteShape)),
+                'only_sqlite' => array_keys(array_diff_key($liteShape, $myShape)),
+                'columns' => array_filter(array_map(
+                    static fn(string $t): array => array_merge(
+                        array_map(static fn(string $c): string => '+' . $c, array_diff($myShape[$t], $liteShape[$t])),
+                        array_map(static fn(string $c): string => '-' . $c, array_diff($liteShape[$t], $myShape[$t])),
+                    ),
+                    array_combine(array_keys(array_intersect_key($myShape, $liteShape)), array_keys(array_intersect_key($myShape, $liteShape))),
+                )),
+            ];
+            $assert('mysql_shape_matches_sqlite', $myShape === $liteShape, json_encode($shapeDiff) ?: '');
 
             $my->execute('DROP TABLE schema_migrations');
             $my->execute('DROP INDEX idx_audit_correlation ON audit_logs');

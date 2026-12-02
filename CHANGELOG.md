@@ -9,6 +9,10 @@
 - **Takvim saat dilimi:** ay sınırları ve günler sitenin saat dilimine göre (gece 00:00–03:00 yazıları artık önceki güne kaymıyor); saatler yerel gösteriliyor. Takvimdeki durum geçişi editör notunu sürüm kontrolü olmadan değiştiremiyor.
 - **Tepki işaretleri:** günlük `cleanup_reaction_flags` cron görevi eski işaret dosyalarını siliyor; işaret klasörü yazılamıyorsa tepki sayılmıyor (önceden sınırsız oy verilebiliyordu).
 - **E-posta:** PHP `mail()` yedeğinde Türkçe konu ve gönderen adı RFC 2047 ile kodlanıyor, `MIME-Version` başlığı ekleniyor.
+- **MariaDB/MySQL'de `0010` migration'ı çöküyordu** (`Migrator::tableExists()` yoktu): v2.3.0'a güncellenen MariaDB siteleri `php migrate.php`'de hata alıyordu. Metot eklendi; MariaDB 10.11'de tüm migration'lar, ön yüz, arama, admin ekranları ve yedek al/geri yükle denendi.
+- **CI:** MariaDB 10.11 servisiyle migration testi ve kaynak secret taraması eklendi.
+- **Secret tarama:** kaynak modu `.gitignore`'daki dosyaları (yerel `config.php`, `storage/`, `.DS_Store`) atlıyor; testlerdeki sahte anahtarlar `secret-scan: fixture` ile işaretlendi. `php tools/secret_scan.php --mode=source` artık temiz.
+- Eksik sürüm etiketleri eklendi: `v1.2.0` … `v2.3.0`.
 
 ## 2.3.0 (2026-12-02)
 

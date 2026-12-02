@@ -10,6 +10,19 @@ jobs:
   test-and-release:
     runs-on: ubuntu-latest
 
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: hbtest
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,6 +42,9 @@ jobs:
       - name: Check JavaScript syntax
         run: npm run lint:js
 
+      - name: Secret scan (source)
+        run: php tools/secret_scan.php --target=. --mode=source
+
       - name: Run PHP lint and asset manifest checks
         run: php tools/test_runner.php --only=lint
 
@@ -39,3 +55,10 @@ jobs:
 
       - name: Run full unified test suite
         run: php tools/test_runner.php --json
+
+      - name: Run migrations against MariaDB 10.11
+        env:
+          HB_TEST_MYSQL_DSN: "mysql:host=127.0.0.1;port=3306"
+          HB_TEST_MYSQL_USER: root
+          HB_TEST_MYSQL_PASS: hbtest
+        run: php tests/database/migrator_test.php

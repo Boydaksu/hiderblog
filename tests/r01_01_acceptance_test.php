@@ -122,7 +122,7 @@ try {
         'seo' => [
             'markdown_endpoint' => true,
             'llms_txt' => true,
-            'indexnow_key' => 'testindexnowkey12345',
+            'indexnow_key' => 'testindexnowkey12345', // secret-scan: fixture (sahte test anahtarı)
         ],
     ], true) . ";\n";
     file_put_contents($tmpDir . '/config.php', $configPhp);

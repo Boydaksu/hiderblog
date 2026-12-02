@@ -200,6 +200,22 @@ final class Migrator
         }
     }
 
+    public function tableExists(string $table): bool
+    {
+        $this->assertIdentifier($table);
+        if ($this->isSqlite()) {
+            return $this->db->fetchColumn(
+                "SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND name = ? LIMIT 1",
+                [$table],
+            ) !== false;
+        }
+
+        return $this->db->fetchColumn(
+            'SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ? LIMIT 1',
+            [$table],
+        ) !== false;
+    }
+
     public function columnExists(string $table, string $column): bool
     {
         $this->assertIdentifier($table);
