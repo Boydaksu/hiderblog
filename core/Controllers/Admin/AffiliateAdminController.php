@@ -92,6 +92,7 @@ final class AffiliateAdminController
             $newTabChecked = $settings['affiliate_open_new_tab'] ? ' checked' : '';
             $autoCloakChecked = $settings['affiliate_auto_cloak_urls'] ? ' checked' : '';
             $ignoreBotsChecked = $settings['affiliate_ignore_bots'] ? ' checked' : '';
+            $disclosureChecked = !empty($settings['affiliate_disclosure_enabled']) ? ' checked' : '';
 
             $codeOptions = '';
             foreach (AffiliateRedirectCode::cases() as $code) {
@@ -99,7 +100,7 @@ final class AffiliateAdminController
                 $codeOptions .= sprintf('<option value="%d"%s>%s</option>', $code->value, $sel, $e($code->label()));
             }
 
-            $settingsCard = $this->view->template('affiliate/index-settings-card', compact('autoCloakChecked', 'baseUrl', 'codeOptions', 'csrf', 'enabledChecked', 'ignoreBotsChecked', 'newTabChecked', 'prefix', 'settings'));
+            $settingsCard = $this->view->template('affiliate/index-settings-card', compact('autoCloakChecked', 'baseUrl', 'codeOptions', 'csrf', 'disclosureChecked', 'enabledChecked', 'ignoreBotsChecked', 'newTabChecked', 'prefix', 'settings'));
         } else {
             $settingsCard = $this->view->template('affiliate/index-settings-card-2', compact('prefix'));
         }
@@ -262,6 +263,8 @@ JS);
                 'affiliate_open_new_tab' => $request->input('affiliate_open_new_tab') ? '1' : '0',
                 'affiliate_auto_cloak_urls' => $request->input('affiliate_auto_cloak_urls') ? '1' : '0',
                 'affiliate_ignore_bots' => $request->input('affiliate_ignore_bots') ? '1' : '0',
+                'affiliate_disclosure_enabled' => $request->input('affiliate_disclosure_enabled') ? '1' : '0',
+                'affiliate_disclosure_text' => (string) ($request->input('affiliate_disclosure_text') ?? ''),
             ]);
 
             $user = $this->auth->user();
@@ -277,6 +280,49 @@ JS);
                 return Response::json(['ok' => false, 'error' => $e->getMessage()], HttpStatus::UNPROCESSABLE_ENTITY);
             }
             $this->session->flash('error', $e->getMessage());
+        }
+
+        return Response::redirect($this->config->adminPath . '/affiliate', HttpStatus::SEE_OTHER);
+    }
+
+    public function export(Request $request): Response
+    {
+        $csv = $this->affiliate->exportCsv();
+        $user = $this->auth->user();
+        $this->auth->recordAudit($user?->id, 'affiliate.export', 'affiliate', null, [], $request->ip);
+
+        return new Response(
+            body: $csv,
+            status: HttpStatus::OK,
+            headers: [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="affiliate-links.csv"',
+                'Cache-Control' => 'no-store, private',
+            ],
+        );
+    }
+
+    public function checkHealth(Request $request): Response
+    {
+        $report = $this->affiliate->checkTargetsHealth(25);
+        $user = $this->auth->user();
+        $this->auth->recordAudit($user?->id, 'affiliate.health_check', 'affiliate', null, [
+            'checked' => $report['checked'],
+            'broken' => count($report['broken']),
+            'blocked' => $report['blocked'],
+        ], $request->ip);
+
+        if ($request->wantsJson) {
+            return Response::json($report, !empty($report['blocked']) ? HttpStatus::SERVICE_UNAVAILABLE : HttpStatus::OK);
+        }
+
+        if (!empty($report['blocked'])) {
+            $this->session->flash('error', 'Dış ağ güvenlik kilidi (allow_outbound_http) kapalı olduğu için hedef URL taraması duraklatıldı.');
+        } elseif ($report['broken'] === []) {
+            $this->session->flash('success', sprintf('%d affiliate hedefi tarandı, kırık link bulunmadı.', $report['checked']));
+        } else {
+            $brokenSlugs = array_map(static fn(array $b): string => $b['slug'] . ' (' . $b['error'] . ')', array_slice($report['broken'], 0, 5));
+            $this->session->flash('error', sprintf('%d hedeften %d kırık bulundu: %s', $report['checked'], count($report['broken']), implode(', ', $brokenSlugs)));
         }
 
         return Response::redirect($this->config->adminPath . '/affiliate', HttpStatus::SEE_OTHER);

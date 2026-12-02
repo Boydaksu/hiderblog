@@ -124,6 +124,14 @@ declare(strict_types=1);
 <input type="checkbox" name="ads_on_pages" value="1"<?= $onPagesChecked ?>>
 <span>Statik sayfalarda (<code>page</code>) da içerik içi reklam göster</span>
 </label>
+<div class="field">
+<label for="ads-excluded-slugs">Hariç Tutulan Yazı / Kategori Slug'ları (virgül veya satırla)</label>
+<textarea id="ads-excluded-slugs" name="ads_excluded_slugs" rows="2" maxlength="2000" placeholder="sponsorlu-yazi, duyurular"><?= $e((string) ($settings['ads_excluded_slugs'] ?? '')) ?></textarea>
+</div>
+<div class="field">
+<label for="ads-head-code">AdSense Auto-Ads / <code>&lt;head&gt;</code> Reklam Kodu</label>
+<textarea id="ads-head-code" name="ads_head_code" rows="3" maxlength="10000" style="font-family:var(--font-mono);font-size:.82rem" placeholder="&lt;script async src=&quot;...&quot;&gt;&lt;/script&gt;"><?= $e((string) ($settings['ads_head_code'] ?? '')) ?></textarea>
+</div>
 <button type="submit" class="btn btn-primary">Reklam Ayarlarını Kaydet</button>
 </form>
 </article>

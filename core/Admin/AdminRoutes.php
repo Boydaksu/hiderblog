@@ -13,6 +13,7 @@ use Core\Controllers\Admin\ApiAdminController;
 use Core\Controllers\Admin\AuditAdminController;
 use Core\Controllers\Admin\AuthController;
 use Core\Controllers\Admin\BackupAdminController;
+use Core\Controllers\Admin\CalendarAdminController;
 use Core\Controllers\Admin\CommandPaletteController;
 use Core\Controllers\Admin\ContactAdminController;
 use Core\Controllers\Admin\CronAdminController;
@@ -115,6 +116,10 @@ final class AdminRoutes
             $r->get('/pages/{id:\d+}/revisions/{revId:\d+}/diff', [PostController::class, 'diffRevision'], 'pages.revisions.diff', $authMiddleware);
             $r->post('/pages/{id:\d+}/revisions/{revId:\d+}/restore', [PostController::class, 'restoreRevision'], 'pages.revisions.restore', $authMiddleware);
             $r->post('/pages/{id:\d+}/autosave', [PostController::class, 'autosave'], 'pages.autosave', $authMiddleware);
+
+            // Editorial Calendar & One-Click Review Approval
+            $r->get('/calendar', [CalendarAdminController::class, 'index'], 'calendar.index', $authMiddleware);
+            $r->post('/calendar/posts/{id:\d+}/status', [CalendarAdminController::class, 'transitionStatus'], 'calendar.status', $editorMiddleware);
 
             // Hybrid Editor server-side preview + Zero-JS TOC & Smart Internal Links
             $r->post('/editor/preview', [PostController::class, 'preview'], 'editor.preview', $authMiddleware);
@@ -242,6 +247,8 @@ final class AdminRoutes
             // Affiliate Link Cloaking (/go/) & Click Tracking (Editor/Admin; settings Admin-only)
             if ($modules->enabled('affiliate')) {
                 $r->get('/affiliate', [AffiliateAdminController::class, 'index'], 'affiliate.index', $editorMiddleware);
+                $r->get('/affiliate/export', [AffiliateAdminController::class, 'export'], 'affiliate.export', $editorMiddleware);
+                $r->post('/affiliate/check-health', [AffiliateAdminController::class, 'checkHealth'], 'affiliate.check_health', $editorMiddleware);
                 $r->post('/affiliate', [AffiliateAdminController::class, 'store'], 'affiliate.store', $editorMiddleware);
                 $r->post('/affiliate/settings', [AffiliateAdminController::class, 'saveSettings'], 'affiliate.settings', $adminOnlyMiddleware);
                 $r->post('/affiliate/{id:\d+}', [AffiliateAdminController::class, 'update'], 'affiliate.update', $editorMiddleware);
@@ -275,6 +282,7 @@ final class AdminRoutes
             if ($modules->enabled('newsletter')) {
                 $r->get('/newsletter', [NewsletterAdminController::class, 'index'], 'newsletter.index', $editorMiddleware);
                 $r->post('/newsletter/campaign', [NewsletterAdminController::class, 'enqueueCampaign'], 'newsletter.campaign', $editorMiddleware);
+                $r->post('/newsletter/digest', [NewsletterAdminController::class, 'enqueueDigest'], 'newsletter.digest', $editorMiddleware);
                 $r->post('/newsletter/process', [NewsletterAdminController::class, 'processBatch'], 'newsletter.process', $editorMiddleware);
                 $r->post('/newsletter/retry-failed', [NewsletterAdminController::class, 'retryFailed'], 'newsletter.retry', $editorMiddleware);
                 $r->post('/newsletter/purge-sent', [NewsletterAdminController::class, 'purgeSent'], 'newsletter.purge', $editorMiddleware);

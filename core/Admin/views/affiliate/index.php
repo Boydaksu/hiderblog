@@ -64,7 +64,7 @@ declare(strict_types=1);
 </div>
 <div class="field">
 <label for="aff-target">Hedef Affiliate URL (<code>https://...</code>)</label>
-<input id="aff-target" name="target_url" type="url" maxlength="500" value="<?= $e($targetVal) ?>" placeholder="https://partner.example.com/?ref=hiderblog" required>
+<input id="aff-target" name="target_url" type="url" maxlength="2000" value="<?= $e($targetVal) ?>" placeholder="https://partner.example.com/?ref=hiderblog" required>
 </div>
 <button type="submit" class="btn btn-primary"><?= $e($submitLabel) ?></button>
 </form>
@@ -76,6 +76,12 @@ declare(strict_types=1);
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Affiliate Linkleri (<?= $listing['total'] ?>)</h2>
+<div class="row-actions" style="flex-wrap:wrap">
+<a href="<?= $e($baseUrl . '/export') ?>" class="btn btn-ghost btn-sm">CSV İndir</a>
+<form method="post" action="<?= $e($baseUrl . '/check-health') ?>" style="margin:0">
+<input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+<button type="submit" class="btn btn-ghost btn-sm">Kırık Hedefleri Tara</button>
+</form>
 <form method="get" action="<?= $e($baseUrl) ?>" class="row-actions" style="margin:0">
 <input type="search" name="q" value="<?= $e($search) ?>" placeholder="Slug veya hedef URL ara..." style="width:210px;padding:.35rem .6rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg)">
 <select name="sort" aria-label="Sıralama" style="padding:.35rem .6rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg)">
@@ -85,6 +91,7 @@ declare(strict_types=1);
 </select>
 <button type="submit" class="btn btn-ghost btn-sm">Filtrele</button>
 </form>
+</div>
 </div>
 <?= $tableHtml ?>
 <?= $paginationHtml ?>

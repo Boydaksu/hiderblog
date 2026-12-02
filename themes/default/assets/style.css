@@ -2173,3 +2173,14 @@ img {
     color: #d6d0c4;
     text-align: center;
 }
+
+.hb-affiliate-disclosure {
+    margin: 0 0 1.4rem;
+    padding: 0.75rem 1rem;
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1.5;
+}

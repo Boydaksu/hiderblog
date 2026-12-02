@@ -11,6 +11,8 @@ use Core\Database;
 use Core\Event;
 use Core\Request;
 use Core\Response;
+use Core\Security\SafeHttpClient;
+use Core\Security\SafetyFlags;
 use Core\Support\Slugger;
 use InvalidArgumentException;
 use Throwable;
@@ -45,6 +47,8 @@ final class AffiliateManager
         'affiliate_open_new_tab' => '1',
         'affiliate_auto_cloak_urls' => '0',
         'affiliate_ignore_bots' => '1',
+        'affiliate_disclosure_enabled' => '0',
+        'affiliate_disclosure_text' => 'Bu yazıda satış ortaklığı (affiliate) bağlantıları bulunabilir; ek ücret ödemeden sitemize destek olabilirsiniz.',
     ];
 
     /** @var array<string, string>|null */
@@ -84,6 +88,14 @@ final class AffiliateManager
 
     public bool $ignoreBots {
         get => $this->setting('affiliate_ignore_bots', '1') === '1';
+    }
+
+    public bool $disclosureEnabled {
+        get => $this->setting('affiliate_disclosure_enabled', '0') === '1';
+    }
+
+    public string $disclosureText {
+        get => trim($this->setting('affiliate_disclosure_text', self::DEFAULT_SETTINGS['affiliate_disclosure_text']));
     }
 
     public string $siteUrl {
@@ -375,7 +387,7 @@ final class AffiliateManager
         $siteHost = strtolower((string) (parse_url($this->siteUrl, PHP_URL_HOST) ?: ''));
         $targetMap = $this->autoCloakUrls ? $this->loadTargetUrlMap() : [];
 
-        return $this->enhancer->enhance(
+        $out = $this->enhancer->enhance(
             html: $html,
             prefix: $this->prefix,
             siteHost: $siteHost,
@@ -383,6 +395,144 @@ final class AffiliateManager
             autoCloakUrls: $this->autoCloakUrls,
             targetUrlToSlug: $targetMap,
         );
+
+        if (
+            $this->disclosureEnabled
+            && $this->disclosureText !== ''
+            && !str_contains($out, 'hb-affiliate-disclosure')
+            && (str_contains($out, 'rel="sponsored') || str_contains($out, '/' . $this->prefix . '/'))
+        ) {
+            $box = '<aside class="hb-affiliate-disclosure" role="note">'
+                . Response::escape($this->disclosureText)
+                . "</aside>\n";
+            $out = $box . $out;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Exports all affiliate links as a formula-injection-safe RFC 4180 CSV string.
+     */
+    public function exportCsv(): string
+    {
+        $handle = fopen('php://temp', 'r+b');
+        if ($handle === false) {
+            return '';
+        }
+
+        fwrite($handle, "\xEF\xBB\xBF");
+        fputcsv($handle, ['id', 'slug', 'cloaked_url', 'target_url', 'clicks', 'created_at'], ',', '"', '\\');
+
+        $neutralize = static function (string $val): string {
+            if ($val !== '' && in_array($val[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                return "'" . $val;
+            }
+
+            return $val;
+        };
+
+        $siteUrl = $this->siteUrl;
+        foreach ($this->all() as $link) {
+            fputcsv($handle, [
+                (string) $link->id,
+                $neutralize($link->slug),
+                $neutralize($link->fullCloakedUrl($siteUrl)),
+                $neutralize($link->targetUrl),
+                (string) $link->clicks,
+                $neutralize($link->createdAt),
+            ], ',', '"', '\\');
+        }
+
+        rewind($handle);
+        $csv = (string) stream_get_contents($handle);
+        fclose($handle);
+
+        return $csv;
+    }
+
+    /**
+     * Checks affiliate target URLs via HEAD (falling back to GET on 405/501) using SafeHttpClient.
+     *
+     * @param ?callable(string): array{status?: int, error?: ?string} $httpTransport
+     * @return array{ok: bool, blocked: bool, checked: int, healthy: int, broken: list<array{id: int, slug: string, target_url: string, status: int, error: string}>}
+     */
+    public function checkTargetsHealth(int $limit = 25, ?callable $httpTransport = null): array
+    {
+        if ($httpTransport === null && !SafetyFlags::fromConfig($this->config)->outboundHttpAllowed()) {
+            return [
+                'ok' => false,
+                'blocked' => true,
+                'checked' => 0,
+                'healthy' => 0,
+                'broken' => [],
+            ];
+        }
+
+        $links = array_slice($this->all(), 0, max(1, min(100, $limit)));
+        $client = $httpTransport === null ? new SafeHttpClient($this->config) : null;
+        $checked = 0;
+        $healthy = 0;
+        $broken = [];
+
+        foreach ($links as $link) {
+            $checked++;
+            $status = 0;
+            $err = '';
+
+            if ($httpTransport !== null) {
+                try {
+                    $res = $httpTransport($link->targetUrl);
+                    $status = (int) ($res['status'] ?? 0);
+                    $err = trim((string) ($res['error'] ?? ''));
+                } catch (Throwable $t) {
+                    $err = $t->getMessage();
+                }
+            } else {
+                try {
+                    assert($client instanceof SafeHttpClient);
+                    $res = $client->request([
+                        'url' => $link->targetUrl,
+                        'method' => 'HEAD',
+                        'timeout' => 5,
+                        'max_redirects' => 2,
+                    ]);
+                    $status = $res->statusCode;
+                    if ($status === 405 || $status === 501) {
+                        $resGet = $client->request([
+                            'url' => $link->targetUrl,
+                            'method' => 'GET',
+                            'timeout' => 5,
+                            'max_bytes' => 32768,
+                            'max_redirects' => 2,
+                        ]);
+                        $status = $resGet->statusCode;
+                    }
+                } catch (Throwable $t) {
+                    $err = $t->getMessage();
+                }
+            }
+
+            if ($err === '' && $status >= 200 && $status < 400) {
+                $healthy++;
+            } else {
+                $broken[] = [
+                    'id' => $link->id,
+                    'slug' => $link->slug,
+                    'target_url' => $link->targetUrl,
+                    'status' => $status,
+                    'error' => $err !== '' ? $err : ($status > 0 ? 'HTTP ' . $status : 'Bağlantı başarısız'),
+                ];
+            }
+        }
+
+        return [
+            'ok' => true,
+            'blocked' => false,
+            'checked' => $checked,
+            'healthy' => $healthy,
+            'broken' => $broken,
+        ];
     }
 
     // ========================================================================
@@ -415,6 +565,8 @@ final class AffiliateManager
             'affiliate_open_new_tab' => $this->openNewTab,
             'affiliate_auto_cloak_urls' => $this->autoCloakUrls,
             'affiliate_ignore_bots' => $this->ignoreBots,
+            'affiliate_disclosure_enabled' => $this->disclosureEnabled,
+            'affiliate_disclosure_text' => $this->disclosureText,
         ];
     }
 
@@ -429,6 +581,8 @@ final class AffiliateManager
         $openNewTab = !empty($input['affiliate_open_new_tab']) && (string) $input['affiliate_open_new_tab'] !== '0' ? '1' : '0';
         $autoCloak = !empty($input['affiliate_auto_cloak_urls']) && (string) $input['affiliate_auto_cloak_urls'] !== '0' ? '1' : '0';
         $ignoreBots = !empty($input['affiliate_ignore_bots']) && (string) $input['affiliate_ignore_bots'] !== '0' ? '1' : '0';
+        $disclosureEnabled = !empty($input['affiliate_disclosure_enabled']) && (string) $input['affiliate_disclosure_enabled'] !== '0' ? '1' : '0';
+        $disclosureText = mb_substr(trim((string) ($input['affiliate_disclosure_text'] ?? $this->disclosureText)), 0, 500);
 
         $pairs = [
             'affiliate_enabled' => $enabled,
@@ -437,6 +591,8 @@ final class AffiliateManager
             'affiliate_open_new_tab' => $openNewTab,
             'affiliate_auto_cloak_urls' => $autoCloak,
             'affiliate_ignore_bots' => $ignoreBots,
+            'affiliate_disclosure_enabled' => $disclosureEnabled,
+            'affiliate_disclosure_text' => $disclosureText !== '' ? $disclosureText : self::DEFAULT_SETTINGS['affiliate_disclosure_text'],
         ];
 
         foreach ($pairs as $key => $value) {
@@ -528,8 +684,8 @@ final class AffiliateManager
             throw new InvalidArgumentException('Hedef URL boş olamaz.');
         }
 
-        if (mb_strlen($cleaned) > 500) {
-            throw new InvalidArgumentException('Hedef URL en fazla 500 karakter olabilir.');
+        if (mb_strlen($cleaned) > 2000) {
+            throw new InvalidArgumentException('Hedef URL en fazla 2000 karakter olabilir.');
         }
 
         if (filter_var($cleaned, FILTER_VALIDATE_URL) === false) {

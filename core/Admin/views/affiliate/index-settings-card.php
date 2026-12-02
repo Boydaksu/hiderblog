@@ -10,6 +10,7 @@ declare(strict_types=1);
  * @var mixed $baseUrl
  * @var mixed $codeOptions
  * @var mixed $csrf
+ * @var mixed $disclosureChecked
  * @var mixed $enabledChecked
  * @var mixed $ignoreBotsChecked
  * @var mixed $newTabChecked
@@ -50,6 +51,14 @@ declare(strict_types=1);
 <input type="checkbox" name="affiliate_ignore_bots" value="1"<?= $ignoreBotsChecked ?>>
 <span>Arama / AI bot ziyaretlerini tıklama sayacından hariç tut</span>
 </label>
+<label class="checkbox-item">
+<input type="checkbox" name="affiliate_disclosure_enabled" value="1"<?= $disclosureChecked ?? '' ?>>
+<span>Affiliate bağlantısı içeren yazıların başına yasal bilgilendirme kutusu ekle</span>
+</label>
+<div class="field">
+<label for="aff-disclosure-text">Bilgilendirme Kutusu Metni</label>
+<textarea id="aff-disclosure-text" name="affiliate_disclosure_text" rows="2" maxlength="500"><?= $e((string) ($settings['affiliate_disclosure_text'] ?? '')) ?></textarea>
+</div>
 <button type="submit" class="btn btn-primary">Affiliate Ayarlarını Kaydet</button>
 </form>
 </article>

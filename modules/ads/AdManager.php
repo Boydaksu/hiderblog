@@ -37,6 +37,8 @@ final class AdManager
         'ads_delivery_mode' => self::DELIVERY_RESPONSIVE,
         'ads_on_pages' => '0',
         'ads_min_paragraphs' => '1',
+        'ads_excluded_slugs' => '',
+        'ads_head_code' => '',
     ];
 
     /** @var array<string, string>|null */
@@ -71,6 +73,53 @@ final class AdManager
 
     public int $minParagraphs {
         get => max(1, min(50, (int) $this->setting('ads_min_paragraphs', '1')));
+    }
+
+    /** @var list<string> */
+    public array $excludedSlugs {
+        get {
+            $raw = trim($this->setting('ads_excluded_slugs', ''));
+            if ($raw === '') {
+                return [];
+            }
+            $parts = preg_split('/[\s,;]+/', strtolower($raw)) ?: [];
+
+            return array_values(array_unique(array_filter(
+                array_map(static fn(string $s): string => trim($s, " \t\n\r/"), $parts),
+                static fn(string $s): bool => $s !== '',
+            )));
+        }
+    }
+
+    public string $headCode {
+        get => trim($this->setting('ads_head_code', ''));
+    }
+
+    /**
+     * Checks whether ads should be suppressed on a given post/page slug or category slug list.
+     *
+     * @param list<string> $categorySlugs
+     */
+    public function isExcluded(string $postSlug = '', array $categorySlugs = []): bool
+    {
+        $excluded = $this->excludedSlugs;
+        if ($excluded === []) {
+            return false;
+        }
+
+        $normPost = strtolower(trim($postSlug, " \t\n\r/"));
+        if ($normPost !== '' && in_array($normPost, $excluded, true)) {
+            return true;
+        }
+
+        foreach ($categorySlugs as $catSlug) {
+            $normCat = strtolower(trim((string) $catSlug, " \t\n\r/"));
+            if ($normCat !== '' && in_array($normCat, $excluded, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function __construct(
@@ -309,6 +358,8 @@ final class AdManager
             'ads_delivery_mode' => $this->deliveryMode,
             'ads_on_pages' => $this->showOnPages,
             'ads_min_paragraphs' => $this->minParagraphs,
+            'ads_excluded_slugs' => $this->setting('ads_excluded_slugs', ''),
+            'ads_head_code' => $this->headCode,
         ];
     }
 
@@ -327,6 +378,8 @@ final class AdManager
             : self::DELIVERY_SERVER;
         $onPages = !empty($input['ads_on_pages']) && (string) $input['ads_on_pages'] !== '0' ? '1' : '0';
         $minParagraphs = (string) max(1, min(50, (int) ($input['ads_min_paragraphs'] ?? 1)));
+        $excludedSlugs = mb_substr(trim((string) ($input['ads_excluded_slugs'] ?? '')), 0, 2000);
+        $headCode = mb_substr(trim((string) ($input['ads_head_code'] ?? '')), 0, 10000);
 
         $pairs = [
             'ads_enabled' => $enabled,
@@ -334,6 +387,8 @@ final class AdManager
             'ads_delivery_mode' => $mode,
             'ads_on_pages' => $onPages,
             'ads_min_paragraphs' => $minParagraphs,
+            'ads_excluded_slugs' => $excludedSlugs,
+            'ads_head_code' => $headCode,
         ];
 
         foreach ($pairs as $key => $value) {
@@ -584,6 +639,13 @@ final class AdManager
                 return $html;
             }
 
+            $postSlug = (string) ($context['post_slug'] ?? '');
+            /** @var list<string> $catSlugs */
+            $catSlugs = is_array($context['category_slugs'] ?? null) ? $context['category_slugs'] : [];
+            if ($this->isExcluded($postSlug, $catSlugs)) {
+                return $html;
+            }
+
             $device = $context['device'] ?? null;
             if (is_string($device)) {
                 $device = AdDevice::fromString($device);
@@ -596,6 +658,15 @@ final class AdManager
             $postType = is_string($context['post_type'] ?? null) ? $context['post_type'] : 'post';
 
             return $this->injectContentAds($html, $device, $postType);
+        }, priority: 20);
+
+        Event::filter('theme.head', function (mixed $headHtml): string {
+            $base = is_string($headHtml) ? $headHtml : '';
+            if (!$this->isEnabled || $this->headCode === '') {
+                return $base;
+            }
+
+            return $base . "\n" . $this->headCode;
         }, priority: 20);
 
         $purgePages = static function () use ($app): void {

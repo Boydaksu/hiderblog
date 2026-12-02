@@ -8,6 +8,7 @@ declare(strict_types=1);
  * @var callable(mixed): string $e
  * @var mixed $baseUrl
  * @var mixed $csrf
+ * @var mixed $digestChecked
  * @var mixed $driverOptions
  * @var mixed $enabledChecked
  * @var mixed $encOptions
@@ -56,6 +57,14 @@ declare(strict_types=1);
 <div class="field"><label for="nl-ses-reg">Amazon SES Bölgesi</label><input id="nl-ses-reg" name="nl_ses_region" type="text" value="<?= $e((string) $s['nl_ses_region']) ?>" placeholder="eu-central-1"></div>
 <div class="field"><label for="nl-ses-ak">SES Access Key ID</label><input id="nl-ses-ak" name="nl_ses_access_key" type="text" value="<?= $e((string) $s['nl_ses_access_key']) ?>" autocomplete="off"></div>
 <div class="field"><label for="nl-ses-sk">SES Secret Access Key (<?= $e(!empty($s['has_ses_secret_key']) ? 'Kayıtlı' : 'Girilmedi') ?>)</label><input id="nl-ses-sk" name="nl_ses_secret_key" type="password" placeholder="Değiştirmek için girin" autocomplete="new-password"></div>
+</div>
+</div>
+<div class="card stack-sm" style="background:var(--bg)">
+<strong>Otomatik Haftalık E-Bülten Özeti (Autopilot)</strong>
+<label class="checkbox-item"><input type="checkbox" name="nl_digest_enabled" value="1"<?= $digestChecked ?? '' ?>><span>Cron aracılığıyla yeni yazılardan otomatik bülten özeti kuyruğa ekle</span></label>
+<div class="grid-2">
+<div class="field"><label for="nl-digest-days">Dönem (Gün: 1–30)</label><input id="nl-digest-days" name="nl_digest_days" type="number" min="1" max="30" value="<?= $e((string) ($s['nl_digest_days'] ?? 7)) ?>"></div>
+<div class="field"><label for="nl-digest-subject">Özet Konu Başlığı</label><input id="nl-digest-subject" name="nl_digest_subject" type="text" maxlength="180" value="<?= $e((string) ($s['nl_digest_subject'] ?? 'Haftalık Yeni Yazılar Özeti')) ?>"></div>
 </div>
 </div>
 <div><button type="submit" class="btn btn-primary">E-Bülten &amp; Sürücü Ayarlarını Kaydet</button></div>

@@ -147,6 +147,31 @@ final class Cron
                     ];
                 },
             );
+
+            $this->registerJob(
+                name: 'weekly_newsletter_digest',
+                label: 'Haftalık E-Bülten Özeti Oluştur',
+                description: 'Ayarlanan gün aralığındaki yeni yazılardan otomatik haftalık e-bülten özeti hazırlar ve kuyruğa ekler.',
+                intervalSeconds: 86400,
+                handler: static function (int $nowTs) use ($app): array {
+                    /** @var NewsletterManager $nl */
+                    $nl = $app->make(NewsletterManager::class);
+                    $res = $nl->enqueueWeeklyDigest($nowTs, false);
+
+                    $summary = match ($res['skipped']) {
+                        'disabled' => 'Otomatik haftalık özet kapalı',
+                        'not_due' => 'Henüz gönderim periyodu dolmadı',
+                        'no_posts' => 'Dönem içinde yeni yayınlanmış yazı yok',
+                        'no_subscribers' => 'Aktif abone olmadığı için özet atlandı',
+                        default => sprintf('%d yazı derlendi, %d abone kuyruğa eklendi', $res['posts_count'], $res['queued']),
+                    };
+
+                    return [
+                        'summary' => $summary,
+                        'digest' => $res,
+                    ];
+                },
+            );
         }
 
         $this->registerJob(

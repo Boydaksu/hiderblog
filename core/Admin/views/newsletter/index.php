@@ -71,6 +71,10 @@ declare(strict_types=1);
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-primary" style="width:100%">Bekleyen Partiyi Şimdi İşle (Maks. <?= $stats['batch_size'] ?>)</button>
 </form>
+<form method="post" action="<?= $e($baseUrl . '/digest') ?>" style="margin:0">
+<input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+<button type="submit" class="btn btn-ghost btn-sm" style="width:100%">Haftalık Özeti Kuyruğa Ekle (Son <?= (int) ($settings['nl_digest_days'] ?? 7) ?> gün)</button>
+</form>
 <div class="row-actions">
 <form method="post" action="<?= $e($baseUrl . '/retry-failed') ?>" style="margin:0;flex:1">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">

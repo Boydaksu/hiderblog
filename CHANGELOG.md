@@ -1,5 +1,15 @@
 # Değişiklik Günlüğü
 
+## 2.3.0 (2026-12-02)
+
+Gelir Optimizasyonu, Editoryal Takvim & Haftalık E-Bülten Özeti:
+
+- **Migration `0010_affiliate_and_editorial`:** `posts.editorial_note` (dahili yazar/editör inceleme notu) sütunu eklendi ve MySQL üzerinde `affiliate_links.target_url` uzunluk sınırı `2048` karaktere genişletildi.
+- **Reklam Yöneticisi (`ads`):** `ads_excluded_slugs` ile belirli yazı ve kategori sayfalarında içerik içi + kenar reklamlarını hariç tutma ve `ads_head_code` ile `theme.head` üzerinden Auto-Ads/doğrulama kodu enjeksiyonu eklendi.
+- **Affiliate Tamamlayıcısı (`affiliate`):** Hedef URL sınırı `2000` karaktere çıkarıldı, yazı başı otomatik yasal bilgilendirme kutusu (`affiliate_disclosure_*` + `.hb-affiliate-disclosure`), formül enjeksiyonu korumalı CSV dışa aktarma (`GET /affiliate/export`) ve `SafeHttpClient` tabanlı kırık hedef URL tarayıcısı (`POST /affiliate/check-health`) eklendi.
+- **Editoryal Yayın Takvimi (`/calendar`):** `CalendarAdminController` ile aylık zaman çizelgesi, inceleme bekleyen yazılar kuyruğu, tek tıkla yayınlama/taslağa alma (`PublicationService`) ve yalnızca panel içi görünen dahili `editorial_note` desteği eklendi.
+- **Haftalık E-Bülten Özeti (`newsletter` Autopilot):** `NewsletterManager::buildWeeklyDigest()` / `enqueueWeeklyDigest()`, `POST /newsletter/digest` ve günlük `weekly_newsletter_digest` cron görevi eklendi (kilitli yazıları hariç tutar, periyot dolmadan mükerrer kuyruğa eklemez).
+
 ## 2.2.0 (2026-12-02)
 
 Teknik Blog & Zengin İçerik Paketi (`code_embeds` varsayılan açık modül):

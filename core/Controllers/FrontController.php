@@ -241,6 +241,17 @@ final class FrontController
         $tocTitle = $lang === 'en' ? 'Table of Contents' : 'İçindekiler';
         $visitorDevice = $this->ads->detectDevice($request);
         $postType = (string) ($post['type'] ?? 'post');
+        $postSlug = (string) ($post['slug'] ?? '');
+        $categorySlugs = [];
+        $primaryCat = null;
+        foreach (($post['taxonomies'] ?? []) as $t) {
+            if (($t['type'] ?? '') === TaxonomyType::CATEGORY->value) {
+                $primaryCat ??= $t;
+                if (!empty($t['slug'])) {
+                    $categorySlugs[] = strtolower((string) $t['slug']);
+                }
+            }
+        }
 
         $rendered = $this->renderer->render(
             (string) ($post['content'] ?? ''),
@@ -253,6 +264,8 @@ final class FrontController
                     'inject_ads' => $hasAccess,
                     'post_id' => $postId,
                     'post_type' => $postType,
+                    'post_slug' => $postSlug,
+                    'category_slugs' => $categorySlugs,
                     'lang' => $lang,
                     'device' => $visitorDevice,
                     'page_url' => $request->path,
@@ -282,21 +295,15 @@ final class FrontController
                 );
             }
         }
-        $sidebarAdsHtml = $this->sidebarAds($visitorDevice);
+        $sidebarAdsHtml = $this->ads->isExcluded($postSlug, $categorySlugs)
+            ? ''
+            : $this->sidebarAds($visitorDevice);
 
         $featuredId = (int) ($post['featured_image_id'] ?? 0);
         $featuredMedia = $featuredId > 0 ? $this->media->findById($featuredId) : null;
         $heroPicture = $featuredMedia !== null
             ? $featuredMedia->renderPicture(isLcp: true, sizes: '(max-width: 768px) 100vw, 760px')
             : '';
-
-        $primaryCat = null;
-        foreach (($post['taxonomies'] ?? []) as $t) {
-            if (($t['type'] ?? '') === TaxonomyType::CATEGORY->value) {
-                $primaryCat = $t;
-                break;
-            }
-        }
 
         $useDynamicOg = $this->moduleEnabled('og_image') && $this->og->shouldUseForPost($featuredMedia !== null);
         $headImageUrl = $useDynamicOg ? $this->og->urlForPost($post) : $featuredMedia?->path;

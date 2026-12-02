@@ -865,6 +865,7 @@ final class PostController
             : (string) $rawSchemaData;
         $lockTypeVal = LockType::fromString((string) ($post['lock_type'] ?? 'none'))->value;
         $publishedAtVal = $this->formatDateTimeLocal($post['published_at'] ?? null);
+        $editorialNoteVal = (string) ($post['editorial_note'] ?? '');
 
         /** @var list<int> $selectedTaxIds */
         $selectedTaxIds = is_array($post['taxonomy_ids'] ?? null) ? array_map('intval', $post['taxonomy_ids']) : [];
@@ -1100,7 +1101,7 @@ final class PostController
         $previewUrl = $adminBase . '/editor/preview';
         $seoSiteUrl = $this->seo?->siteUrl ?? rtrim($this->config->baseUrl, '/');
         $seoSiteName = $this->seo?->siteName ?? $this->config->appName;
-        $content = $this->view->template('posts/form', compact('adminBase', 'seoSiteUrl', 'seoSiteName', 'aiCardHtml', 'autosaveAttrs', 'autosaveBanner', 'baseUrl', 'canonicalVal', 'contentVal', 'csrf', 'excerptVal', 'featuredCardHtml', 'formAction', 'formatOptions', 'heading', 'i18nCardHtml', 'internalLinkCardHtml', 'isEdit', 'langOptions', 'lockCardHtml', 'noindexChecked', 'paywallToolbarBtn', 'previewUrl', 'publishedAtVal', 'revisionsHtml', 'schemaDataVal', 'schemaOptions', 'seoDescVal', 'seoTitleVal', 'slugVal', 'statusOptions', 'taxonomyCards', 'titleVal', 'tldrVal', 'type', 'versionField'));
+        $content = $this->view->template('posts/form', compact('adminBase', 'seoSiteUrl', 'seoSiteName', 'aiCardHtml', 'autosaveAttrs', 'autosaveBanner', 'baseUrl', 'canonicalVal', 'contentVal', 'csrf', 'editorialNoteVal', 'excerptVal', 'featuredCardHtml', 'formAction', 'formatOptions', 'heading', 'i18nCardHtml', 'internalLinkCardHtml', 'isEdit', 'langOptions', 'lockCardHtml', 'noindexChecked', 'paywallToolbarBtn', 'previewUrl', 'publishedAtVal', 'revisionsHtml', 'schemaDataVal', 'schemaOptions', 'seoDescVal', 'seoTitleVal', 'slugVal', 'statusOptions', 'taxonomyCards', 'titleVal', 'tldrVal', 'type', 'versionField'));
 
         return $this->view->render($heading, $content, $user, [
             'activeNav' => $segment,

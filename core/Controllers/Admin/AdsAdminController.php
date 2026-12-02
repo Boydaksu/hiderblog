@@ -294,6 +294,8 @@ JS);
             'ads_delivery_mode' => (string) ($request->input('ads_delivery_mode') ?? AdManager::DELIVERY_RESPONSIVE),
             'ads_on_pages' => $request->input('ads_on_pages') ? '1' : '0',
             'ads_min_paragraphs' => (int) ($request->input('ads_min_paragraphs') ?? 1),
+            'ads_excluded_slugs' => (string) ($request->input('ads_excluded_slugs') ?? ''),
+            'ads_head_code' => (string) ($request->input('ads_head_code') ?? ''),
         ]);
 
         $user = $this->auth->user();

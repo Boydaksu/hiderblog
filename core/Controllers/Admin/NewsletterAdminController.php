@@ -102,6 +102,31 @@ final class NewsletterAdminController
         return Response::redirect($this->config->adminPath . '/newsletter', HttpStatus::SEE_OTHER);
     }
 
+    public function enqueueDigest(Request $request): Response
+    {
+        try {
+            $res = $this->newsletter->enqueueWeeklyDigest(null, true);
+            if ($request->wantsJson) {
+                return Response::json($res, HttpStatus::OK);
+            }
+
+            if ($res['posts_count'] === 0) {
+                $this->session->flash('error', sprintf('Son %d gün içinde yayınlanmış açık yazı bulunamadı.', $this->newsletter->digestDays));
+            } elseif (($res['skipped'] ?? null) === 'no_subscribers') {
+                $this->session->flash('error', 'Gönderim yapılacak aktif abone bulunmuyor.');
+            } else {
+                $this->session->flash('success', sprintf('Haftalık özet (%d yazı) %d aktif abone için kuyruğa eklendi.', $res['posts_count'], $res['queued']));
+            }
+        } catch (InvalidArgumentException $e) {
+            if ($request->wantsJson) {
+                return Response::json(['ok' => false, 'error' => $e->getMessage()], HttpStatus::UNPROCESSABLE_ENTITY);
+            }
+            $this->session->flash('error', $e->getMessage());
+        }
+
+        return Response::redirect($this->config->adminPath . '/newsletter', HttpStatus::SEE_OTHER);
+    }
+
     public function processBatch(Request $request): Response
     {
         if (!SafetyFlags::fromConfig($this->config)->outboundDispatchesAllowed()) {
@@ -338,6 +363,7 @@ final class NewsletterAdminController
         $e = static fn(string $v): string => Response::escape($v);
         $enabledChecked = !empty($s['nl_enabled']) ? ' checked' : '';
         $optInChecked = !empty($s['nl_double_optin']) ? ' checked' : '';
+        $digestChecked = !empty($s['nl_digest_enabled']) ? ' checked' : '';
 
         $driverOptions = '';
         foreach (MailDriver::cases() as $drv) {
@@ -351,6 +377,6 @@ final class NewsletterAdminController
             $encOptions .= sprintf('<option value="%s"%s>%s</option>', $e($ek), $sel, $e($el));
         }
 
-        return $this->view->template('newsletter/render-settings-card', compact('baseUrl', 'csrf', 'driverOptions', 'enabledChecked', 'encOptions', 'optInChecked', 's'));
+        return $this->view->template('newsletter/render-settings-card', compact('baseUrl', 'csrf', 'digestChecked', 'driverOptions', 'enabledChecked', 'encOptions', 'optInChecked', 's'));
     }
 }

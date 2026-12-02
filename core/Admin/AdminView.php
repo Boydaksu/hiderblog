@@ -513,6 +513,12 @@ HTML;
                 'href' => $adminBase . '/pages',
             ],
             [
+                'id' => 'calendar',
+                'section' => 'İçerik',
+                'label' => 'Yayın Takvimi',
+                'href' => $adminBase . '/calendar',
+            ],
+            [
                 'id' => 'taxonomies',
                 'section' => 'İçerik',
                 'label' => 'Kategoriler & Etiketler',

@@ -46,6 +46,10 @@ final class NewsletterManager
         'nl_ses_region' => 'eu-central-1',
         'nl_ses_access_key' => '',
         'nl_ses_secret_key' => '',
+        'nl_digest_enabled' => '0',
+        'nl_digest_days' => '7',
+        'nl_digest_subject' => 'Haftalık Yeni Yazılar Özeti',
+        'nl_digest_last_sent_at' => '',
     ];
 
     /** @var array<string, string>|null */
@@ -76,6 +80,26 @@ final class NewsletterManager
 
     public int $maxAttempts {
         get => max(1, min(10, (int) $this->setting('nl_max_attempts', '3')));
+    }
+
+    public bool $digestEnabled {
+        get => $this->setting('nl_digest_enabled', '0') === '1';
+    }
+
+    public int $digestDays {
+        get => max(1, min(30, (int) $this->setting('nl_digest_days', '7')));
+    }
+
+    public string $digestSubject {
+        get {
+            $sub = trim($this->setting('nl_digest_subject', ''));
+
+            return $sub !== '' ? $sub : 'Haftalık Yeni Yazılar Özeti';
+        }
+    }
+
+    public string $digestLastSentAt {
+        get => trim($this->setting('nl_digest_last_sent_at', ''));
     }
 
     public string $fromName {
@@ -361,6 +385,129 @@ final class NewsletterManager
             'queued' => $totalQueued,
             'waves' => $waves,
             'hourly_limit' => $perHour,
+        ];
+    }
+
+    /**
+     * Collects recent unlocked published posts from the last `$days` days into a Markdown newsletter digest.
+     *
+     * @return array{count: int, subject: string, body: string, posts: list<array<string, mixed>>}
+     */
+    public function buildWeeklyDigest(?int $days = null, ?int $nowTs = null): array
+    {
+        $windowDays = max(1, min(30, $days ?? $this->digestDays));
+        $now = $nowTs ?? time();
+        $cutoff = gmdate('Y-m-d H:i:s', $now - ($windowDays * 86400));
+        $nowStr = gmdate('Y-m-d H:i:s', $now);
+
+        $rows = $this->db->table('posts')
+            ->select('id', 'title', 'slug', 'lang', 'excerpt', 'tldr_summary', 'published_at')
+            ->where('type', 'post')
+            ->where('status', 'published')
+            ->where('is_locked', 0)
+            ->where('published_at', '>=', $cutoff)
+            ->where('published_at', '<=', $nowStr)
+            ->orderBy('published_at', 'DESC')
+            ->orderBy('id', 'DESC')
+            ->limit(10)
+            ->get();
+
+        $subject = sprintf('%s (%s)', $this->digestSubject, gmdate('d.m.Y', $now));
+        if ($rows === []) {
+            return ['count' => 0, 'subject' => $subject, 'body' => '', 'posts' => []];
+        }
+
+        $baseUrl = $this->siteUrl;
+        $lines = [
+            sprintf('## Son %d Günün Öne Çıkan Yazıları', $windowDays),
+            '',
+        ];
+
+        foreach ($rows as $row) {
+            $title = trim((string) ($row['title'] ?? ''));
+            $lang = trim((string) ($row['lang'] ?? 'tr')) ?: 'tr';
+            $slug = trim((string) ($row['slug'] ?? ''));
+            $url = ($baseUrl !== '' ? $baseUrl : '') . '/' . $lang . '/' . $slug;
+            $summary = trim((string) ($row['tldr_summary'] ?? ''));
+            if ($summary === '') {
+                $summary = trim((string) ($row['excerpt'] ?? ''));
+            }
+            $lines[] = sprintf('### [%s](%s)', $title, $url);
+            if ($summary !== '') {
+                $lines[] = $summary;
+            }
+            $lines[] = '';
+        }
+
+        return [
+            'count' => count($rows),
+            'subject' => $subject,
+            'body' => trim(implode("\n", $lines)),
+            'posts' => $rows,
+        ];
+    }
+
+    /**
+     * Enqueues the automated periodic digest campaign if enabled and due (or when `$force = true`).
+     *
+     * @return array{ok: bool, skipped: ?string, queued: int, waves?: int, posts_count: int, subject?: string, last_sent_at?: string}
+     */
+    public function enqueueWeeklyDigest(?int $nowTs = null, bool $force = false): array
+    {
+        $now = $nowTs ?? time();
+
+        if (!$force && !$this->digestEnabled) {
+            return ['ok' => true, 'skipped' => 'disabled', 'queued' => 0, 'posts_count' => 0];
+        }
+
+        if (!$force && $this->digestLastSentAt !== '') {
+            $lastTs = strtotime($this->digestLastSentAt . ' UTC');
+            $minGap = max(3600, ($this->digestDays * 86400) - 3600);
+            if ($lastTs !== false && ($now - $lastTs) < $minGap) {
+                return [
+                    'ok' => true,
+                    'skipped' => 'not_due',
+                    'queued' => 0,
+                    'posts_count' => 0,
+                    'last_sent_at' => $this->digestLastSentAt,
+                ];
+            }
+        }
+
+        $digest = $this->buildWeeklyDigest($this->digestDays, $now);
+        if ($digest['count'] === 0) {
+            return ['ok' => true, 'skipped' => 'no_posts', 'queued' => 0, 'posts_count' => 0];
+        }
+
+        $activeSubs = $this->db->table('newsletter_subscribers')
+            ->where('status', SubscriberStatus::ACTIVE->value)
+            ->count();
+        if ($activeSubs === 0) {
+            return ['ok' => true, 'skipped' => 'no_subscribers', 'queued' => 0, 'posts_count' => $digest['count']];
+        }
+
+        $res = $this->enqueueCampaign($digest['subject'], $digest['body'], true, null, $now);
+        if ($res['queued'] > 0) {
+            $sentAt = gmdate('Y-m-d H:i:s', $now);
+            $this->db->table('settings')->upsert(
+                [
+                    'setting_key' => 'nl_digest_last_sent_at',
+                    'setting_value' => $sentAt,
+                    'autoload' => 0,
+                ],
+                ['setting_key'],
+                ['setting_value', 'autoload'],
+            );
+            $this->settingsCache = null;
+        }
+
+        return [
+            'ok' => true,
+            'skipped' => null,
+            'queued' => $res['queued'],
+            'waves' => $res['waves'],
+            'posts_count' => $digest['count'],
+            'subject' => $digest['subject'],
         ];
     }
 
@@ -695,6 +842,10 @@ final class NewsletterManager
             'nl_ses_region' => $this->setting('nl_ses_region', 'eu-central-1'),
             'nl_ses_access_key' => $this->setting('nl_ses_access_key'),
             'has_ses_secret_key' => $this->decryptSecret($this->setting('nl_ses_secret_key')) !== '',
+            'nl_digest_enabled' => $this->digestEnabled,
+            'nl_digest_days' => $this->digestDays,
+            'nl_digest_subject' => $this->digestSubject,
+            'nl_digest_last_sent_at' => $this->digestLastSentAt,
         ];
     }
 
@@ -733,6 +884,9 @@ final class NewsletterManager
             'nl_smtp_user' => mb_substr(trim((string) ($input['nl_smtp_user'] ?? '')), 0, 190),
             'nl_ses_region' => preg_replace('/[^a-z0-9\-]/', '', strtolower(trim((string) ($input['nl_ses_region'] ?? 'eu-central-1')))) ?: 'eu-central-1',
             'nl_ses_access_key' => mb_substr(trim((string) ($input['nl_ses_access_key'] ?? '')), 0, 128),
+            'nl_digest_enabled' => !empty($input['nl_digest_enabled']) && (string) $input['nl_digest_enabled'] !== '0' ? '1' : '0',
+            'nl_digest_days' => (string) max(1, min(30, (int) ($input['nl_digest_days'] ?? 7))),
+            'nl_digest_subject' => mb_substr(trim((string) ($input['nl_digest_subject'] ?? 'Haftalık Yeni Yazılar Özeti')) ?: 'Haftalık Yeni Yazılar Özeti', 0, 180),
         ];
 
         foreach (['nl_smtp_pass', 'nl_resend_key', 'nl_ses_secret_key'] as $secretKey) {

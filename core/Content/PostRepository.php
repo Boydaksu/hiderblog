@@ -956,6 +956,8 @@ final class PostRepository
             'published_at' => $publishedAt,
         ] + ($this->hasColumn('robots_noindex') ? [
             'robots_noindex' => (string) ($data['robots_noindex'] ?? ($existing['robots_noindex'] ?? '0')) === '1' ? 1 : 0,
+        ] : []) + ($this->hasColumn('editorial_note') ? [
+            'editorial_note' => mb_substr(trim((string) ($data['editorial_note'] ?? ($existing['editorial_note'] ?? ''))), 0, 2000),
         ] : []);
     }
 
