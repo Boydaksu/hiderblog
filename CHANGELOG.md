@@ -2,6 +2,17 @@
 
 ## Yayımlanmamış
 
+### Güvenlik ve Canlıya Çıkış Hazırlığı
+- **Kurulum ve host doğrulaması**: Kök `install.php` artık kurulum dışında failsafe `503` ve `X-Robots-Tag: noindex, nofollow` döner; `Installer` alt klasör kurulumlarını reddeder, `security.allowed_hosts` değerini otomatik yazar ve SQLite yolunu doğrular. `App` HTTPS yönlendirmesinde pinlenen hostu kullanır; `InstallProfile` `HIDERBLOG_TRUSTED_PROXIES` ortam değişkenini destekler.
+- **Sunucu ve proxy uyumu**: `.htaccess` üzerinde `/.well-known/` (AutoSSL / ACME doğrulamaları) kural dışı bırakıldı; `Cache` sayfa/host bölümlemesini sınırlandırır ve `304 Not Modified` yanıtlarına uygun `Cache-Control` ekler.
+- **Güvenlik sertleştirmesi**: Controller ve bakım yollarında yerel yol sanitizasyonu (`Request::sanitizeLocalPath()`), yedek geri yüklemede MIME/stream/bütünlük doğrulaması + `finally` FK restorasyonu, `SafeHttpClient` içinde Teredo/6to4/sondan noktalı host bloklaması, `MediaEngine` pre-decode boyut/Imagick kaynak sınırları, `ContentLocker` HMAC çerez doğrulaması, adım doğrulamalı kullanıcı silme, hız sınırlı `X-Cron-Token` webhook tetikleme ve yönlendirme/kanonik döngü engellemesi eklendi.
+- **SEO ve gizlilik**: `UtcDate` ile tutarlı UTC tarih ayrıştırma; `seo_hide_from_search` etkinleştirildiğinde `X-Robots-Tag`, boş besleme/site haritası, kapatılan `/llms.txt` ve `robots.txt` engeli; statik sayfalar için `WebPage` JSON-LD ve `og:type=website`; dinamik `lastmod`, `x-default`, `dc:creator` ve mutlak URL'ler eklendi.
+
+### Kod Bağlantıları, Performans ve Arayüz
+- **Kancalar ve MariaDB uyumu**: `SearchEngine` silme/durum kancaları ve MariaDB full-text geri dönüşü; `TurkishFold` joker karakter düzeltmesi; `ReactionManager`, `QueryBuilder::exists()`, `CommentEngine`, `PublicationService`, `Translator::forLocale()` ve `UserRepository` şema sınırları hizalandı.
+- **Performans ve önbellek**: `0013_performance_indexes.php` migrasyonu, tembel DI/kanca bağlama, fragment önbellekli XML/beslemeler, parçalı toplu işlemler (`OrphanMediaScanner`, `BrokenLinkChecker`, `WpWxrImporter`, `NewsletterManager`), `pseudo` cron için ağır görev atlama, `ThemeManager::serveAsset()` için `304`/`X-LiteSpeed-Cache-Control`, CSP-hash'li erken tema betiği ve `<script defer>` uygulandı.
+- **Arayüz ve erişilebilirlik**: Yönetim ve tema tarafında atlama bağlantıları (`#admin-main`, `.skip-link`), mobil tablo kartı taşma düzeltmesi (`table.table-cards thead`), ARIA tab/combobox özellikleri, koyu/açık tema vurgu rengi kapsamı ve pano kopyalama yedeği tamamlandı.
+
 - **Tutarlılık:** kırık bağlantı onarımı ve denetim kaydı filtreleri `%` ve `_` karakterlerini artık joker saymıyor (`QueryBuilder::whereLiteralLike`, `TurkishFold::escapeLike`). Parametresiz kalan 7 action (`robots.txt`, `ads.txt`, site haritaları, OG önizleme, API sağlık/istatistik) `Request` alıyor; test parametresiz action'a izin vermiyor. Üç ayrı bayt biçimlendirici `Support\Bytes::human()` altında birleşti. Kurulum sihirbazının HTML'i `Installer.php`'den `core/Installer/views/` şablonlarına taşındı (1961 → 1233 satır, çıktı aynı).
 - **Ön yüz yenilendi (dergi düzeni):** yapışkan üst çubuk (logo, geniş arama kutusu, dil, açık/koyu) ve altında menü satırı; açık sayfanın menü bağlantısı işaretli. Başlıklar ve kartlar modern sans yazı tipinde, okuma metni serif kaldı.
 - **Ana sayfa sağ sütunlu:** solda büyük manşet ve 3:2 görselli kart ızgarası; sağda "Bu hafta çok okunanlar" (istatistik modülünden, numaralı), "Editörün seçimi", konular ve e-bülten. Sağda gösterilecek bir şey yoksa tek sütun.

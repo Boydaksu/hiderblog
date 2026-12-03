@@ -69,6 +69,16 @@
             const open = !group.classList.contains('open');
             railGroups.forEach((other) => setRailOpen(other, other === group && open));
         });
+        group.addEventListener('focusin', () => {
+            if (!group.classList.contains('open')) {
+                btn.setAttribute('aria-expanded', 'true');
+            }
+        });
+        group.addEventListener('focusout', (event) => {
+            if (!group.classList.contains('open') && (!event.relatedTarget || !group.contains(event.relatedTarget))) {
+                btn.setAttribute('aria-expanded', 'false');
+            }
+        });
     });
     document.addEventListener('click', (event) => {
         if (!event.target.closest('[data-rail-group]')) {
@@ -248,6 +258,7 @@
 
                 const btn = document.createElement('button');
                 btn.type = 'button';
+                btn.id = 'cmdk-opt-' + idx;
                 btn.className = 'cmdk-item' + (idx === selectedIndex ? ' is-selected' : '');
                 btn.setAttribute('role', 'option');
                 btn.setAttribute('aria-selected', idx === selectedIndex ? 'true' : 'false');
@@ -286,18 +297,26 @@
 
                 listEl.appendChild(btn);
             });
+            syncSelection();
         };
 
         const syncSelection = () => {
             const buttons = listEl.querySelectorAll('.cmdk-item');
+            let activeId = '';
             buttons.forEach((btn, idx) => {
                 const active = idx === selectedIndex;
                 btn.classList.toggle('is-selected', active);
                 btn.setAttribute('aria-selected', active ? 'true' : 'false');
                 if (active) {
+                    activeId = btn.id;
                     btn.scrollIntoView({ block: 'nearest' });
                 }
             });
+            if (activeId) {
+                inputEl.setAttribute('aria-activedescendant', activeId);
+            } else {
+                inputEl.removeAttribute('aria-activedescendant');
+            }
         };
 
         const fetchPaletteData = async (query) => {
@@ -372,9 +391,15 @@
             selectedIndex = 0;
             renderList();
             dialog.showModal();
+            inputEl.setAttribute('aria-expanded', 'true');
             inputEl.focus();
             fetchPaletteData('');
         };
+
+        dialog.addEventListener('close', () => {
+            inputEl.setAttribute('aria-expanded', 'false');
+            inputEl.removeAttribute('aria-activedescendant');
+        });
 
         if (triggerBtn) {
             triggerBtn.addEventListener('click', openPalette);
@@ -452,11 +477,15 @@
         const panels = Array.from(group.querySelectorAll('[data-tab-panel]'));
         if (buttons.length === 0 || panels.length === 0) return;
 
-        const activateTab = (tabId) => {
+        const activateTab = (tabId, moveFocus = false) => {
             buttons.forEach((btn) => {
                 const on = btn.getAttribute('data-tab-btn') === tabId;
                 btn.classList.toggle('is-active', on);
                 btn.setAttribute('aria-selected', on ? 'true' : 'false');
+                btn.setAttribute('tabindex', on ? '0' : '-1');
+                if (on && moveFocus) {
+                    btn.focus();
+                }
             });
             panels.forEach((panel) => {
                 const on = panel.getAttribute('data-tab-panel') === tabId;
@@ -464,13 +493,32 @@
             });
         };
 
-        buttons.forEach((btn) => {
+        buttons.forEach((btn, idx) => {
             btn.addEventListener('click', () => {
                 const id = btn.getAttribute('data-tab-btn') || '';
                 if (!id) return;
                 activateTab(id);
                 if (window.history && typeof window.history.replaceState === 'function') {
                     window.history.replaceState(null, '', '#' + id);
+                }
+            });
+            btn.addEventListener('keydown', (event) => {
+                let targetIdx = null;
+                if (event.key === 'ArrowRight') {
+                    targetIdx = (idx + 1) % buttons.length;
+                } else if (event.key === 'ArrowLeft') {
+                    targetIdx = (idx - 1 + buttons.length) % buttons.length;
+                } else if (event.key === 'Home') {
+                    targetIdx = 0;
+                } else if (event.key === 'End') {
+                    targetIdx = buttons.length - 1;
+                }
+                if (targetIdx !== null) {
+                    event.preventDefault();
+                    const nextId = buttons[targetIdx].getAttribute('data-tab-btn') || '';
+                    if (nextId) {
+                        activateTab(nextId, true);
+                    }
                 }
             });
         });

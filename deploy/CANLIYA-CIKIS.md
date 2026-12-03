@@ -31,8 +31,9 @@ Sonuç `dist/hiderblog-release-clean.zip` dosyasıdır. İçinde veritabanı, `c
 
 **Önerilen yöntem:** uygulama dosyaları web kökünün dışında, yalnızca `public/` içeriği web kökünde durur.
 
-**En kolay yol (Apache/LiteSpeed, cPanel'lerin çoğu):** ZIP'i olduğu gibi `public_html` içine açın. Paketin kökündeki `.htaccess` bütün istekleri `public/` klasörüne yönlendirir; `core/`, `modules/`, `storage/` ve `config.php` web'den erişilemez. Sunucuda `mod_rewrite` kapalıysa site açılmaz ve ne yapılacağını anlatan bir sayfa görünür. Dosya Yöneticisi'nde gizli dosyaları (`.htaccess`) göstermeyi açın; ZIP'i açarken bu dosyanın da gelmesi gerekir.
+**En kolay yol (Apache/LiteSpeed, cPanel'lerin çoğu):** ZIP'i olduğu gibi `public_html` içine açın. Paketin kökündeki `.htaccess` `/.well-known/` (AutoSSL / ACME doğrulamaları) hariç istekleri `public/` klasörüne yönlendirir; `core/`, `modules/`, `storage/` ve `config.php` web'den erişilemez. Sunucuda `mod_rewrite` kapalıysa site açılmaz ve ne yapılacağını anlatan bir sayfa görünür. Dosya Yöneticisi'nde gizli dosyaları (`.htaccess`) göstermeyi açın; ZIP'i açarken bu dosyanın da gelmesi gerekir.
 
+- **Alan adı ve alt alan adı kuralı:** Kurulum **kök alan adı** (`https://alanadiniz.com`) veya **alt alan adı** (`https://blog.alanadiniz.com`) üzerinde yapılmalıdır. Alt klasör (`/blog`) kurulumları desteklenmez ve kurulum sihirbazı tarafından reddedilir.
 - **Alan adının kök klasörünü `public/` olarak seçebiliyorsanız:** ZIP'i bir klasöre açın ve alan adının "Document Root" ayarını o klasördeki `public/` yapın.
 - **cPanel'de kök klasör `public_html` olarak sabitse:** `deploy/cpanel-sibling-bootstrap.md` dosyasındaki "private + public_html" yerleşimini uygulayın.
 - **Nginx kullanıyorsanız:** `deploy/nginx-hiderblog.conf.example` dosyasındaki kuralları kullanın. Özellikle `uploads/` içinde betik çalıştırmayı kapatan kural önemli.
@@ -41,29 +42,33 @@ Sonuç `dist/hiderblog-release-clean.zip` dosyasıdır. İçinde veritabanı, `c
 
 1. Tarayıcıdan `https://alanadiniz.com/install.php` adresini açın.
 2. **Kurulum anahtarı:** sihirbaz ilk açıldığında `storage/kurulum-anahtari.txt` dosyasını oluşturur. Dosya Yöneticisi'nde bu dosyayı açın, içindeki anahtarı sihirbazdaki alana yapıştırın. Böylece sizden önce siteyi bulan biri kurulumu yapamaz. Anahtar 2 saat geçerlidir; süresi dolarsa sayfayı yenileyin, dosyaya yenisi yazılır. Kurulum bitince dosya silinir.
-3. Site adını, adresini (https ile), veritabanını (SQLite önerilir) ve yönetici bilgilerini girin.
+3. Site adını, adresini (https ile), veritabanını (SQLite önerilir) ve yönetici bilgilerini girin. Kurulum sihirbazı `security.allowed_hosts` ayarını girdiğiniz alan adına göre otomatik doldurur.
 4. **Yönetim adresi** için tahmin edilmesi zor bir kelime seçin (`admin` ya da `yonetim` değil).
 
-Kurulum bitince `install.php` kendini kilitler.
+Kurulum bitince `install.php` kendini kilitler; kurulum tamamlandıktan sonra kök dizindeki `install.php` başarısız güvenli (fail-closed) olarak `503` ve `X-Robots-Tag: noindex, nofollow` döner.
 
 ## 5. İlk kontroller
 
 ```bash
+php migrate.php
 php doctor.php
 ```
 
+- `php migrate.php` ile performans indeksleri (`0013_performance_indexes` dahil) dahil bekleyen veritabanı şema güncellemelerini doğrulayın/uygulayın.
 - `✗` ile başlayan satırlar düzeltilmeden siteyi duyurmayın; `!` satırları uyarıdır.
-- Doctor, tahmin edilebilir yönetim adresini, eksik cron'u ve yedek yokluğunu da hatırlatır.
+- Doctor, tahmin edilebilir yönetim adresini, eksik cron'u, yedek yokluğunu, arama motorundan gizleme (`seo_hide_from_search = 1`) ve bakım modu (`maintenance_enabled = 1`) açık kaldığında uyarı verir.
 
 Ardından şunları yapın:
 
-- **Lansmana kadar siteyi gizleyin.** Admin → SEO ve yönlendirmeler → "Siteyi arama motorlarından gizle". Açıkken `robots.txt` her şeyi kapatır, sayfalar `noindex` alır ve panelin üstünde sarı bir uyarı durur. Yayına çıkarken kapatmayı unutmayın.
+- **Lansmana kadar siteyi gizleyin.** Admin → SEO ve yönlendirmeler → "Siteyi arama motorlarından gizle". Açıkken `robots.txt` her şeyi kapatır, sayfalar `X-Robots-Tag: noindex, nofollow` ve meta `noindex` alır, beslemeler/site haritası boşalır, `/llms.txt` kapatılır ve panelin üstünde sarı bir uyarı durur. Yayına çıkarken kapatmayı unutmayın.
+
+- **Ters proxy / Cloudflare arkasındaysanız:** Gerçek ziyaretçi IP'sinin doğru okunması için `config.php` içinde `security.trusted_proxies` tanımlayın veya sunucu ortam değişkeni olarak `HIDERBLOG_TRUSTED_PROXIES` (virgülle ayrılmış IP/CIDR) ayarlayın.
 
 - **Cron'u ekleyin.** cPanel → "Cron Jobs" → her 5 dakikada bir:
   ```text
   /usr/local/bin/php /home/KULLANICI/private/cron.php > /dev/null 2>&1
   ```
-  Yol hosting'inize göre değişir; `php doctor.php` size doğru yolu önerir. Cron olmadan zamanlanmış yazılar ve e-bülten yalnızca sitede ziyaretçi varken ilerler.
+  Yol hosting'inize göre değişir; `php doctor.php` size doğru yolu önerir. Cron olmadan zamanlanmış yazılar ve e-bülten yalnızca sitede ziyaretçi varken (`pseudo` cron) ilerler; ayrıca ağır görevler (`scheduled_backup` ve `check_broken_external_links`) `pseudo` cron sırasında atlanır. Harici cron webhook kullanıyorsanız belirteci sorgu parametresi yerine `X-Cron-Token` HTTP başlığıyla gönderin.
 - **İki adımlı doğrulamayı (2FA) açın:** admin → Güvenlik.
 - **E-postayı açın.** Güvenlik için kurulum e-posta gönderimini kapalı başlatır; kapalıyken şifre sıfırlama, bülten onayı/kampanyası ve iletişim formu bildirimleri **hiç gitmez**. `config.php` içinde:
   ```php

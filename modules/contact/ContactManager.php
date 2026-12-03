@@ -84,10 +84,10 @@ final class ContactManager
             . '<div style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden" aria-hidden="true">'
             . '<label>Website <input type="text" name="website_url" tabindex="-1" autocomplete="off"></label>'
             . '</div>'
-            . '<div class="contact-field"><label for="hb-c-name">%s</label><input id="hb-c-name" name="name" type="text" required minlength="2" maxlength="120"></div>'
-            . '<div class="contact-field"><label for="hb-c-email">%s</label><input id="hb-c-email" name="email" type="email" required maxlength="190"></div>'
-            . '<div class="contact-field"><label for="hb-c-subject">%s</label><input id="hb-c-subject" name="subject" type="text" maxlength="200"></div>'
-            . '<div class="contact-field"><label for="hb-c-message">%s</label><textarea id="hb-c-message" name="message" rows="5" required minlength="5" maxlength="5000"></textarea></div>'
+            . '<div class="contact-field"><label for="hb-contact-name">%s</label><input id="hb-contact-name" name="name" type="text" required minlength="2" maxlength="120"></div>'
+            . '<div class="contact-field"><label for="hb-contact-email">%s</label><input id="hb-contact-email" name="email" type="email" required maxlength="190"></div>'
+            . '<div class="contact-field"><label for="hb-contact-subject">%s</label><input id="hb-contact-subject" name="subject" type="text" maxlength="200"></div>'
+            . '<div class="contact-field"><label for="hb-contact-message">%s</label><textarea id="hb-contact-message" name="message" rows="5" required minlength="5" maxlength="5000"></textarea></div>'
             . '<button type="submit" class="btn btn-primary">%s</button>'
             . '</form></section>',
             $e($isEn ? 'Contact Form' : 'İletişim Formu'),

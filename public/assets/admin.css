@@ -1617,11 +1617,7 @@ a.stat-card:hover {
     }
 
     table.table-cards thead {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
+        display: none;
     }
 
     table.table-cards tr {
@@ -1750,14 +1746,35 @@ a.stat-card:hover {
  * Ctrl + K Command Palette (Spotlight / VS Code Style)
  * ============================================================================ */
 
+.skip-link {
+    position: fixed;
+    left: 1rem;
+    top: -4rem;
+    z-index: 200;
+    padding: 0.65rem 1rem;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+.skip-link:focus {
+    top: 1rem;
+}
+
 .sr-only {
     position: absolute;
+    left: 0;
+    top: 0;
     width: 1px;
     height: 1px;
     padding: 0;
     margin: -1px;
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
     white-space: nowrap;
     border: 0;
 }

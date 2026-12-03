@@ -27,11 +27,11 @@ $en = ($lang ?? 'tr') === 'en';
 <button type="submit"><?= $e($t('search', [], $en ? 'Search' : 'Ara')) ?></button>
 </form>
 
-<p style="margin-top:1rem"><a href="/<?= $e($lang ?? 'tr') ?>">&larr; <?= $e($t('back_home', [], $en ? 'Back to Home' : 'Ana Sayfaya Dön')) ?></a></p>
+<p class="back-home"><a href="/<?= $e($lang ?? 'tr') ?>">&larr; <?= $e($t('back_home', [], $en ? 'Back to Home' : 'Ana Sayfaya Dön')) ?></a></p>
 </section>
 
 <?php if (($recentPosts ?? []) !== []): ?>
-<section class="stack">
+<section class="related stack">
 <h2><?= $e($t('not_found_recent', [], $en ? 'Recent Articles' : 'Son Yazılar')) ?></h2>
 <ul class="post-list">
 <?php foreach ($recentPosts as $item): ?>

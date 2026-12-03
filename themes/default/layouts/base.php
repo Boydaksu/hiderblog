@@ -34,7 +34,7 @@ $accentColor = trim((string) ($appCfg['accent_color'] ?? ''));
 <?php endif; ?>
 <link rel="stylesheet" href="<?= $e($asset('style.css')) ?>">
 <?php if ($accentColor !== '' && preg_match('/^#[0-9a-fA-F]{6}$/', $accentColor) === 1): ?>
-<style>:root{--accent:<?= $e($accentColor) ?>}</style>
+<style>:root[data-theme="light"]{--accent:<?= $e($accentColor) ?>}@media (prefers-color-scheme:light){:root[data-theme="auto"]{--accent:<?= $e($accentColor) ?>}}</style>
 <?php endif; ?>
 <script data-theme-init><?= \Core\ThemeManager::THEME_INIT_SCRIPT ?></script>
 <script src="<?= $e($asset('theme-mode.js')) ?>" defer></script>

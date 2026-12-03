@@ -37,6 +37,7 @@ use Core\App;
 <?php foreach ($scripts as $src): ?><script src="<?= $e($src) ?>" defer></script><?php endforeach ?>
 </head>
 <body>
+<a class="skip-link" href="#admin-main">İçeriğe geç</a>
 <div class="admin-shell">
 <aside class="admin-sidebar" id="admin-sidebar" aria-label="Yönetim menüsü">
 <a href="<?= $e($adminBase) ?>" class="rail-brand" title="<?= $e($siteName) ?> · Kontrol Paneli">
@@ -98,7 +99,7 @@ use Core\App;
 </div>
 </header>
 
-<main class="admin-content">
+<main class="admin-content" id="admin-main" tabindex="-1">
 <?= $panicBannerHtml ?>
 <?= $maintenanceBannerHtml ?>
 <?= $flashHtml ?>
@@ -110,7 +111,7 @@ use Core\App;
 <dialog class="cmdk-dialog" id="cmdk-dialog" aria-labelledby="cmdk-title">
 <div class="cmdk-head">
 <span class="cmdk-icon" aria-hidden="true">&#8984;</span>
-<input type="search" id="cmdk-input" class="cmdk-input" placeholder="Komut çalıştır, yazı veya sayfa ara..." autocomplete="off" spellcheck="false" aria-label="Komut Paleti Arama">
+<input type="search" id="cmdk-input" class="cmdk-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cmdk-list" placeholder="Komut çalıştır, yazı veya sayfa ara..." autocomplete="off" spellcheck="false" aria-label="Komut Paleti Arama">
 <kbd class="cmdk-kbd">Esc</kbd>
 </div>
 <h2 id="cmdk-title" class="sr-only">Hızlı Komut Paleti</h2>

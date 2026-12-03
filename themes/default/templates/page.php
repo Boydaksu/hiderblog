@@ -12,21 +12,23 @@ declare(strict_types=1);
  * @var callable $e
  */
 ?>
-<article class="wrap article page-article">
+<article class="article page-article">
 <header class="article-header">
 <h1><?= $e((string) ($post['title'] ?? '')) ?></h1>
 <?php if (!empty($post['excerpt'])): ?>
-<p class="lead"><?= $e((string) $post['excerpt']) ?></p>
+<p class="article-lead"><?= $e((string) $post['excerpt']) ?></p>
 <?php endif; ?>
 <?php if (($heroPicture ?? '') !== ''): ?>
-<figure class="hero-media"><?= $heroPicture ?></figure>
+<figure class="article-hero-media"><?= $heroPicture ?></figure>
 <?php endif; ?>
 </header>
 
-<div class="article-body">
+<div class="article-layout">
 <?php if ($rendered->tocHtml !== ''): ?>
-<aside class="article-aside"><?= $rendered->tocHtml ?></aside>
+<aside class="article-rail" aria-label="<?= ($lang ?? 'tr') === 'en' ? 'In this page' : 'Bu sayfada' ?>"><?= $rendered->tocHtml ?></aside>
 <?php endif; ?>
+<div class="article-body">
 <div class="prose"><?= $rendered->html ?></div>
+</div>
 </div>
 </article>

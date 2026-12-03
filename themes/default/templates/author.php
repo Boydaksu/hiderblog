@@ -16,7 +16,7 @@ $en = ($lang ?? 'tr') === 'en';
 <div class="wrap">
 <section class="hero author-hero">
 <?php if ($author['avatar_url'] !== ''): ?>
-<img src="<?= $e($author['avatar_url']) ?>" alt="" width="96" height="96" class="author-avatar" loading="lazy">
+<img src="<?= $e($author['avatar_url']) ?>" alt="" width="96" height="96" class="author-avatar" loading="eager" decoding="async">
 <?php endif; ?>
 <div>
 <h1><?= $e($author['display_name']) ?></h1>
@@ -39,7 +39,7 @@ $en = ($lang ?? 'tr') === 'en';
 <h2 class="section-title"><?= $en ? 'Posts' : 'Yazıları' ?></h2>
 <ol class="post-list">
 <?php foreach ($listing['items'] as $item): ?>
-<?= $partial('partials/post-card.php', ['post' => $item, 'pictureHtml' => $cardPictures[(int) $item['id']] ?? '']) ?>
+<?= $partial('partials/post-card.php', ['post' => $item, 'pictureHtml' => $cardPictures[(int) $item['id']] ?? '', 'headingLevel' => 3]) ?>
 <?php endforeach; ?>
 </ol>
 <?= $partial('partials/pagination.php', ['listing' => $listing, 'paginationBase' => $paginationBase]) ?>

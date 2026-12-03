@@ -136,7 +136,7 @@ final class CodeEmbedsManager
         return sprintf(
             "\n" . '<dialog id="hb-lightbox" class="hb-lightbox" closedby="any" aria-label="%s" data-hb-lightbox data-zoom-label="%s">'
             . '<form method="dialog" class="hb-lightbox-bar"><button type="submit" class="hb-lightbox-close" aria-label="%s">×</button></form>'
-            . '<figure class="hb-lightbox-figure"><img class="hb-lightbox-img" src="" alt="" data-lightbox-img><figcaption class="hb-lightbox-caption" data-lightbox-caption></figcaption></figure>'
+            . '<figure class="hb-lightbox-figure"><img class="hb-lightbox-img" alt="" data-lightbox-img><figcaption class="hb-lightbox-caption" data-lightbox-caption></figcaption></figure>'
             . '</dialog>',
             Response::escape($ariaLabel),
             Response::escape($zoomLabel),

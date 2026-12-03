@@ -43,13 +43,13 @@ declare(strict_types=1);
 ?>
 <div data-tab-group="seo">
 <div class="admin-tabs" role="tablist" aria-label="SEO ve GEO bölümleri">
-<button type="button" class="admin-tab is-active" role="tab" aria-selected="true" data-tab-btn="seo-general">Genel</button>
-<button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab-btn="seo-redirects">Yönlendirmeler (<?= $e((string) count($redirects)) ?>)</button>
-<button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab-btn="seo-404">Bulunamayan sayfalar (<?= $e((string) count($logs404)) ?>)</button>
-<button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab-btn="broken-links">Kırık Bağlantılar (<?= $e((string) $brokenCount) ?>)</button>
+<button type="button" id="tab-seo-general" class="admin-tab is-active" role="tab" aria-selected="true" aria-controls="panel-seo-general" data-tab-btn="seo-general">Genel</button>
+<button type="button" id="tab-seo-redirects" class="admin-tab" role="tab" aria-selected="false" aria-controls="panel-seo-redirects" tabindex="-1" data-tab-btn="seo-redirects">Yönlendirmeler (<?= $e((string) count($redirects)) ?>)</button>
+<button type="button" id="tab-seo-404" class="admin-tab" role="tab" aria-selected="false" aria-controls="panel-seo-404" tabindex="-1" data-tab-btn="seo-404">Bulunamayan sayfalar (<?= $e((string) count($logs404)) ?>)</button>
+<button type="button" id="tab-broken-links" class="admin-tab" role="tab" aria-selected="false" aria-controls="panel-broken-links" tabindex="-1" data-tab-btn="broken-links">Kırık Bağlantılar (<?= $e((string) $brokenCount) ?>)</button>
 </div>
 
-<div class="stack-md" data-tab-panel="seo-general">
+<div id="panel-seo-general" class="stack-md" role="tabpanel" aria-labelledby="tab-seo-general" data-tab-panel="seo-general">
 <section class="grid-2">
 <article class="card stack-md">
 <div class="card-header">
@@ -174,7 +174,7 @@ declare(strict_types=1);
 <?php endif; ?>
 </div>
 
-<div class="stack-md" data-tab-panel="seo-redirects" hidden>
+<div id="panel-seo-redirects" class="stack-md" role="tabpanel" aria-labelledby="tab-seo-redirects" data-tab-panel="seo-redirects" hidden>
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Yönlendirme ekle</h2>
@@ -219,7 +219,7 @@ declare(strict_types=1);
 </section>
 </div>
 
-<div class="stack-md" data-tab-panel="seo-404" hidden>
+<div id="panel-seo-404" class="stack-md" role="tabpanel" aria-labelledby="tab-seo-404" data-tab-panel="seo-404" hidden>
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Bulunamayan sayfalar (<?= $e((string) count($logs404)) ?>)</h2>
@@ -236,7 +236,7 @@ declare(strict_types=1);
 </section>
 </div>
 
-<div class="stack-md" data-tab-panel="broken-links" hidden>
+<div id="panel-broken-links" class="stack-md" role="tabpanel" aria-labelledby="tab-broken-links" data-tab-panel="broken-links" hidden>
 <section class="card stack-md" id="broken-links">
 <div class="card-header">
 <h2 class="card-title">Kırık dış bağlantılar (<?= $e((string) $brokenCount) ?>)</h2>

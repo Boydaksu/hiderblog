@@ -39,7 +39,7 @@ $shareIcons = [
 ?>
 <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
 <article class="article">
-<nav class="breadcrumb" aria-label="Gezinme">
+<nav class="breadcrumb" aria-label="<?= $en ? 'Breadcrumb' : 'Gezinme' ?>">
 <a href="/<?= $e($lang ?? 'tr') ?>"><?= ($lang ?? 'tr') === 'en' ? 'Home' : 'Ana Sayfa' ?></a>
 <?php foreach ($taxonomies as $crumb): ?>
 <?php if (($crumb['type'] ?? '') === 'category'): ?>
@@ -69,7 +69,7 @@ $shareIcons = [
 <span class="meta-sep">·</span>
 <?php foreach ($translations as $tLang => $tRow): ?>
 <?php if ((string) $tLang !== (string) $post['lang'] && ($tRow['status'] ?? '') === 'published'): ?>
-<a href="/<?= $e((string) $tLang) ?>/<?= $e((string) $tRow['slug']) ?>" class="lang-pill"><?= $e(strtoupper((string) $tLang)) ?></a>
+<a href="/<?= $e((string) $tLang) ?>/<?= $e((string) $tRow['slug']) ?>" class="lang-pill" hreflang="<?= $e((string) $tLang) ?>" lang="<?= $e((string) $tLang) ?>"><?= $e(strtoupper((string) $tLang)) ?></a>
 <?php endif; ?>
 <?php endforeach; ?>
 <?php endif; ?>
@@ -77,7 +77,8 @@ $shareIcons = [
 <?php if ($shareLinks !== []): ?>
 <p class="share-inline"><span><?= $en ? 'Share' : 'Paylaş' ?></span>
 <?php foreach ($shareLinks as $key => [$label, $href]): ?>
-<a href="<?= $e($href) ?>" rel="noopener noreferrer nofollow" target="_blank" title="<?= $e($label) ?>" aria-label="<?= $e($label) ?>"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><?= $shareIcons[$key] ?></svg></a>
+<?php $shareLabel = $key === 'mail' ? ($en ? 'Share via email' : 'E-posta ile paylaş') : ($en ? 'Share on ' . $label : $label . ' üzerinde paylaş'); ?>
+<a href="<?= $e($href) ?>"<?= $key === 'mail' ? '' : ' rel="noopener noreferrer nofollow" target="_blank"' ?> title="<?= $e($shareLabel) ?>" aria-label="<?= $e($shareLabel) ?>"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><?= $shareIcons[$key] ?></svg></a>
 <?php endforeach; ?>
 </p>
 <?php endif; ?>
@@ -87,15 +88,20 @@ $shareIcons = [
 <div class="article-hero-media"><?= $heroPicture ?></div>
 <?php endif; ?>
 
+<?php $showRail = ($post['type'] ?? 'post') !== 'page' || trim((string) $rendered->tocHtml) !== '' || $hasSidebar; ?>
 <div class="article-layout">
+<?php if ($showRail): ?>
 <aside class="article-rail" aria-label="<?= $en ? 'In this article' : 'Bu yazıda' ?>">
 <?= $rendered->tocHtml ?>
+<?php if (($post['type'] ?? 'post') === 'post'): ?>
 <div class="rail-progress" aria-hidden="true">
 <span class="rail-progress-label"><?= $en ? 'Read' : 'Okundu' ?> <b data-rail-progress-value>0%</b></span>
 <span class="rail-progress-track"><span class="rail-progress-bar" data-rail-progress></span></span>
 </div>
+<?php endif; ?>
 <?php if ($hasSidebar): ?><div class="rail-ads"><?= $sidebarAdsHtml ?></div><?php endif; ?>
 </aside>
+<?php endif; ?>
 <div class="article-body">
 
 <?php if (!empty($paywallUnlocked)): ?>

@@ -56,8 +56,8 @@ return [
         'app_key' => '',
         'app_key_id' => 'k1',                   // etkin ana anahtarın kimliği (anahtar değiştirirken artırın)
         'previous_app_keys' => [],              // eski anahtarlar ['k0' => '...']: değiştirme sırasında eski şifreli verileri açmak için
-        'trusted_proxies' => [],
-        'allowed_hosts' => [],                  // izin verilen alan adları, ör. ['example.com', '*.example.com']
+        'trusted_proxies' => [],                // veya ortam değişkeni: HIDERBLOG_TRUSTED_PROXIES (virgülle ayrılmış CIDR/IP)
+        'allowed_hosts' => [],                  // izin verilen alan adları, ör. ['example.com', '*.example.com'] (kurulumda otomatik doldurulur; alt klasör kurulumu desteklenmez)
         'force_https' => false,
         'force_https_admin' => null,            // null: canlıda panel her zaman HTTPS ister (localhost hariç)
         'csp_mode' => 'enforce',                // 'enforce' | 'report-only' | 'off'

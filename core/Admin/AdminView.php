@@ -227,7 +227,7 @@ final class AdminView
 <h1 id="login-heading">{$e($siteName)}</h1>
 <p>Yönetim paneline güvenli giriş</p>
 </div>
-<button type="button" class="btn btn-ghost" data-theme-toggle aria-pressed="false">Karanlık</button>
+<button type="button" class="btn btn-ghost" data-theme-toggle aria-pressed="true">Aydınlık</button>
 </div>
 
 {$flashHtml}
@@ -301,7 +301,7 @@ HTML;
 <h1 id="tfa-heading">İki Adımlı Doğrulama</h1>
 <p>Uygulamanızdaki 6 haneli kodu veya tek kullanımlık kurtarma kodunuzu girin</p>
 </div>
-<button type="button" class="btn btn-ghost" data-theme-toggle aria-pressed="false">Karanlık</button>
+<button type="button" class="btn btn-ghost" data-theme-toggle aria-pressed="true">Aydınlık</button>
 </div>
 
 {$errorHtml}
@@ -364,7 +364,7 @@ HTML;
 <h1 id="forgot-heading">Şifre Sıfırlama</h1>
 <p>Hesabınıza kayıtlı e-posta adresini girin</p>
 </div>
-<button type="button" class="btn btn-ghost" data-theme-toggle aria-pressed="false">Karanlık</button>
+<button type="button" class="btn btn-ghost" data-theme-toggle aria-pressed="true">Aydınlık</button>
 </div>
 
 {$noticeHtml}
@@ -425,7 +425,7 @@ HTML;
 <h1 id="reset-heading">Yeni Şifre Belirle</h1>
 <p>En az 12 karakterli güçlü bir şifre seçin</p>
 </div>
-<button type="button" class="btn btn-ghost" data-theme-toggle aria-pressed="false">Karanlık</button>
+<button type="button" class="btn btn-ghost" data-theme-toggle aria-pressed="true">Aydınlık</button>
 </div>
 
 {$errorHtml}

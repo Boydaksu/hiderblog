@@ -169,6 +169,28 @@
             })(reactionBtns[r]);
         }
 
+        var copyToClipboard = function (text, onDone) {
+            var fallback = function () {
+                try {
+                    var ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.left = '-9999px';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    onDone();
+                } catch (e) { /* clipboard blocked */ }
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(onDone).catch(fallback);
+            } else {
+                fallback();
+            }
+        };
+
         var copyBtns = document.querySelectorAll('[data-copy-url]');
         for (var c = 0; c < copyBtns.length; c++) {
             (function (btn) {
@@ -187,11 +209,7 @@
                             }, 2000);
                         }
                     };
-                    if (navigator.clipboard && navigator.clipboard.writeText) {
-                        navigator.clipboard.writeText(url).then(done).catch(done);
-                    } else {
-                        done();
-                    }
+                    copyToClipboard(url, done);
                 });
             })(copyBtns[c]);
         }
@@ -210,7 +228,7 @@
                         return;
                     }
                     var codeText = codeEl.textContent || '';
-                    var markCopied = function () {
+                    copyToClipboard(codeText, function () {
                         btn.classList.add('is-copied');
                         btn.textContent = copiedLabel;
                         if (timer) {
@@ -220,26 +238,7 @@
                             btn.classList.remove('is-copied');
                             btn.textContent = originalLabel;
                         }, 2000);
-                    };
-                    var fallbackCopy = function () {
-                        try {
-                            var ta = document.createElement('textarea');
-                            ta.value = codeText;
-                            ta.setAttribute('readonly', '');
-                            ta.style.position = 'fixed';
-                            ta.style.left = '-9999px';
-                            document.body.appendChild(ta);
-                            ta.select();
-                            document.execCommand('copy');
-                            document.body.removeChild(ta);
-                            markCopied();
-                        } catch (e) { /* clipboard blocked */ }
-                    };
-                    if (navigator.clipboard && navigator.clipboard.writeText) {
-                        navigator.clipboard.writeText(codeText).then(markCopied).catch(fallbackCopy);
-                    } else {
-                        fallbackCopy();
-                    }
+                    });
                 });
             })(codeCopyBtns[cc]);
         }
