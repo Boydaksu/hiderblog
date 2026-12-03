@@ -522,6 +522,22 @@ final class FrontController
                 static fn(array $t): bool => (int) ($t['post_count'] ?? 0) > 0,
             )), 0, 10)
             : [];
+        // Right column (first page only): most read this week and the editor's picks.
+        $trending = [];
+        $editorPicks = [];
+        if ($isFirstPage) {
+            if ($this->moduleEnabled('analytics')) {
+                try {
+                    $topIds = array_values(array_filter(array_map(static fn(array $r): int => (int) ($r['post_id'] ?? 0), $this->analytics->topPages(7, 20))));
+                    $trending = array_slice($this->posts->publishedCardsByIds($topIds, $lang), 0, 5);
+                } catch (\Throwable) {
+                    $trending = [];
+                }
+            }
+            $editorPicks = $this->posts->editorPicks($lang, 4);
+        }
+        $pickPictures = $this->renderCardPictures($editorPicks, false, true);
+
         $siteName = $this->seo->siteName;
         $siteDesc = $this->seo->setting('site_description', '');
         if ($siteDesc === '' || ($lang === 'en' && $lang !== $this->config->defaultLocale)) {
@@ -554,10 +570,14 @@ final class FrontController
             'headTags' => $headTags,
             'listing' => $listing,
             'paginationBase' => '/' . $lang . '?',
+            'activeNavPath' => '/' . $lang,
             'cardPictures' => $cardPictures,
             'cardCategories' => $cardCategories,
             'isFirstPage' => $isFirstPage,
             'topics' => $topics,
+            'trending' => $trending,
+            'editorPicks' => $editorPicks,
+            'pickPictures' => $pickPictures,
             'sidebarAdsHtml' => $sidebarAdsHtml,
             'newsletterFormHtml' => $isFirstPage ? $this->newsletterForm($lang, $request->path) : '',
             'analyticsBeacon' => $this->analyticsSnippet(null),
@@ -639,6 +659,7 @@ final class FrontController
             'headTags' => $headTags,
             'taxonomy' => $taxonomy,
             'listing' => $listing,
+            'activeNavPath' => $archivePath,
             'paginationBase' => '/' . $lang . '/' . $type->value . '/' . (string) $taxonomy['slug'] . '?',
             'cardPictures' => $this->renderCardPictures($listing['items']),
             'sidebarAdsHtml' => $sidebarAdsHtml,

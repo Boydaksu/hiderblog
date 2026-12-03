@@ -113,8 +113,16 @@ try {
     $themeManager->setColorMode('light');
 
     $assert('home_has_lead_story', substr_count($home, 'class="post-item post-item--lead"') === 1 && str_contains($home, 'Yazı en-yeni-yazi'));
-    $assert('home_has_two_tiles', substr_count($home, 'class="post-item post-item--tile"') === 2);
-    $assert('home_latest_list', str_contains($home, 'id="latest-title"') && substr_count($home, 'class="post-item post-item--row"') === 2);
+    $assert('home_cards_after_lead', substr_count($home, 'class="post-item post-item--tile"') === 4 && !str_contains($home, 'post-item--row'));
+    $assert('home_latest_grid', str_contains($home, 'id="latest-title"') && str_contains($home, '<ol class="post-grid">'));
+    $assert('home_side_column', str_contains($home, 'class="home-aside"') && str_contains($home, 'id="newsletter-title"') && !str_contains($home, 'id="picks-title"'));
+    $db->execute("UPDATE posts SET is_featured = 1 WHERE slug = 'eski-yazi'");
+    $app->make(Core\Cache::class)->purgeAll();
+    $homeWithPick = $app->handle(new Request(HttpMethod::GET, '/tr'))->body;
+    $idOf = static fn(string $slug): int => (int) $db->fetchColumn('SELECT id FROM posts WHERE slug = ?', [$slug]);
+    $trendRows = $posts->publishedCardsByIds([$idOf('ucuncu-yazi'), 999999, $idOf('eski-yazi')], 'tr');
+    $assert('trend_cards_keep_order', array_column($trendRows, 'slug') === ['ucuncu-yazi', 'eski-yazi'], implode(',', array_column($trendRows, 'slug')));
+    $assert('home_editor_pick_in_side_column', str_contains($homeWithPick, 'id="picks-title"') && preg_match('#class="pick-list">\s*<li><a href="/tr/eski-yazi">#', $homeWithPick) === 1);
     $assert('cover_for_imageless_posts', str_contains($home, 'class="post-cover cover-'));
     $assert('human_dates', str_contains($home, '<time datetime="2026-11-05">5 Kasım 2026</time>'));
     $assert('single_prev_next', str_contains($single, 'href="/tr/eski-yazi" rel="prev"') && str_contains($single, 'href="/tr/ucuncu-yazi" rel="next"'));
@@ -122,7 +130,7 @@ try {
 
     $assert('skip_link_targets_main', str_contains($home, 'class="skip-link" href="#main"') && str_contains($home, 'id="main"'));
     $assert('no_js_mobile_menu', str_contains($home, 'id="nav-toggle"') && str_contains($home, 'for="nav-toggle"') && str_contains($home, 'id="site-nav"'));
-    $assert('home_list_markup', str_contains($home, '<ol class="post-list">') && str_contains($home, '<li class="post-item post-item--row">'));
+    $assert('home_list_markup', str_contains($home, '<ol class="post-list post-list--lead"') && str_contains($home, '<li class="post-item post-item--tile">'));
     $assert('exactly_one_h1_on_home', substr_count($home, '<h1') === 1);
     $assert('exactly_one_h1_on_single', substr_count($single, '<h1') === 1);
     $assert('single_author_box', str_contains($single, 'class="author-box"') && str_contains($single, 'Kısa biyografi.'));
@@ -130,6 +138,9 @@ try {
     $assert('theme_css_url_is_versioned', preg_match('#href="/theme-assets/style\.css\?v=[0-9a-f]{10}"#', $home) === 1);
     $assert('color_toggle_button', str_contains($home, 'data-theme-toggle') && str_contains($home, ' hidden>') && preg_match('#<script src="/theme-assets/theme-mode\.js\?v=[0-9a-f]{10}"></script>#', $home) === 1, 'button hidden until the script shows it');
     $assert('single_rail_and_share', str_contains($single, 'class="article-rail"') && str_contains($single, 'class="share-inline"') && str_contains($single, 'https://www.linkedin.com/sharing/share-offsite/?url=http%3A%2F%2F127.0.0.1%2Ftr%2Ftema-yazisi'));
+    $header = substr($single, (int) strpos($single, '<header class="article-header">'), (int) strpos($single, '</header>', (int) strpos($single, '<header class="article-header">')) - (int) strpos($single, '<header class="article-header">'));
+    $assert('single_share_under_title', str_contains($header, 'class="share-inline"') && substr_count($single, 'class="share-inline"') === 1);
+    $assert('single_rail_reading_progress', str_contains($single, 'data-rail-progress') && str_contains($single, 'data-rail-progress-value'));
     $assert('html_revalidates_in_browser', str_contains((string) $app->handle(new Request(HttpMethod::GET, '/tr/ucuncu-yazi'))->header('Cache-Control'), 'max-age=0, s-maxage='));
     $assert('theme_has_no_inline_scripts', !preg_match('#<script(?![^>]*(application/ld\+json|data-post-id|src=))[^>]*>#', $home . $single), 'only JSON-LD and the analytics beacon may be inline');
 } finally {

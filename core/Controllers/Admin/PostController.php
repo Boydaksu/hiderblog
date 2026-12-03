@@ -891,6 +891,7 @@ final class PostController
         }
 
         $noindexChecked = (int) ($post['robots_noindex'] ?? 0) === 1 ? ' checked' : '';
+        $featuredChecked = (int) ($post['is_featured'] ?? 0) === 1 ? ' checked' : '';
         $lockChoices = [];
         foreach (LockType::cases() as $lt) {
             $lockChoices[$lt->value] = $lt->label();
@@ -951,7 +952,7 @@ final class PostController
         $previewUrl = $adminBase . '/editor/preview';
         $seoSiteUrl = $this->seo?->siteUrl ?? rtrim($this->config->baseUrl, '/');
         $seoSiteName = $this->seo?->siteName ?? $this->config->appName;
-        $content = $this->view->template('posts/form', compact('adminBase', 'aiEnabled', 'autosaveDraft', 'baseUrl', 'canonicalVal', 'categories', 'contentVal', 'csrf', 'defaultLang', 'editorialNoteVal', 'excerptVal', 'expectedVersion', 'featuredId', 'formAction', 'formatVal', 'hasLock', 'heading', 'isEdit', 'locales', 'lockChoices', 'lockLabel', 'lockTypeVal', 'mediaChoices', 'noindexChecked', 'paywallOn', 'postId', 'previewUrl', 'publishedAtVal', 'revisions', 'schemaDataVal', 'schemaVal', 'segment', 'selectedMedia', 'selectedSeriesId', 'selectedTaxIds', 'seoDescVal', 'seoSiteName', 'seoSiteUrl', 'seoTitleVal', 'seriesChoices', 'seriesOrderVal', 'showTaxonomies', 'slugVal', 'sourcePost', 'statusChoices', 'statusVal', 'tags', 'titleVal', 'tldrVal', 'translations', 'type'));
+        $content = $this->view->template('posts/form', compact('adminBase', 'aiEnabled', 'autosaveDraft', 'baseUrl', 'canonicalVal', 'categories', 'contentVal', 'csrf', 'defaultLang', 'editorialNoteVal', 'excerptVal', 'expectedVersion', 'featuredChecked', 'featuredId', 'formAction', 'formatVal', 'hasLock', 'heading', 'isEdit', 'locales', 'lockChoices', 'lockLabel', 'lockTypeVal', 'mediaChoices', 'noindexChecked', 'paywallOn', 'postId', 'previewUrl', 'publishedAtVal', 'revisions', 'schemaDataVal', 'schemaVal', 'segment', 'selectedMedia', 'selectedSeriesId', 'selectedTaxIds', 'seoDescVal', 'seoSiteName', 'seoSiteUrl', 'seoTitleVal', 'seriesChoices', 'seriesOrderVal', 'showTaxonomies', 'slugVal', 'sourcePost', 'statusChoices', 'statusVal', 'tags', 'titleVal', 'tldrVal', 'translations', 'type'));
 
         return $this->view->render($heading, $content, $user, [
             'activeNav' => $segment,

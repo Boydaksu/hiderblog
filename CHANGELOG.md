@@ -2,6 +2,11 @@
 
 ## Yayımlanmamış
 
+- **Ön yüz yenilendi (dergi düzeni):** yapışkan üst çubuk (logo, geniş arama kutusu, dil, açık/koyu) ve altında menü satırı; açık sayfanın menü bağlantısı işaretli. Başlıklar ve kartlar modern sans yazı tipinde, okuma metni serif kaldı.
+- **Ana sayfa sağ sütunlu:** solda büyük manşet ve 3:2 görselli kart ızgarası; sağda "Bu hafta çok okunanlar" (istatistik modülünden, numaralı), "Editörün seçimi", konular ve e-bülten. Sağda gösterilecek bir şey yoksa tek sütun.
+- **Editörün seçimi:** yazı düzenleyicide yeni onay kutusu (`0012_post_editor_pick`; güncellemeden sonra `php migrate.php`).
+- **Yazı sayfası:** paylaşım düğmeleri (X, LinkedIn, WhatsApp, e-posta) başlığın altında ikon olarak; içindekiler geniş ekranda solda yapışkan, okunan bölüm vurgulu, altında "Okundu %" çubuğu. Ara başlıklar yapışkan üst çubuğun altında kalmıyor. "TL;DR" kutusu "Kısa cevap" oldu; yazar satırında ve yazar kutusunda baş harf rozeti.
+- **Kategori/etiket sayfaları:** başlıkta tür ve yazı sayısı ("Kategori · 3 yazı"), yazılar üç sütunlu kart ızgarasında.
 - **Yeni admin kabuğu, koyu "komuta merkezi":** panel varsayılan olarak koyu açılıyor (açık tema düğmesi duruyor, seçim hatırlanıyor). 35 öğelik sol menü yerine beş ikonlu dar şerit: Panel, İçerik, Kitle, Site, Sistem. Üzerine gelince ya da tıklayınca grubun sayfaları yanda açılıyor, açık sayfanın grubu işaretli; telefonda çekmece içinde açılır liste. Üst çubuğun ortasında arama/komut kutusu (⌘K). Eklentilerin menü öğeleri `group` vermezse bölümüne göre yerleşiyor.
 - **Kontrol paneli sadeleşti:** selamlama ve "Yeni yazı"; tek satır durum ışıkları (site yayında/bakımda/gizli, cron, son yedek, e-posta, güvenlik/2FA; her biri ilgili ekrana gidiyor); "Bugün" kartı (görüntülenme, tekil ziyaretçi, düne göre değişim, 7 günlük çizgi); "Sırada" listesi (onay bekleyen yorum, incelemedeki yazı, okunmamış mesaj, zamanlanmış yazı ve sıradakinin saati, taslaklar). Sistem bilgisi ve önbellek temizleme en altta tek satır.
 - **Paket `public_html` içine olduğu gibi açılabiliyor:** kökteki yeni `.htaccess` bütün istekleri `public/`'e yönlendiriyor; `core/`, `modules/`, `storage/` ve `config.php` web'den kapalı kalıyor (Apache'de denendi). `mod_rewrite` kapalıysa her şey kilitleniyor ve ne yapılacağını anlatan sayfa çıkıyor; `.htaccess` okumayan sunucuda kökteki `index.php` aynı açıklamayı gösteriyor.

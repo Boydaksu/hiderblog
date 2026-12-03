@@ -62,6 +62,58 @@
             updateProgress();
         }
 
+        // Article rail: highlight the section being read and show how much of the text is read.
+        var prose = document.querySelector('.article-body .prose');
+        var railBar = document.querySelector('[data-rail-progress]');
+        var railValue = document.querySelector('[data-rail-progress-value]');
+        var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.article-rail .toc a[href^="#"]'));
+        var sections = [];
+        for (var s = 0; s < tocLinks.length; s++) {
+            var target = document.getElementById(decodeURIComponent(tocLinks[s].getAttribute('href').slice(1)));
+            if (target) {
+                sections.push({ link: tocLinks[s], el: target });
+            }
+        }
+        if (prose && (railBar || sections.length)) {
+            var ticking = false;
+            var updateRail = function () {
+                ticking = false;
+                var rect = prose.getBoundingClientRect();
+                var span = rect.height - window.innerHeight * 0.6;
+                var read = span > 0 ? (window.innerHeight * 0.4 - rect.top) / span : (rect.top < window.innerHeight ? 1 : 0);
+                var pct = Math.round(Math.min(1, Math.max(0, read)) * 100);
+                if (railBar) {
+                    railBar.style.width = pct + '%';
+                }
+                if (railValue) {
+                    railValue.textContent = pct + '%';
+                }
+                var current = null;
+                for (var k = 0; k < sections.length; k++) {
+                    if (sections[k].el.getBoundingClientRect().top <= 160) {
+                        current = sections[k];
+                    }
+                }
+                for (var m = 0; m < sections.length; m++) {
+                    var on = sections[m] === current;
+                    sections[m].link.classList.toggle('is-active', on);
+                    if (on) {
+                        sections[m].link.setAttribute('aria-current', 'location');
+                    } else {
+                        sections[m].link.removeAttribute('aria-current');
+                    }
+                }
+            };
+            window.addEventListener('scroll', function () {
+                if (!ticking) {
+                    ticking = true;
+                    window.requestAnimationFrame(updateRail);
+                }
+            }, { passive: true });
+            window.addEventListener('resize', updateRail);
+            updateRail();
+        }
+
         var reactionBtns = document.querySelectorAll('[data-reaction-btn]');
         var reactedKeyPrefix = 'hb-react-';
         for (var r = 0; r < reactionBtns.length; r++) {

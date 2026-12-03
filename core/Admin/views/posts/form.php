@@ -30,6 +30,7 @@ declare(strict_types=1);
  * @var string $lockTypeVal
  * @var list<object> $mediaChoices
  * @var string $noindexChecked
+ * @var string $featuredChecked ' checked' when the post is an editor's pick
  * @var bool $paywallOn
  * @var int $postId
  * @var string $previewUrl
@@ -221,6 +222,10 @@ declare(strict_types=1);
 <label for="published-at">Yayın Tarihi (UTC)</label>
 <input id="published-at" name="published_at" type="datetime-local" value="<?= $e($publishedAtVal) ?>">
 </div>
+<?php if ($showTaxonomies): ?>
+<input type="hidden" name="is_featured" value="0">
+<label class="checkbox-item"><input type="checkbox" name="is_featured" value="1"<?= $featuredChecked ?>><span>Editörün seçimi <small class="text-muted">(ana sayfanın yan sütununda)</small></span></label>
+<?php endif ?>
 <div class="field">
 <label for="post-editorial-note">Dahili Editoryal Not <span class="label-hint">(herkese açık yayınlanmaz)</span></label>
 <textarea id="post-editorial-note" name="editorial_note" rows="3" maxlength="2000" placeholder="Yazar / editör inceleme notları..."><?= $e((string) ($editorialNoteVal ?? '')) ?></textarea>

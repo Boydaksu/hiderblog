@@ -14,8 +14,15 @@ declare(strict_types=1);
 $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 ?>
 <div class="wrap">
-<section class="hero">
-<h1><?= $e((string) $taxonomy['name']) ?></h1>
+<?php
+$isTag = ($taxonomy['type'] ?? 'category') === 'tag';
+$total = (int) ($listing['total'] ?? 0);
+$kind = ($lang ?? 'tr') === 'en' ? ($isTag ? 'Tag' : 'Category') : ($isTag ? 'Etiket' : 'Kategori');
+$countLabel = ($lang ?? 'tr') === 'en' ? $total . ' ' . ($total === 1 ? 'article' : 'articles') : $total . ' yazı';
+?>
+<section class="hero archive-hero">
+<p class="archive-kicker"><?= $e($kind) ?> · <?= $e($countLabel) ?></p>
+<h1><?= $e($isTag ? '#' . (string) $taxonomy['name'] : (string) $taxonomy['name']) ?></h1>
 <?php if (!empty($taxonomy['description'])): ?>
 <p><?= $e((string) $taxonomy['description']) ?></p>
 <?php endif; ?>
@@ -25,11 +32,12 @@ $hasSidebar = trim((string) ($sidebarAdsHtml ?? '')) !== '';
 <?php if (($listing['items'] ?? []) === []): ?>
 <p class="empty-note"><?= ($lang ?? 'tr') === 'en' ? 'No posts found in this archive.' : 'Bu arşivde henüz yazı bulunmuyor.' ?></p>
 <?php else: ?>
-<ol class="post-list">
+<ol class="post-grid post-grid--archive">
 <?php foreach ($listing['items'] as $item): ?>
 <?= $partial('partials/post-card.php', [
     'post' => $item,
     'pictureHtml' => $cardPictures[(int) $item['id']] ?? '',
+    'variant' => 'tile',
 ]) ?>
 <?php endforeach; ?>
 </ol>

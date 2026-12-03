@@ -665,6 +665,53 @@ final class PostRepository
             ->paginate(max(1, $page), $perPage);
     }
 
+    /**
+     * Published posts marked "Editörün seçimi", newest first (empty before migration 0012).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function editorPicks(string $lang, int $limit = 4): array
+    {
+        if (!$this->hasColumn('is_featured')) {
+            return [];
+        }
+
+        return $this->db->table('posts', 'p')
+            ->select('p.id', 'p.lang', 'p.slug', 'p.title', 'p.excerpt', 'p.tldr_summary', 'p.featured_image_id', 'p.published_at')
+            ->where('p.type', 'post')
+            ->where('p.status', PostStatus::PUBLISHED->value)
+            ->where('p.lang', $lang)
+            ->where('p.is_featured', 1)
+            ->orderBy('p.published_at', 'DESC')
+            ->limit(max(1, $limit))
+            ->get();
+    }
+
+    /**
+     * Published post cards for the given ids, in the order given (unknown or other-language ids are skipped).
+     *
+     * @param list<int> $ids
+     * @return list<array<string, mixed>>
+     */
+    public function publishedCardsByIds(array $ids, string $lang): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn(int $id): bool => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+        $rows = $this->db->fetchAll(
+            'SELECT ' . self::CARD_COLUMNS . ' FROM posts p WHERE p.type = ? AND p.status = ? AND p.lang = ? AND p.id IN ('
+            . implode(',', array_fill(0, count($ids), '?')) . ')',
+            ['post', PostStatus::PUBLISHED->value, $lang, ...$ids],
+        );
+        $byId = [];
+        foreach ($rows as $row) {
+            $byId[(int) $row['id']] = $row;
+        }
+
+        return array_values(array_filter(array_map(static fn(int $id): ?array => $byId[$id] ?? null, $ids)));
+    }
+
     /** Columns a post card needs (lists, related posts, previous/next). */
     private const string CARD_COLUMNS = 'p.id, p.lang, p.slug, p.title, p.excerpt, p.tldr_summary, p.featured_image_id, p.published_at';
 
@@ -955,6 +1002,8 @@ final class PostRepository
             'published_at' => $publishedAt,
         ] + ($this->hasColumn('robots_noindex') ? [
             'robots_noindex' => (string) ($data['robots_noindex'] ?? ($existing['robots_noindex'] ?? '0')) === '1' ? 1 : 0,
+        ] : []) + ($this->hasColumn('is_featured') ? [
+            'is_featured' => $type === PostType::POST && (string) ($data['is_featured'] ?? ($existing['is_featured'] ?? '0')) === '1' ? 1 : 0,
         ] : []) + ($this->hasColumn('editorial_note') ? [
             'editorial_note' => mb_substr(trim((string) ($data['editorial_note'] ?? ($existing['editorial_note'] ?? ''))), 0, 2000),
         ] : []);

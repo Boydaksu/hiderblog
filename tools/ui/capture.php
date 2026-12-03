@@ -160,6 +160,7 @@ $titles = [
     'Cron yoksa ne olur? Pseudo-cron gerçekleri',
 ];
 $firstSlug = '';
+$postIds = [];
 foreach ($titles as $i => $t) {
     $id = $posts->create([
         'type' => 'post', 'status' => 'published', 'lang' => 'tr', 'title' => $t, 'slug' => '',
@@ -172,6 +173,15 @@ foreach ($titles as $i => $t) {
     if ($i === 0) {
         $firstSlug = (string) $posts->findById($id)['slug'];
         $firstId = $id;
+    }
+    $postIds[] = $id;
+}
+// Home side column: two editor's picks and a week of views (trend list).
+$db->execute('UPDATE posts SET is_featured = 1 WHERE id IN (?, ?)', [$postIds[2], $postIds[5]]);
+foreach ($postIds as $i => $pid) {
+    for ($d = 0; $d < 7; $d++) {
+        $views = max(1, (8 - $i) * 15 + (($i * 7 + $d * 3) % 11) * 4);
+        $db->insert('analytics_daily', ['post_id' => $pid, 'path' => '/tr/p' . $pid, 'stat_date' => gmdate('Y-m-d', time() - 86400 * $d), 'views' => $views, 'unique_visitors' => intdiv($views * 3, 4), 'avg_read_seconds' => 90 + $i * 10]);
     }
 }
 $posts->create(['type' => 'page', 'status' => 'published', 'lang' => 'tr', 'title' => 'Hakkımda', 'slug' => 'hakkimda', 'content' => 'Bu blog, sade ve hızlı yayıncılık üzerine notlar içerir.', 'content_format' => 'markdown'], $adminId);

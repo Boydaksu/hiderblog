@@ -25,10 +25,16 @@ $en = ($lang ?? 'tr') === 'en';
 $shareUrl = (string) ($canonicalUrl ?? '');
 $shareText = (string) $post['title'];
 $shareLinks = $shareUrl === '' ? [] : [
-    'X' => 'https://x.com/intent/post?url=' . rawurlencode($shareUrl) . '&text=' . rawurlencode($shareText),
-    'LinkedIn' => 'https://www.linkedin.com/sharing/share-offsite/?url=' . rawurlencode($shareUrl),
-    'WhatsApp' => 'https://wa.me/?text=' . rawurlencode($shareText . ' ' . $shareUrl),
-    ($en ? 'E-mail' : 'E-posta') => 'mailto:?subject=' . rawurlencode($shareText) . '&body=' . rawurlencode($shareUrl),
+    'x' => ['X', 'https://x.com/intent/post?url=' . rawurlencode($shareUrl) . '&text=' . rawurlencode($shareText)],
+    'linkedin' => ['LinkedIn', 'https://www.linkedin.com/sharing/share-offsite/?url=' . rawurlencode($shareUrl)],
+    'whatsapp' => ['WhatsApp', 'https://wa.me/?text=' . rawurlencode($shareText . ' ' . $shareUrl)],
+    'mail' => [$en ? 'E-mail' : 'E-posta', 'mailto:?subject=' . rawurlencode($shareText) . '&body=' . rawurlencode($shareUrl)],
+];
+$shareIcons = [
+    'x' => '<path d="M4 4l16 16M20 4 4 20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+    'linkedin' => '<rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 10.5V16M8 7.8v.1M11.5 16v-5.5M11.5 13c0-1.6 1-2.6 2.3-2.6S16 11.3 16 13v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/>',
+    'whatsapp' => '<path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 9.5c.3 2.2 2.3 4.4 5 5l1-1.2-1.6-.8-.7.7c-.9-.4-1.7-1.2-2.1-2.1l.7-.7-.8-1.6z" fill="currentColor"/>',
+    'mail' => '<rect x="3.5" y="5.5" width="17" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
 ];
 ?>
 <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
@@ -45,7 +51,9 @@ $shareLinks = $shareUrl === '' ? [] : [
 
 <header class="article-header">
 <h1><?= $e((string) $post['title']) ?></h1>
-<div class="meta-row">
+<?php $authorInitial = mb_strtoupper(mb_substr(trim((string) ($post['author_name'] ?? '')) ?: 'E', 0, 1)); ?>
+<div class="meta-row article-meta">
+<span class="meta-avatar" aria-hidden="true"><?= $e($authorInitial) ?></span>
 <?php if (($authorUrl ?? '') !== ''): ?>
 <a href="<?= $e((string) $authorUrl) ?>" rel="author"><?= $e((string) ($post['author_name'] ?? 'Editör')) ?></a>
 <?php else: ?>
@@ -66,6 +74,13 @@ $shareLinks = $shareUrl === '' ? [] : [
 <?php endforeach; ?>
 <?php endif; ?>
 </div>
+<?php if ($shareLinks !== []): ?>
+<p class="share-inline"><span><?= $en ? 'Share' : 'Paylaş' ?></span>
+<?php foreach ($shareLinks as $key => [$label, $href]): ?>
+<a href="<?= $e($href) ?>" rel="noopener noreferrer nofollow" target="_blank" title="<?= $e($label) ?>" aria-label="<?= $e($label) ?>"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><?= $shareIcons[$key] ?></svg></a>
+<?php endforeach; ?>
+</p>
+<?php endif; ?>
 </header>
 
 <?php if ($heroPicture !== ''): ?>
@@ -75,16 +90,10 @@ $shareLinks = $shareUrl === '' ? [] : [
 <div class="article-layout">
 <aside class="article-rail" aria-label="<?= $en ? 'In this article' : 'Bu yazıda' ?>">
 <?= $rendered->tocHtml ?>
-<?php if ($shareLinks !== []): ?>
-<div class="rail-share">
-<p class="section-title"><?= $en ? 'Share' : 'Paylaş' ?></p>
-<ul>
-<?php foreach ($shareLinks as $label => $href): ?>
-<li><a href="<?= $e($href) ?>" rel="noopener noreferrer nofollow" target="_blank"><?= $e($label) ?></a></li>
-<?php endforeach; ?>
-</ul>
+<div class="rail-progress" aria-hidden="true">
+<span class="rail-progress-label"><?= $en ? 'Read' : 'Okundu' ?> <b data-rail-progress-value>0%</b></span>
+<span class="rail-progress-track"><span class="rail-progress-bar" data-rail-progress></span></span>
 </div>
-<?php endif; ?>
 <?php if ($hasSidebar): ?><div class="rail-ads"><?= $sidebarAdsHtml ?></div><?php endif; ?>
 </aside>
 <div class="article-body">
@@ -94,7 +103,7 @@ $shareLinks = $shareUrl === '' ? [] : [
 <?php endif; ?>
 
 <?php if ($tldr !== ''): ?>
-<aside class="tldr-box"><strong>TL;DR:</strong> <?= $e($tldr) ?></aside>
+<aside class="tldr-box"><strong class="tldr-label"><?= $en ? 'In short' : 'Kısa cevap' ?></strong><?= $e($tldr) ?></aside>
 <?php endif; ?>
 
 <?php if (is_array($seriesNav ?? null) && !empty($seriesNav['top_html'])): ?>
@@ -114,21 +123,13 @@ $shareLinks = $shareUrl === '' ? [] : [
 </div>
 <?php endif; ?>
 
-<?php if ($shareLinks !== []): ?>
-<p class="share-inline"><span><?= $en ? 'Share:' : 'Paylaş:' ?></span>
-<?php foreach ($shareLinks as $label => $href): ?>
-<a href="<?= $e($href) ?>" rel="noopener noreferrer nofollow" target="_blank"><?= $e($label) ?></a>
-<?php endforeach; ?>
-</p>
-<?php endif; ?>
-
 <?= $reactionsHtml ?? '' ?>
 
 <?php $authorBio = trim((string) ($post['author_bio'] ?? '')); ?>
 <?php if (($post['type'] ?? 'post') === 'post' && ($authorBio !== '' || ($authorUrl ?? '') !== '')): ?>
 <aside class="author-box" aria-label="<?= ($lang ?? 'tr') === 'en' ? 'About the author' : 'Yazar hakkında' ?>">
 <?php $avatar = (string) ($post['author_avatar'] ?? ''); ?>
-<?php if (preg_match('#^(https?://|/)#i', $avatar) === 1): ?><img src="<?= $e($avatar) ?>" alt="" width="56" height="56" loading="lazy"><?php endif; ?>
+<?php if (preg_match('#^(https?://|/)#i', $avatar) === 1): ?><img src="<?= $e($avatar) ?>" alt="" width="56" height="56" loading="lazy"><?php else: ?><span class="author-initial" aria-hidden="true"><?= $e($authorInitial) ?></span><?php endif; ?>
 <div>
 <?php if (($authorUrl ?? '') !== ''): ?>
 <a class="author-name" href="<?= $e((string) $authorUrl) ?>" rel="author"><?= $e((string) ($post['author_name'] ?? '')) ?></a>
