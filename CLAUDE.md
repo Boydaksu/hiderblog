@@ -68,6 +68,7 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 
 ## Kurallar
 - Üretimde sıfır bağımlılık. Geliştirme araçları serbest, ama release ZIP'ine girmez.
+- Metin araması (kullanıcının yazdığı terim) `LIKE` ile elle yazılmaz: `QueryBuilder::whereContainsAny([kolonlar], $terim)` ya da ham SQL'de `Database::containsAnySql()` (Türkçe harf katlama, `%`/`_` kaçışı).
 - SQL her zaman QueryBuilder ya da parametreli sorgu ile. HTML çıktısı escape edilir, kullanıcı HTML'i `HtmlSanitizer`'dan geçer.
 - Yetki kontrolü `AuthorizationPolicy`'de, içerik görünürlüğü `ContentAccessPolicy`'de; controller'larda kopyalanmaz.
 - Dış HTTP isteği yalnızca `SafeHttpClient` ile. Riskli özellikler `SafetyFlags` ile kapalı başlar.

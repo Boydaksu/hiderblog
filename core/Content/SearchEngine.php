@@ -10,6 +10,7 @@ use Core\Enums\DatabaseDriver;
 use Core\Enums\PostStatus;
 use Core\Event;
 use Core\Response;
+use Core\Support\TurkishFold;
 use Throwable;
 
 /**
@@ -18,17 +19,7 @@ use Throwable;
  */
 final class SearchEngine
 {
-    private const array TR_MAP = [
-        'İ' => 'i', 'I' => 'i', 'ı' => 'i',
-        'Ç' => 'c', 'ç' => 'c',
-        'Ğ' => 'g', 'ğ' => 'g',
-        'Ö' => 'o', 'ö' => 'o',
-        'Ş' => 's', 'ş' => 's',
-        'Ü' => 'u', 'ü' => 'u',
-        'Â' => 'a', 'â' => 'a',
-        'Î' => 'i', 'î' => 'i',
-        'Û' => 'u', 'û' => 'u',
-    ];
+    private const array TR_MAP = TurkishFold::MAP;
 
     private ?bool $ftsAvailable = null;
 

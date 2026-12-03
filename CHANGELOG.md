@@ -4,6 +4,7 @@
 
 - **Güvenlik kısıtı mesajları anlaşılır:** kapalı bir özellik kullanılınca çıkan mesaj artık eski iş numaraları yerine neyin kapalı olduğunu ve hangi `config.php` ayarıyla açılacağını söylüyor (ör. "Açmak için config.php içinde safety.allow_outbound_dispatches => true"). Eskimiş "… eklenene kadar kapalı" açıklamaları güncel durumla değiştirildi. JSON yanıtındaki `owner_phase`/`requirements` alanları geriye uyum için aynen duruyor.
 - `config.example.php` güvenlik ayarlarının yorumları Türkçe ve ne işe yaradıklarını anlatıyor; kod yorumlarındaki eski süreç etiketleri (`ST95`, `SEC-xx`) temizlendi.
+- **Admin aramaları Türkçe harfleri tanıyor:** yazı listesi, medya, seriler, iletişim mesajları, affiliate linkleri, denetim kaydı ve hızlı arama (⌘K) artık büyük/küçük harf ve İ/ı/i, Ş/s, Ö/o gibi farkları yok sayıyor ("istanbul" yazınca "İstanbul" bulunur). SQLite'ın `LIKE`'ı yalnızca ASCII harfleri katladığı için bağlantıya `hb_fold()` fonksiyonu eklendi; aramadaki `%` ve `_` artık joker değil, düz karakter.
 - Admin şablonlarında satır içi stil 120 → 84 (kod kutuları `code-block`, küçük giriş kutuları `input-sm`, `hr` ve hizalama sınıfları).
 
 ## 2.4.0 (2026-12-03)

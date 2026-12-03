@@ -36,9 +36,8 @@ final class SeriesRepository
         $where = '';
         $params = [];
         if (trim($search) !== '') {
-            $needle = '%' . trim($search) . '%';
-            $where = 'WHERE (s.title LIKE ? OR s.slug LIKE ?)';
-            $params = [$needle, $needle];
+            [$match, $params] = $this->db->containsAnySql(['s.title', 's.slug'], trim($search));
+            $where = 'WHERE ' . $match;
         }
 
         $sql = "SELECT s.*, "

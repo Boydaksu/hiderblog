@@ -157,6 +157,27 @@ final class QueryBuilder
     }
 
     /**
+     * Adds a grouped "any of these columns contains $term" condition that ignores Turkish
+     * case and accents (searching "istanbul" finds "İstanbul"). See Database::containsAnySql().
+     *
+     * @param list<string> $columns
+     */
+    public function whereContainsAny(array $columns, string $term, string $boolean = 'AND'): self
+    {
+        [$sql, $bindings] = $this->db->containsAnySql(
+            array_map(fn(string $c): string => $this->quote($c), $columns),
+            $term,
+        );
+        $this->wheres[] = [
+            'boolean' => $this->normalizeBoolean($boolean),
+            'sql' => $sql,
+            'bindings' => $bindings,
+        ];
+
+        return $this;
+    }
+
+    /**
      * Adds a WHERE column IN (?, ?, ...) clause safely handling empty lists.
      *
      * @param array<int|string, mixed> $values

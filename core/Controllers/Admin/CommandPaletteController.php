@@ -370,10 +370,9 @@ final class CommandPaletteController
         }
 
         if ($query !== '') {
-            $needle = '%' . $query . '%';
-            $whereParts[] = '(title LIKE ? OR slug LIKE ?)';
-            $params[] = $needle;
-            $params[] = $needle;
+            [$match, $matchParams] = $this->db->containsAnySql(['title', 'slug'], $query);
+            $whereParts[] = $match;
+            array_push($params, ...$matchParams);
         }
 
         $whereSql = $whereParts !== [] ? 'WHERE ' . implode(' AND ', $whereParts) : '';
@@ -402,11 +401,11 @@ final class CommandPaletteController
         }
 
         if ($query !== '' && $this->authz->can($user, 'content.manage_others')) {
-            $needle = '%' . $query . '%';
+            [$match, $matchParams] = $this->db->containsAnySql(['name', 'slug'], $query);
             $taxTable = $this->db->quoteIdentifier('taxonomies');
             $taxRows = $this->db->fetchAll(
-                "SELECT id, name, slug, type, lang FROM {$taxTable} WHERE (name LIKE ? OR slug LIKE ?) ORDER BY name ASC LIMIT 4",
-                [$needle, $needle],
+                "SELECT id, name, slug, type, lang FROM {$taxTable} WHERE {$match} ORDER BY name ASC LIMIT 4",
+                $matchParams,
             );
 
             foreach ($taxRows as $tax) {

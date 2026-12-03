@@ -6,6 +6,7 @@ namespace Core;
 
 use Core\Database\QueryBuilder;
 use Core\Enums\DatabaseDriver;
+use Core\Support\TurkishFold;
 use InvalidArgumentException;
 use PDO;
 use PDOException;
@@ -599,6 +600,39 @@ final class Database
     }
 
     /**
+     * SQLite's LIKE folds only ASCII letters; hb_fold() gives it Turkish case/accent folding.
+     */
+    private function registerSqliteFunctions(PDO $pdo): void
+    {
+        $fold = static fn(mixed $v): ?string => $v === null ? null : TurkishFold::fold((string) $v);
+        if ($pdo instanceof \Pdo\Sqlite) {
+            $pdo->createFunction('hb_fold', $fold, 1, \Pdo\Sqlite::DETERMINISTIC);
+        } else {
+            $pdo->sqliteCreateFunction('hb_fold', $fold, 1);
+        }
+    }
+
+    /**
+     * SQL that matches when any of the given expressions contains $term, ignoring Turkish
+     * case and accents (İ/ı/i, Ş/ş/s…). Expressions are trusted SQL written in code.
+     * MySQL/MariaDB relies on the utf8mb4_unicode_ci collation for the same effect.
+     *
+     * @param list<string> $expressions
+     * @return array{0: string, 1: list<string>}
+     */
+    public function containsAnySql(array $expressions, string $term): array
+    {
+        $sqlite = $this->driver === DatabaseDriver::SQLITE;
+        $pattern = TurkishFold::containsPattern($term, $sqlite);
+        $parts = [];
+        foreach ($expressions as $expr) {
+            $parts[] = ($sqlite ? 'hb_fold(' . $expr . ')' : $expr) . " LIKE ? ESCAPE '!'";
+        }
+
+        return ['(' . implode(' OR ', $parts) . ')', array_fill(0, count($parts), $pattern)];
+    }
+
+    /**
      * @param array<int, mixed> $options
      */
     private function connectSqlite(array $options): PDO
@@ -615,6 +649,7 @@ final class Database
         try {
             $pdo = new PDO('sqlite:' . $path, null, null, $options);
             $this->applySqlitePragmas($pdo);
+            $this->registerSqliteFunctions($pdo);
 
             return $pdo;
         } catch (PDOException $e) {

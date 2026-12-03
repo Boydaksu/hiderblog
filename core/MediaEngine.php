@@ -199,8 +199,7 @@ final class MediaEngine
     {
         $qb = $this->db->table('media')->orderBy('id', 'DESC');
         if (trim($search) !== '') {
-            $needle = '%' . trim($search) . '%';
-            $qb->where('filename', 'LIKE', $needle)->orWhere('alt_text', 'LIKE', $needle);
+            $qb->whereContainsAny(['filename', 'alt_text'], trim($search));
         }
 
         $paginated = $qb->paginate($page, $perPage);

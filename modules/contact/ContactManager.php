@@ -283,9 +283,9 @@ final class ContactManager
         }
         $cleanSearch = trim($search);
         if ($cleanSearch !== '') {
-            $like = '%' . $cleanSearch . '%';
-            $where[] = '(name LIKE ? OR email LIKE ? OR subject LIKE ? OR message LIKE ?)';
-            array_push($params, $like, $like, $like, $like);
+            [$match, $matchParams] = $this->db->containsAnySql(['name', 'email', 'subject', 'message'], $cleanSearch);
+            $where[] = $match;
+            array_push($params, ...$matchParams);
         }
 
         $whereSql = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';

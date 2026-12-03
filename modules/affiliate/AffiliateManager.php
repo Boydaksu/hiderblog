@@ -129,9 +129,7 @@ final class AffiliateManager
 
         $cleanSearch = trim((string) $search);
         if ($cleanSearch !== '') {
-            $like = '%' . $cleanSearch . '%';
-            $query->where('slug', 'LIKE', $like)
-                ->orWhere('target_url', 'LIKE', $like);
+            $query->whereContainsAny(['slug', 'target_url'], $cleanSearch);
         }
 
         match (strtolower(trim($sort))) {

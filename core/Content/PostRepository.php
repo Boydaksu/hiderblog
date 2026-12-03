@@ -83,8 +83,7 @@ final class PostRepository
         }
 
         if (isset($filters['search']) && trim($filters['search']) !== '') {
-            $needle = '%' . trim($filters['search']) . '%';
-            $qb->where('p.title', 'LIKE', $needle);
+            $qb->whereContainsAny(['p.title'], trim($filters['search']));
         }
 
         $qb->orderBy('p.updated_at', 'DESC')->orderBy('p.id', 'DESC');

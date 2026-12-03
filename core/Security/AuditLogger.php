@@ -590,13 +590,19 @@ final class AuditLogger
 
         $q = trim((string) ($filters['q'] ?? ''));
         if ($q !== '') {
-            $like = '%' . mb_strtolower($q) . '%';
             $detailsExpr = $this->db->driver === DatabaseDriver::MYSQL
-                ? "LOWER(COALESCE(CAST(a.details AS CHAR), ''))"
-                : "LOWER(COALESCE(a.details, ''))";
-
-            $clauses[] = "(LOWER(a.action) LIKE ? OR LOWER(COALESCE(a.entity_type, '')) LIKE ? OR LOWER(a.ip_address) LIKE ? OR {$detailsExpr} LIKE ? OR LOWER(COALESCE(u.username, '')) LIKE ? OR LOWER(COALESCE(u.display_name, '')) LIKE ?)";
-            array_push($params, $like, $like, $like, $like, $like, $like);
+                ? "COALESCE(CAST(a.details AS CHAR), '')"
+                : "COALESCE(a.details, '')";
+            [$match, $matchParams] = $this->db->containsAnySql([
+                'a.action',
+                "COALESCE(a.entity_type, '')",
+                'a.ip_address',
+                $detailsExpr,
+                "COALESCE(u.username, '')",
+                "COALESCE(u.display_name, '')",
+            ], $q);
+            $clauses[] = $match;
+            array_push($params, ...$matchParams);
         }
 
         $whereSql = $clauses !== [] ? (' WHERE ' . implode(' AND ', $clauses)) : '';
