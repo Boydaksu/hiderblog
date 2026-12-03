@@ -3,6 +3,9 @@
   "description": "HiderBlog Clean Production Release Allowlist",
   "include_files": [
     "LICENSE",
+    "CHANGELOG.md",
+    "index.php",
+    ".htaccess",
     "config.example.php",
     "cron.php",
     "install.php",
@@ -38,6 +41,8 @@
   ],
   "required_files": [
     "LICENSE",
+    "index.php",
+    ".htaccess",
     "config.example.php",
     "cron.php",
     "install.php",

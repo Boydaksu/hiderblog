@@ -513,6 +513,8 @@ final class App
                 );
             }
 
+            \Core\Security\InstallProfile::ensureSetupToken($this->basePath);
+
             return (new Installer($this->basePath, $this->publicPath()))->handle($request);
         }
 

@@ -137,7 +137,15 @@ final class CoreServices
             /** @var ModuleRegistry $modules */
             $modules = $app->make(ModuleRegistry::class);
 
-            return new AdminView($app->config, $session, $plugins, $maintenance, $headersPolicy, $modules);
+            return new AdminView(
+                $app->config,
+                $session,
+                $plugins,
+                $maintenance,
+                $headersPolicy,
+                $modules,
+                static fn(): bool => $app->make(SeoEngine::class)->isHiddenFromSearch,
+            );
         });
 
         $app->singleton(TaxonomyRepository::class, static function (App $app): TaxonomyRepository {

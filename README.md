@@ -7,7 +7,7 @@ WordPress'te onlarca eklentiyle kurulan SEO, önbellek, yedek, güvenlik ve gö�
 ![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%2B-777bb4)
 ![Bağımlılık yok](https://img.shields.io/badge/%C3%BCretim%20ba%C4%9F%C4%B1ml%C4%B1l%C4%B1%C4%9F%C4%B1-yok-2f6b3a)
 ![Veritabanı](https://img.shields.io/badge/veritaban%C4%B1-SQLite%20%7C%20MariaDB-a8361a)
-![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.1.0-1c1b19)
+![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-2.4.0-1c1b19)
 ![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-5f5b54)
 
 <p>
@@ -173,8 +173,8 @@ Adım adım Türkçe rehber: **[deploy/CANLIYA-CIKIS.md](deploy/CANLIYA-CIKIS.md
 
 Kısaca:
 1. **Temiz paketi üretin:** `php tools/build_clean_release.php`. Paket `dist/hiderblog-release-clean.zip` olarak çıkar; içinde veritabanı, `config.php` ya da yedek olmaz.
-2. **Dosyaları yükleyin:** yalnızca `public/` klasörü web kökünde olmalı, geri kalanı web kökünün dışında durur. cPanel'de web kökü `public_html` olarak sabitse [deploy/cpanel-sibling-bootstrap.md](deploy/cpanel-sibling-bootstrap.md) rehberini izleyin.
-3. **Kurulumu yapın:** `https://alanadiniz.com/install.php` adresini açıp sihirbazı tamamlayın.
+2. **Dosyaları yükleyin:** en kolayı ZIP'i olduğu gibi `public_html` içine açmak (Apache/LiteSpeed; kökteki `.htaccess` her şeyi `public/`'e yönlendirir, iç klasörler kapalı kalır). Daha sıkı yerleşim için yalnızca `public/` web kökünde durur: [deploy/cpanel-sibling-bootstrap.md](deploy/cpanel-sibling-bootstrap.md).
+3. **Kurulumu yapın:** `https://alanadiniz.com/install.php` adresini açın; istenen kurulum anahtarı `storage/kurulum-anahtari.txt` dosyasındadır.
 4. **Sağlık kontrolü:** `php doctor.php` çalıştırın. Rapordaki ✗ satırları düzeltmeden siteyi duyurmayın.
 5. **Cron'u kurun:** her 5 dakikada bir `php cron.php`. Cron yoksa zamanlanmış işler yalnızca siteye ziyaretçi geldikçe ilerler.
 

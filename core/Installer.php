@@ -677,6 +677,10 @@ final class Installer
         if (is_file($tokenFile)) {
             @unlink($tokenFile);
         }
+        $tokenNote = $this->basePath . '/' . InstallProfile::SETUP_TOKEN_NOTE;
+        if (is_file($tokenNote)) {
+            @unlink($tokenNote);
+        }
 
         $selfDestructed = false;
         if ($selfDestruct) {
@@ -1164,7 +1168,8 @@ final class Installer
         $prefilledSetupToken = (string) ($request->input('_setup_token') ?? $request->queryParam('setup_token') ?? '');
         $setupTokenFieldHtml = $requiresSetupToken
             ? '<div class="field full">'
-                . '<label for="setup_token">Tek Kullanımlık Kurulum Tokenı (HIDERBLOG_INSTALL_TOKEN / storage/.install_token)</label>'
+                . '<label for="setup_token">Kurulum anahtarı</label>'
+                . '<small>Güvenlik için kurulumu yalnızca dosyalara erişebilen kişi yapabilir. Barındırma panelinizin Dosya Yöneticisi\'nde <code>storage/kurulum-anahtari.txt</code> dosyasını açıp içindeki anahtarı buraya yapıştırın.</small>'
                 . '<input id="setup_token" name="_setup_token" type="password" value="' . $e($prefilledSetupToken) . '" autocomplete="off" required>'
                 . $fieldErr('_setup_token')
                 . '</div>'

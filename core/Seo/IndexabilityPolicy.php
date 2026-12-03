@@ -21,8 +21,13 @@ final class IndexabilityPolicy
 {
     public const string INDEX = 'index, follow';
     public const string NOINDEX = 'noindex, follow';
+    /** Whole site hidden before launch (SEO setting "Arama motorlarından gizle"). */
+    public const string HIDDEN = 'noindex, nofollow';
 
-    public function __construct(private readonly string $siteUrl) {}
+    public function __construct(
+        private readonly string $siteUrl,
+        private readonly bool $siteHidden = false,
+    ) {}
 
     /**
      * @param array<string, mixed> $post
@@ -39,8 +44,8 @@ final class IndexabilityPolicy
 
         return [
             'canonical' => $canonical,
-            'robots' => $noindex ? self::NOINDEX : self::INDEX,
-            'in_sitemap' => !$noindex && self::sameUrl($canonical, $self),
+            'robots' => $this->siteHidden ? self::HIDDEN : ($noindex ? self::NOINDEX : self::INDEX),
+            'in_sitemap' => !$this->siteHidden && !$noindex && self::sameUrl($canonical, $self),
         ];
     }
 
@@ -55,7 +60,7 @@ final class IndexabilityPolicy
 
         return [
             'canonical' => $this->siteUrl . $path . ($page > 1 ? '?page=' . $page : ''),
-            'robots' => $total === 0 ? self::NOINDEX : self::INDEX,
+            'robots' => $this->siteHidden ? self::HIDDEN : ($total === 0 ? self::NOINDEX : self::INDEX),
             'status' => $outOfRange ? 404 : 200,
             'title_suffix' => $page > 1 ? ($lang === 'en' ? ' – Page ' . $page : ' – Sayfa ' . $page) : '',
         ];

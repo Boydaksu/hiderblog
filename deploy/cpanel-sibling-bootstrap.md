@@ -27,7 +27,7 @@ Paylaşımlı cPanel sunucularında ana alan adının web kökü çoğu zaman `/
 
 1. Arşivdeki `core/`, `modules/`, `plugins/`, `storage/`, `themes/`, `config.example.php`, `cron.php`, `migrate.php`, `backup.php`, `doctor.php`, `user.php` dosya ve klasörlerini `/home/<kullanici>/private/` içine taşıyın.
 2. Arşivdeki `public/` dizininin **içindekileri** (kendisini değil) `/home/<kullanici>/public_html/` içine yerleştirin.
-3. Opsiyonel ancak önerilen: İlk kurulum öncesi tek kullanımlık kurulum tokenı oluşturmak için `/home/<kullanici>/private/storage/.install_token` dosyası veya `HIDERBLOG_INSTALL_TOKEN` ortam değişkeni belirleyebilirsiniz.
+3. Kurulum anahtarı: sihirbaz ilk açıldığında `/home/<kullanici>/private/storage/kurulum-anahtari.txt` dosyasını oluşturur; Dosya Yöneticisi'nde açıp içindeki anahtarı sihirbaza yapıştırın. Anahtarı kendiniz belirlemek isterseniz `HIDERBLOG_INSTALL_TOKEN` ortam değişkenini kullanabilirsiniz.
 4. Tarayıcıdan `https://alanadiniz.com/install.php` adresine gidip kurulumu tamamlayın. Kurulum sonrasında `config.php` ve `storage/.installed.lock` `/home/<kullanici>/private/` içinde oluşturulur ve `install.php` otomatik olarak silinir/kilitlenir.
 5. Eğer `private/` yerine farklı bir klasör adı (ör. `/home/<kullanici>/hb_private`) kullanmak isterseniz `.htaccess` veya VirtualHost içine şu satırı ekleyin:
 

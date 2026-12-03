@@ -65,6 +65,11 @@ final class SeoEngine
         get => $this->setting('llms_txt_enabled', $this->config->bool('seo.llms_txt', true) ? '1' : '0') === '1';
     }
 
+    /** Pre-launch switch: robots.txt closes the site and every page carries noindex. */
+    public bool $isHiddenFromSearch {
+        get => $this->setting('seo_hide_from_search', '0') === '1';
+    }
+
     public bool $isMarkdownEndpointEnabled {
         get => $this->setting('markdown_endpoint', $this->config->bool('seo.markdown_endpoint', true) ? '1' : '0') === '1';
     }
@@ -559,24 +564,27 @@ final class SeoEngine
     // 3. Chunked XML Sitemaps & robots.txt
     // ========================================================================
 
+    private const string EMPTY_URLSET = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"></urlset>\n";
+    private const string EMPTY_SITEMAP_INDEX = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"></sitemapindex>\n";
+
     public function generateSitemapIndex(): string
     {
-        return $this->sitemapGenerator->generateIndex($this->siteUrl);
+        return $this->isHiddenFromSearch ? self::EMPTY_SITEMAP_INDEX : $this->sitemapGenerator->generateIndex($this->siteUrl);
     }
 
     public function generatePostsSitemap(string $type = 'post', int $page = 1): string
     {
-        return $this->sitemapGenerator->generatePosts($this->siteUrl, $type, $page);
+        return $this->isHiddenFromSearch ? self::EMPTY_URLSET : $this->sitemapGenerator->generatePosts($this->siteUrl, $type, $page);
     }
 
     public function generateTaxonomiesSitemap(): string
     {
-        return $this->sitemapGenerator->generateTaxonomies($this->siteUrl);
+        return $this->isHiddenFromSearch ? self::EMPTY_URLSET : $this->sitemapGenerator->generateTaxonomies($this->siteUrl);
     }
 
     public function indexability(): IndexabilityPolicy
     {
-        return new IndexabilityPolicy($this->siteUrl);
+        return new IndexabilityPolicy($this->siteUrl, $this->isHiddenFromSearch);
     }
 
     /**
@@ -584,6 +592,10 @@ final class SeoEngine
      */
     public function generateRobotsTxt(): string
     {
+        if ($this->isHiddenFromSearch) {
+            return "User-agent: *\nDisallow: /\n";
+        }
+
         $siteUrl = $this->siteUrl;
         $lines = [
             'User-agent: *',

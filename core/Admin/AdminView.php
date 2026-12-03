@@ -29,6 +29,8 @@ final class AdminView
         private readonly ?MaintenanceMode $maintenance = null,
         private readonly ?SecurityHeadersPolicy $headersPolicy = null,
         private readonly ?ModuleRegistry $modules = null,
+        /** @var (\Closure(): bool)|null true while the site is hidden from search engines */
+        private readonly ?\Closure $hiddenFromSearch = null,
     ) {}
 
     /**
@@ -190,7 +192,7 @@ final class AdminView
 
         $flashHtml = $this->renderFlashBanners();
         $panicBannerHtml = $this->renderPanicShieldBanners($adminBase, $csrfToken);
-        $maintenanceBannerHtml = $this->renderMaintenanceBanner($adminBase, $user);
+        $maintenanceBannerHtml = $this->renderMaintenanceBanner($adminBase, $user) . $this->renderHiddenFromSearchBanner($adminBase);
         $themeInitScript = self::themeInitScript($this->cspNonce());
 
         $html = $this->template('layout', [
@@ -781,6 +783,22 @@ HTML;
         }
 
         return $html;
+    }
+
+    private function renderHiddenFromSearchBanner(string $adminBase): string
+    {
+        try {
+            $hidden = $this->hiddenFromSearch !== null && ($this->hiddenFromSearch)();
+        } catch (\Throwable) {
+            $hidden = false;
+        }
+        if (!$hidden) {
+            return '';
+        }
+
+        return '<div class="alert alert-warn" role="status"><span><strong>Site arama motorlarından gizli:</strong> '
+            . 'robots.txt her şeyi kapatıyor ve sayfalar noindex. Yayına çıkarken SEO ayarlarından kapatın.</span>'
+            . '<a href="' . Response::escape($adminBase . '/seo') . '" class="btn btn-ghost btn-sm">SEO ayarları</a></div>';
     }
 
     private function renderMaintenanceBanner(string $adminBase, User $user): string

@@ -71,6 +71,24 @@ $assert('user_update_step_up', str_contains($users, "'Kullanıcı düzenleme'"))
 $assert('password_change_revokes_others', substr_count($users, 'revokeAllUserSessions(') >= 2);
 $assert('sqlite_export_step_up', str_contains($src('core/Controllers/Admin/DatabaseAdminController.php'), "'Veritabanı dosyası indirme'"));
 
+// Setup token: a fresh install asks for a token the owner reads from storage/
+$instRoot = rtrim(str_replace('\\', '/', sys_get_temp_dir()), '/') . '/hb_tok_' . bin2hex(random_bytes(4));
+@mkdir($instRoot . '/storage', 0775, true);
+$made = Core\Security\InstallProfile::ensureSetupToken($instRoot);
+$note = (string) @file_get_contents($instRoot . '/storage/kurulum-anahtari.txt');
+preg_match('/^[a-f0-9]{48}$/m', $note, $tok);
+$assert('setup_token_auto_created', $made && Core\Security\InstallProfile::hasActiveSetupTokenRequirement($instRoot) && isset($tok[0]) && Core\Security\InstallProfile::verifySetupToken($instRoot, $tok[0]));
+Core\Security\InstallProfile::ensureSetupToken($instRoot);
+$assert('setup_token_stable_while_valid', isset($tok[0]) && Core\Security\InstallProfile::verifySetupToken($instRoot, $tok[0]));
+file_put_contents($instRoot . '/storage/.install_token', json_encode(['token_hash' => 'x', 'expires_at' => time() - 10]));
+Core\Security\InstallProfile::ensureSetupToken($instRoot);
+preg_match('/^[a-f0-9]{48}$/m', (string) @file_get_contents($instRoot . '/storage/kurulum-anahtari.txt'), $tok2);
+$assert('expired_setup_token_replaced', isset($tok2[0]) && Core\Security\InstallProfile::verifySetupToken($instRoot, $tok2[0]));
+@unlink($instRoot . '/storage/.install_token');
+@unlink($instRoot . '/storage/kurulum-anahtari.txt');
+@rmdir($instRoot . '/storage');
+@rmdir($instRoot);
+
 // Growth limits
 $assert('beacon_rate_limited', str_contains($src('core/Controllers/EngagementController.php'), "consumeWindowLimit('analytics_beacon'"));
 $assert('analytics_daily_path_cap', str_contains($src('modules/analytics/AnalyticsEngine.php'), 'dailyPathLimitReached'));

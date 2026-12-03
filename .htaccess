@@ -1,0 +1,31 @@
+# ============================================================================
+# HiderBlog paket kökü
+#
+# Önerilen kurulumda bu klasör web'e AÇIK DEĞİLDİR (yalnızca public/ açıktır).
+# Paket olduğu gibi public_html içine açılırsa (cPanel'de en sık yapılan kurulum)
+# bu dosya bütün istekleri public/ klasörüne yönlendirir: site çalışır, core/,
+# modules/, storage/ ve config.php web'den erişilemez kalır.
+# ============================================================================
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Authorization başlığı (API / FastCGI ortamları)
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    RewriteRule ^(?!public/)(.*)$ public/$1 [L]
+</IfModule>
+
+# mod_rewrite yoksa her şeyi kapat ve ne yapılacağını söyle (iç klasörler açık kalmasın).
+<IfModule !mod_rewrite.c>
+    ErrorDocument 403 "<!DOCTYPE html><meta charset=utf-8><title>Kurulum</title><body style='font-family:system-ui,sans-serif;max-width:40rem;margin:10vh auto;padding:0 1.25rem;line-height:1.6'><h1 style='font-size:1.3rem'>Site public klasöründen yayınlanmalı</h1><p>Sunucuda mod_rewrite kapalı olduğu için bu klasör kilitlendi. public klasörünün içindekileri public_html'e, geri kalanları yanındaki private klasörüne taşıyın ya da alan adının belge kökünü public klasörü yapın. Ayrıntılar: deploy/CANLIYA-CIKIS.md</p></body>"
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</IfModule>

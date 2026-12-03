@@ -2,6 +2,10 @@
 
 ## Yayımlanmamış
 
+- **Paket `public_html` içine olduğu gibi açılabiliyor:** kökteki yeni `.htaccess` bütün istekleri `public/`'e yönlendiriyor; `core/`, `modules/`, `storage/` ve `config.php` web'den kapalı kalıyor (Apache'de denendi). `mod_rewrite` kapalıysa her şey kilitleniyor ve ne yapılacağını anlatan sayfa çıkıyor; `.htaccess` okumayan sunucuda kökteki `index.php` aynı açıklamayı gösteriyor.
+- **Kurulum anahtarı zorunlu ve otomatik:** sihirbaz ilk açıldığında anahtarı `storage/kurulum-anahtari.txt` dosyasına yazıyor ve kurulumda istiyor; siteyi sahibinden önce bulan biri kurulumu yapamıyor. Anahtar 2 saat geçerli, süresi dolunca yenisi yazılıyor, kurulum bitince dosya siliniyor. `HIDERBLOG_INSTALL_TOKEN` ile kendi anahtarınızı vermek hâlâ mümkün.
+- **Lansman öncesi "Siteyi arama motorlarından gizle":** SEO ayarlarında. Açıkken `robots.txt` her şeyi kapatıyor, bütün sayfalar `noindex, nofollow`, site haritası boş; panelin üstünde uyarı duruyor. Değiştirince sayfa önbelleği temizleniyor.
+- Pakete `CHANGELOG.md` giriyor. Canlıya çıkış rehberi güncellendi (SSL'i bekleme notu, kolay kurulum yolu, kurulum anahtarı, gizleme ayarı, MariaDB durumu); README sürüm rozeti 2.4.0.
 - **Cron'suz hostingte bütün görevler çalışıyor:** ziyaretçi tetiklemeli çalıştırma (en fazla 2 görev) her seferinde dakikalık iki görevle doluyordu; yedekleme, önbellek/oturum temizliği ve kırık link taraması hiç çalışmıyordu. Artık en çok gecikmiş görev önce çalışıyor.
 - **İş kuyruğu çökmeye dayanıklı:** bellek/süre sınırında ölen bir iş artık deneme hakkından düşüyor (hak bitince "dead"), kilit süresi bütçe + 60 sn (eskiden 5 dk; içe aktarma ekranı bu sürede donuk görünüyordu). Kilidi elinden alınmış eski işçi yeni sahibinin ilerlemesini ezemiyor. Ölü işler 30 gün sonra temizleniyor.
 - **Büyük görseller bellek tüketmiyor:** piksel sayısı açılmadan önce bakılıyor; 40 MP'yi ya da kalan belleği aşan görsel anlaşılır bir mesajla reddediliyor (12 MB'lık bir JPEG ~500 MB bellek isteyebiliyordu).

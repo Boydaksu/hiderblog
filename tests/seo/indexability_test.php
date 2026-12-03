@@ -209,6 +209,18 @@ try {
     $bareHtml = $get('/tr/ozetsiz-yazi')->body;
     $assert('post_description_from_content', preg_match('#<meta name="description" content="Bu yazının özeti yok[^"]{60,}…">#u', $bareHtml) === 1);
     $assert('post_article_meta', str_contains($bareHtml, 'property="article:published_time"') && str_contains($bareHtml, 'property="og:locale"'));
+
+    // Pre-launch: hide the whole site from search engines, then switch back.
+    $seo->updateSettings(['seo_hide_from_search' => '1']);
+    $app->make(Core\Cache::class)->purgeAll();
+    $hiddenRobots = $get('/robots.txt')->body;
+    $hiddenPostHtml = $get('/tr/seo-yazi-1')->body;
+    $assert('hidden_site_robots_disallow_all', str_contains($hiddenRobots, "Disallow: /\n") && !str_contains($hiddenRobots, 'Sitemap:'), $hiddenRobots);
+    $assert('hidden_site_pages_noindex', str_contains($hiddenPostHtml, '<meta name="robots" content="noindex, nofollow">'));
+    $assert('hidden_site_sitemap_empty', !str_contains($seo->generatePostsSitemap('post', 1), '<loc>'));
+    $seo->updateSettings(['seo_hide_from_search' => '0']);
+    $app->make(Core\Cache::class)->purgeAll();
+    $assert('visible_again_after_launch', !str_contains($get('/tr/seo-yazi-1')->body, 'name="robots"') && str_contains($get('/robots.txt')->body, 'Sitemap:'));
 } finally {
     Core\Event::clear();
     $rmDir($tmpRoot);

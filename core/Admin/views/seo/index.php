@@ -11,6 +11,7 @@ declare(strict_types=1);
  * @var array<string, mixed> $brokenReport
  * @var list<array{url: string, status_label: string, error: string, edit_url: string, post_title: string, extra_posts: int}> $brokenRows
  * @var mixed $csrf
+ * @var string $hiddenChecked
  * @var mixed $indexNowKey
  * @var mixed $llmsChecked
  * @var array<int, string> $logoChoices
@@ -66,6 +67,7 @@ declare(strict_types=1);
 <label for="seo-site-desc">Site Açıklaması (llms.txt &amp; Schema)</label>
 <textarea id="seo-site-desc" name="site_description" rows="2" maxlength="320"><?= $e($siteDesc) ?></textarea>
 </div>
+<label class="checkbox-item"><input type="checkbox" name="seo_hide_from_search" value="1"<?= $hiddenChecked ?>><span><strong>Siteyi arama motorlarından gizle</strong> (lansman öncesi): <code>robots.txt</code> her şeyi kapatır, sayfalar <code>noindex</code> alır, site haritası boşalır. Yayına çıkarken kapatın.</span></label>
 <label class="checkbox-item"><input type="checkbox" name="llms_txt_enabled" value="1"<?= $llmsChecked ?>><span>Dinamik <code>/llms.txt</code> uç noktasını etkinleştir</span></label>
 <label class="checkbox-item"><input type="checkbox" name="markdown_endpoint" value="1"<?= $mdChecked ?>><span>AI botları için <code>.md</code> / <code>Accept: text/markdown</code> çıktısını etkinleştir</span></label>
 <div class="field">

@@ -72,6 +72,7 @@ final class SeoAdminController
 
         $llmsChecked = $this->seo->isLlmsTxtEnabled ? ' checked' : '';
         $mdChecked = $this->seo->isMarkdownEndpointEnabled ? ' checked' : '';
+        $hiddenChecked = $this->seo->isHiddenFromSearch ? ' checked' : '';
         $indexNowKey = $this->seo->indexNowKey;
         $siteDesc = $this->seo->setting('site_description', '');
 
@@ -125,7 +126,7 @@ final class SeoAdminController
         $ogEnabled = $this->modules === null || $this->modules->enabled('og_image');
         $speculationEnabled = $this->modules === null || $this->modules->enabled('speculation');
 
-        $content = $this->view->template('seo/index', compact('baseUrl', 'brokenCount', 'brokenReport', 'brokenRows', 'csrf', 'indexNowKey', 'llmsChecked', 'logoChoices', 'ogLogoId', 'logs404', 'mdChecked', 'ogAccent', 'ogCacheKb', 'ogEnabled', 'ogEnabledChecked', 'ogModeAlwaysSel', 'ogModeFallbackSel', 'ogPreviewUrl', 'ogStats', 'ogThemeLightSel', 'ogThemeMidnightSel', 'ogThemeOceanSel', 'redirects', 'siteDesc', 'spec', 'specEagConservative', 'specEagEager', 'specEagModerate', 'specEnabledChecked', 'specModeBoth', 'specModePrefetch', 'specModePrerender', 'specPreviewJson', 'speculationEnabled'));
+        $content = $this->view->template('seo/index', compact('baseUrl', 'brokenCount', 'brokenReport', 'brokenRows', 'csrf', 'hiddenChecked', 'indexNowKey', 'llmsChecked', 'logoChoices', 'ogLogoId', 'logs404', 'mdChecked', 'ogAccent', 'ogCacheKb', 'ogEnabled', 'ogEnabledChecked', 'ogModeAlwaysSel', 'ogModeFallbackSel', 'ogPreviewUrl', 'ogStats', 'ogThemeLightSel', 'ogThemeMidnightSel', 'ogThemeOceanSel', 'redirects', 'siteDesc', 'spec', 'specEagConservative', 'specEagEager', 'specEagModerate', 'specEnabledChecked', 'specModeBoth', 'specModePrefetch', 'specModePrerender', 'specPreviewJson', 'speculationEnabled'));
 
         return $this->view->render('SEO ve yönlendirmeler', $content, $user, [
             'activeNav' => 'seo',
@@ -136,6 +137,8 @@ final class SeoAdminController
     {
         $llms = $request->input('llms_txt_enabled') ? '1' : '0';
         $md = $request->input('markdown_endpoint') ? '1' : '0';
+        $hidden = $request->input('seo_hide_from_search') ? '1' : '0';
+        $hiddenChanged = ($hidden === '1') !== $this->seo->isHiddenFromSearch;
         $siteDesc = trim((string) ($request->input('site_description') ?? ''));
         $key = trim((string) ($request->input('indexnow_key') ?? ''));
 
@@ -150,6 +153,7 @@ final class SeoAdminController
         $pairs = [
             'llms_txt_enabled' => $llms,
             'markdown_endpoint' => $md,
+            'seo_hide_from_search' => $hidden,
             'site_description' => mb_substr($siteDesc, 0, 320),
         ];
         if ($key !== '') {
@@ -157,11 +161,16 @@ final class SeoAdminController
         }
 
         $this->seo->updateSettings($pairs);
+        if ($hiddenChanged) {
+            // Cached pages still carry the old robots meta.
+            $this->cache->purgeAll();
+        }
 
         $user = $this->auth->user();
         $this->auth->recordAudit($user?->id, 'seo.settings', 'settings', null, [
             'llms_txt_enabled' => $llms === '1',
             'markdown_endpoint' => $md === '1',
+            'hidden_from_search' => $hidden === '1',
         ], $request->ip);
 
         if ($request->wantsJson) {

@@ -111,6 +111,57 @@ final class InstallProfile
         return $token;
     }
 
+    /** Plain-text copy of the auto-generated setup token, for the owner to read in the file manager. */
+    public const string SETUP_TOKEN_NOTE = 'storage/kurulum-anahtari.txt';
+
+    /**
+     * Makes sure a not-yet-installed site asks for a setup token. Without one, whoever opens
+     * install.php first (bots scan for fresh installs) could install the site and own it.
+     * The token is written to storage/kurulum-anahtari.txt, which only someone with access to
+     * the files can read; storage/ is never served. An expired token is replaced. Returns false
+     * when storage/ is not writable (the installer then works without a token, as before).
+     */
+    public static function ensureSetupToken(string $basePath): bool
+    {
+        $envToken = self::readEnvInstallToken();
+        if ($envToken !== null && $envToken !== '') {
+            return true;
+        }
+
+        $root = rtrim(str_replace('\\', '/', $basePath), '/');
+        $tokenFile = $root . '/storage/.install_token';
+        $note = $root . '/' . self::SETUP_TOKEN_NOTE;
+        if (is_file($tokenFile)) {
+            $decoded = json_decode((string) @file_get_contents($tokenFile), true);
+            $expiresAt = is_array($decoded) ? (int) ($decoded['expires_at'] ?? 0) : 0;
+            // A hand-made token file (plain text, no expiry) or a live generated one stays.
+            if (!is_array($decoded) || $expiresAt === 0 || $expiresAt > time() + 60) {
+                return true;
+            }
+        }
+
+        try {
+            $token = self::provisionSetupToken($root);
+        } catch (\Throwable) {
+            return false;
+        }
+
+        $text = "HiderBlog kurulum anahtarı\n"
+            . "==========================\n\n"
+            . $token . "\n\n"
+            . "Kurulum sihirbazındaki \"Kurulum anahtarı\" alanına yapıştırın.\n"
+            . 'Geçerlilik: ' . gmdate('Y-m-d H:i', time() + 7200) . " UTC'ye kadar. Süresi dolarsa kurulum sayfasını yenileyin; yeni anahtar bu dosyaya yazılır.\n"
+            . "Kurulum bitince bu dosya kendiliğinden silinir.\n";
+        if (@file_put_contents($note, $text, LOCK_EX) === false) {
+            @unlink($tokenFile);
+
+            return false;
+        }
+        @chmod($note, 0600);
+
+        return true;
+    }
+
     /**
      * Checks whether a setup token requirement is active via HIDERBLOG_INSTALL_TOKEN
      * or an explicit pre-provisioned storage/.install_token file.
@@ -291,6 +342,8 @@ final class InstallProfile
                 $request,
             );
         }
+
+        self::ensureSetupToken($root);
 
         $installer = new Installer($root, $resolvedPublic);
         $response = $installer->handle($request);
