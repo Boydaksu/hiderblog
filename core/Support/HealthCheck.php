@@ -11,7 +11,7 @@ use Core\Database;
 use Core\Database\Migrator;
 use Core\Enums\DatabaseDriver;
 use Core\Installer;
-use Core\Security\MaintenanceMode;
+use Core\MaintenanceMode;
 use Core\Security\TransactionalMailer;
 use Core\SeoEngine;
 use Throwable;

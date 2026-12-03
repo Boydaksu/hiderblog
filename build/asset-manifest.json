@@ -1,15 +1,15 @@
 {
     "schema_version": 1,
-    "generated_at_utc": "2026-12-03T20:14:51+00:00",
+    "generated_at_utc": "2026-12-03T21:01:55+00:00",
     "generator": "tools/generate_sbom_and_assets.php",
     "budgets_baseline_note": "Numerical budgets defined in ADR-0002 from the baseline measurements.",
     "assets": {
         "public/assets/admin.css": {
             "path": "public/assets/admin.css",
-            "bytes": 56979,
-            "gzip_bytes": 9942,
-            "sha256": "b6e4f87ff5e6f2204140cd07ca282505aedb99e9cba8a71d6e29e81b6e02e66f",
-            "version_hash": "b6e4f87ff5e6"
+            "bytes": 57142,
+            "gzip_bytes": 9966,
+            "sha256": "99c313bda2055a877c026e17bc34e7534c8d28b6c6bc89d97f72f7d0106c319f",
+            "version_hash": "99c313bda205"
         },
         "public/assets/admin.js": {
             "path": "public/assets/admin.js",

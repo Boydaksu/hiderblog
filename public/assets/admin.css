@@ -1008,6 +1008,9 @@ hr {
     border: 1px solid var(--border);
     font-size: 0.8rem;
     overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .sub-path {
@@ -2901,6 +2904,12 @@ a.stat-card:hover {
     border-radius: 5px;
     background: var(--bg);
     color: var(--fg);
+}
+
+.hb-node-select {
+    width: auto;
+    max-width: 100%;
+    flex: 0 1 auto;
 }
 
 .hb-node-title-input {
