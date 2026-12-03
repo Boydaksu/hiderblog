@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Core\Backup;
 
+use Core\Support\Bytes;
+
 /**
  * Immutable metadata describing a generated .zip backup archive in storage/backups/.
  */
@@ -21,14 +23,7 @@ final readonly class BackupInfo
 
     public function humanSize(): string
     {
-        if ($this->sizeBytes < 1024) {
-            return $this->sizeBytes . ' B';
-        }
-        if ($this->sizeBytes < 1024 * 1024) {
-            return number_format($this->sizeBytes / 1024, 1) . ' KB';
-        }
-
-        return number_format($this->sizeBytes / (1024 * 1024), 2) . ' MB';
+        return Bytes::human($this->sizeBytes);
     }
 
     /**

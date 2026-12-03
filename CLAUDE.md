@@ -26,6 +26,7 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - `core/`: çekirdek (App/DI, Router, Database + QueryBuilder, Auth, Security/*, Content/*, Cache, Cron, Media, SEO, Admin controller'ları)
 - `modules/`: opsiyonel modül kodu (ads, affiliate, newsletter, wp_importer, analytics, contact, reactions, code_embeds; dondurulmuş: ai_assistant, webhooks)
 - `core/Bootstrap/`: açılış kayıtları — `CoreServices`/`ModuleServices` (servis kapsayıcısı), `HttpRoutes` (eklentilerden önce eklenen rotalar), `ModuleHooks` (hook, iş işleyicisi, cron). `App::boot()` yalnızca sırayı yönetir: rotalar → eklentiler → `FrontRoutes` → hook'lar → middleware.
+- `core/Installer.php` kurulum sihirbazı; HTML'i `core/Installer/views/` altında (wizard, success).
 - `core/Modules/ModuleRegistry.php`: modül açık/kapalı kararlarının tek kaynağı. Yeni bir özellik eklerken rotasını, hook'unu ve menüsünü buradaki `enabled()` ile koşullandır.
 - `themes/default`: ön yüz teması; `public/`: tek web kökü (index.php, assets, uploads)
 - `storage/`: çalışma verisi (DB, cache, session, log, `test-output/`); hiçbiri commit edilmez
@@ -69,10 +70,12 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 ## Kurallar
 - Üretimde sıfır bağımlılık. Geliştirme araçları serbest, ama release ZIP'ine girmez.
 - Metin araması (kullanıcının yazdığı terim) `LIKE` ile elle yazılmaz: `QueryBuilder::whereContainsAny([kolonlar], $terim)` ya da ham SQL'de `Database::containsAnySql()` (Türkçe harf katlama, `%`/`_` kaçışı).
+- Birebir parça eşleşmesi (URL, IP, eylem öneki): `QueryBuilder::whereLiteralLike($kolon, $metin, 'contains'|'prefix')`; ham SQL'de `LIKE ? ESCAPE '!'` + `TurkishFold::escapeLike()`.
+- Bayt boyutu gösterimi yalnızca `Support\Bytes::human()`.
 - SQL her zaman QueryBuilder ya da parametreli sorgu ile. HTML çıktısı escape edilir, kullanıcı HTML'i `HtmlSanitizer`'dan geçer.
 - Yetki kontrolü `AuthorizationPolicy`'de, içerik görünürlüğü `ContentAccessPolicy`'de; controller'larda kopyalanmaz.
 - Dış HTTP isteği yalnızca `SafeHttpClient` ile. Riskli özellikler `SafetyFlags` ile kapalı başlar.
-- E-posta yalnızca `TransactionalMailer` ile; `safety.allow_outbound_dispatches` kapalıyken hiçbir e-posta gitmez. Durum `TransactionalMailer::deliveryStatus()` ile okunur (doctor + panel uyarısı buna bakar).
+- E-posta yalnızca `TransactionalMailer` ile (bülten toplu gönderimi `MailTransport` ile, aynı bayrağa bakar); `safety.allow_outbound_dispatches` kapalıyken hiçbir e-posta gitmez. Durum `TransactionalMailer::deliveryStatus()` ile okunur (doctor + panel uyarısı buna bakar).
 - Commit öncesi `php tools/test_runner.php` yeşil olmalı. Commit mesajları Türkçe, kısa.
 - Eski süreç etiketleri (`ST95`, `SEC-xx`) koddan temizlendi; yenisini ekleme. `rXX_YY` test adları ve `--only=r01.01` anahtarları ile SafetyFlags JSON'undaki `owner_phase`/`requirements` (geriye uyum) kalıyor.
 
@@ -80,7 +83,7 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Yeni ya da değiştirilen admin ekranları şablonla yazılır: `$this->view->page($başlık, 'klasör/ad', $veri, $user, ['activeNav' => …])`, şablon `core/Admin/views/klasör/ad.php` (`$e` kaçış, `$view->template('partials/date', …)`).
 - Listeler `table.table-cards` + her `<td data-label="…">` ile yazılır (telefonda kart görünümü); anahtar-değer tabloları thead'siz yazılır. Uyarı: `<div class="alert …"><span><strong>Başlık:</strong> metin</span>[düğme]</div>`, alt alta için `alert-stack`.
 - Satır içi `style=""` yerine `admin.css` yardımcıları: `hint`, `hint-sm`, `text-muted`, `w-full`, `grow`, `nowrap`, `break-anywhere`, `span-all`, `split-row`, `code-block`. Satır içi stil sayısı yalnızca azalabilir (`tests/admin/view_markup_test.php`).
-- Controller action imzası `(Request $request)` ya da `(Request $request, App $app)`; rota parametresi `$request->routeParam('id')` ile okunur (test denetler).
+- Controller action imzası her zaman `(Request $request)` ya da `(Request $request, App $app)` (parametresiz action yok); rota parametresi `$request->routeParam('id')` ile okunur (test denetler).
 - Bütün admin ekranları `core/Admin/views/<ekran>/` altında; controller'larda HTML string'i ya da heredoc yok (`tests/admin/no_inline_html_test.php` denetler). Controller düz veri (dizi/değer) hazırlar, işaretlemeyi şablon üretir. Şablonda sınıf adı kullanma (controller'ın `use` satırları şablona geçmez); enum seçeneklerini controller'da `değer => etiket` dizisine çevir.
 - Ekrana özel script: `render(..., ['scripts' => ['/assets/x.js']])` (layout sürümlü ve `defer` ekler); satır içi `<script>` gerekiyorsa şablonda `<script<?= $view->nonceAttr() ?>>`.
 - Çıktıyı değiştirmemesi gereken admin refactor'larında önce/sonra `tools/admin_snapshot.php` ile karşılaştır (59 ekran, örnek veriyle).

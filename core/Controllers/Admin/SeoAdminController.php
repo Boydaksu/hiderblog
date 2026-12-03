@@ -306,7 +306,7 @@ final class SeoAdminController
         return Response::redirect($this->config->adminPath . '/seo', HttpStatus::SEE_OTHER);
     }
 
-    public function ogPreview(): Response
+    public function ogPreview(Request $request): Response
     {
         $generated = $this->og->generatePreview();
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Core\Controllers\Admin;
 
+use Core\Support\Bytes;
 use Core\Admin\AdminView;
 use Core\Auth;
 use Core\Config;
@@ -148,8 +149,8 @@ final class DatabaseAdminController
                     $result['mode'],
                     $result['checkpointed_frames'],
                     $result['log_frames'],
-                    SqliteManager::formatBytes($result['wal_size_before']),
-                    SqliteManager::formatBytes($result['wal_size_after']),
+                    Bytes::human($result['wal_size_before']),
+                    Bytes::human($result['wal_size_after']),
                 ),
             );
         } catch (Throwable $e) {
@@ -178,9 +179,9 @@ final class DatabaseAdminController
                 sprintf(
                     'VACUUM tamamlandı (%.1f ms): %s → %s (%s kazanıldı).',
                     $result['duration_ms'],
-                    SqliteManager::formatBytes($result['size_before']),
-                    SqliteManager::formatBytes($result['size_after']),
-                    SqliteManager::formatBytes($result['reclaimed_bytes']),
+                    Bytes::human($result['size_before']),
+                    Bytes::human($result['size_after']),
+                    Bytes::human($result['reclaimed_bytes']),
                 ),
             );
         } catch (Throwable $e) {

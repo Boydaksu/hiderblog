@@ -85,7 +85,7 @@ final class ApiV1Controller
         return $this->tokens->applyCors(new Response('', HttpStatus::NO_CONTENT), $request);
     }
 
-    public function health(): Response
+    public function health(Request $request): Response
     {
         return Response::json([
             'ok' => true,
@@ -590,7 +590,7 @@ final class ApiV1Controller
         ], HttpStatus::CREATED);
     }
 
-    public function stats(): Response
+    public function stats(Request $request): Response
     {
         return Response::json([
             'ok' => true,

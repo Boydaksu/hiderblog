@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Core;
 
+use Core\Support\Bytes;
 use Core\Content\PostRepository;
 use Core\Database\SqliteManager;
 use Core\Enums\DatabaseDriver;
@@ -285,8 +286,8 @@ final class Cron
                             $cp['mode'],
                             $cp['checkpointed_frames'],
                             $cp['log_frames'],
-                            SqliteManager::formatBytes($cp['wal_size_before']),
-                            SqliteManager::formatBytes($cp['wal_size_after']),
+                            Bytes::human($cp['wal_size_before']),
+                            Bytes::human($cp['wal_size_after']),
                             $opt['duration_ms'],
                         ),
                         'checkpoint' => $cp,

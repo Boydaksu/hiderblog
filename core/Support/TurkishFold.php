@@ -34,6 +34,12 @@ final class TurkishFold
     {
         $t = $fold ? self::fold($term) : $term;
 
-        return '%' . strtr($t, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+        return '%' . self::escapeLike($t) . '%';
+    }
+
+    /** Escapes %, _ and ! so the text matches itself in a LIKE … ESCAPE '!' pattern. */
+    public static function escapeLike(string $text): string
+    {
+        return strtr($text, ['!' => '!!', '%' => '!%', '_' => '!_']);
     }
 }

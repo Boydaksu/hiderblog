@@ -178,6 +178,23 @@ final class QueryBuilder
     }
 
     /**
+     * Exact-text LIKE: the column contains ($mode 'contains') or starts with ($mode 'prefix') $text.
+     * %, _ in $text are literal characters, not wildcards. Case rules are the database's own
+     * (use whereContainsAny() for user search terms).
+     */
+    public function whereLiteralLike(string $column, string $text, string $mode = 'contains', string $boolean = 'AND'): self
+    {
+        $escaped = \Core\Support\TurkishFold::escapeLike($text);
+        $this->wheres[] = [
+            'boolean' => $this->normalizeBoolean($boolean),
+            'sql' => $this->quote($column) . " LIKE ? ESCAPE '!'",
+            'bindings' => [$mode === 'prefix' ? $escaped . '%' : '%' . $escaped . '%'],
+        ];
+
+        return $this;
+    }
+
+    /**
      * Adds a WHERE column IN (?, ?, ...) clause safely handling empty lists.
      *
      * @param array<int|string, mixed> $values

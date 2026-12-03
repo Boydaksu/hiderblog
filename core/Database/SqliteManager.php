@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Core\Database;
 
+use Core\Support\Bytes;
 use Core\Config;
 use Core\Database;
 use Core\Enums\DatabaseDriver;
@@ -168,10 +169,10 @@ final class SqliteManager
             'wal_size_bytes' => $walBytes,
             'shm_size_bytes' => $shmBytes,
             'total_size_bytes' => $totalBytes,
-            'db_size_human' => self::formatBytes($dbBytes),
-            'wal_size_human' => self::formatBytes($walBytes),
-            'shm_size_human' => self::formatBytes($shmBytes),
-            'total_size_human' => self::formatBytes($totalBytes),
+            'db_size_human' => Bytes::human($dbBytes),
+            'wal_size_human' => Bytes::human($walBytes),
+            'shm_size_human' => Bytes::human($shmBytes),
+            'total_size_human' => Bytes::human($totalBytes),
             'directory_writable' => $dirWritable,
             'file_writable' => $fileWritable,
             'table_count' => $tableCount,
@@ -393,17 +394,6 @@ final class SqliteManager
         ];
     }
 
-    public static function formatBytes(int $bytes): string
-    {
-        if ($bytes < 1024) {
-            return $bytes . ' B';
-        }
-        if ($bytes < 1024 * 1024) {
-            return number_format($bytes / 1024, 1) . ' KB';
-        }
-
-        return number_format($bytes / (1024 * 1024), 2) . ' MB';
-    }
 
     private function readPragma(string $name): mixed
     {

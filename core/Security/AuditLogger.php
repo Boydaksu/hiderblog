@@ -9,6 +9,7 @@ use Core\Database;
 use Core\Enums\DatabaseDriver;
 use Core\Event;
 use Core\Request;
+use Core\Support\TurkishFold;
 use InvalidArgumentException;
 use JsonException;
 use Throwable;
@@ -540,8 +541,8 @@ final class AuditLogger
                 foreach ($prefixes as $pfx) {
                     $cleanPfx = preg_replace('/[^a-zA-Z0-9_]/', '', $pfx) ?? '';
                     if ($cleanPfx !== '') {
-                        $sub[] = 'a.action LIKE ?';
-                        $params[] = $cleanPfx . '.%';
+                        $sub[] = "a.action LIKE ? ESCAPE '!'";
+                        $params[] = TurkishFold::escapeLike($cleanPfx . '.') . '%';
                     }
                 }
                 if ($sub !== []) {
@@ -566,8 +567,8 @@ final class AuditLogger
 
         $ip = trim((string) ($filters['ip'] ?? ''));
         if ($ip !== '') {
-            $clauses[] = 'a.ip_address LIKE ?';
-            $params[] = $ip . '%';
+            $clauses[] = "a.ip_address LIKE ? ESCAPE '!'";
+            $params[] = TurkishFold::escapeLike($ip) . '%';
         }
 
         $correlationFilter = trim((string) ($filters['correlation_id'] ?? ''));

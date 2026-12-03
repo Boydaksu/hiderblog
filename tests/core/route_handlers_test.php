@@ -108,6 +108,10 @@ try {
             continue;
         }
         $params = (new ReflectionMethod($class, $method))->getParameters();
+        if ($params === []) {
+            // House rule: every action takes (Request $request[, App $app]), even if it does not read it.
+            $bad[] = "{$route->pattern} → {$class}::{$method}() Request parametresi yok";
+        }
         foreach ($params as $i => $param) {
             $type = $param->getType();
             $name = $type instanceof ReflectionNamedType ? $type->getName() : (string) $type;

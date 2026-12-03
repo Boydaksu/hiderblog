@@ -2,6 +2,7 @@
 
 ## Yayımlanmamış
 
+- **Tutarlılık:** kırık bağlantı onarımı ve denetim kaydı filtreleri `%` ve `_` karakterlerini artık joker saymıyor (`QueryBuilder::whereLiteralLike`, `TurkishFold::escapeLike`). Parametresiz kalan 7 action (`robots.txt`, `ads.txt`, site haritaları, OG önizleme, API sağlık/istatistik) `Request` alıyor; test parametresiz action'a izin vermiyor. Üç ayrı bayt biçimlendirici `Support\Bytes::human()` altında birleşti. Kurulum sihirbazının HTML'i `Installer.php`'den `core/Installer/views/` şablonlarına taşındı (1961 → 1233 satır, çıktı aynı).
 - **Ön yüz yenilendi (dergi düzeni):** yapışkan üst çubuk (logo, geniş arama kutusu, dil, açık/koyu) ve altında menü satırı; açık sayfanın menü bağlantısı işaretli. Başlıklar ve kartlar modern sans yazı tipinde, okuma metni serif kaldı.
 - **Ana sayfa sağ sütunlu:** solda büyük manşet ve 3:2 görselli kart ızgarası; sağda "Bu hafta çok okunanlar" (istatistik modülünden, numaralı), "Editörün seçimi", konular ve e-bülten. Sağda gösterilecek bir şey yoksa tek sütun.
 - **Editörün seçimi:** yazı düzenleyicide yeni onay kutusu (`0012_post_editor_pick`; güncellemeden sonra `php migrate.php`).

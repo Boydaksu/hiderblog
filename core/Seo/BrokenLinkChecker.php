@@ -200,7 +200,7 @@ final class BrokenLinkChecker
             throw new InvalidArgumentException('Geçerli bir yeni hedef URL (https://...) girin.');
         }
 
-        $qb = $this->db->table('posts')->select('id', 'content')->where('content', 'LIKE', '%' . $cleanOld . '%');
+        $qb = $this->db->table('posts')->select('id', 'content')->whereLiteralLike('content', $cleanOld);
         if ($postId > 0) {
             $qb->where('id', $postId);
         }

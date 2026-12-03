@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Core\Media;
 
+use Core\Support\Bytes;
 use Core\Config;
 use Core\Database;
 use Core\Event;
@@ -84,7 +85,7 @@ final class OrphanMediaScanner
             $orphanRecords[] = [
                 'item' => $item,
                 'disk_bytes' => $diskBytes,
-                'human_size' => self::formatBytes($diskBytes),
+                'human_size' => Bytes::human($diskBytes),
                 'file_count' => count($paths),
             ];
         }
@@ -124,7 +125,7 @@ final class OrphanMediaScanner
                     'relative_path' => $rel,
                     'public_path' => $publicPath,
                     'size_bytes' => $bytes,
-                    'human_size' => self::formatBytes($bytes),
+                    'human_size' => Bytes::human($bytes),
                     'modified_at' => gmdate('Y-m-d H:i:s', (int) $file->getMTime()),
                 ];
             }
@@ -139,7 +140,7 @@ final class OrphanMediaScanner
             'dangling_files' => $danglingFiles,
             'total_orphan_count' => count($orphanRecords) + count($danglingFiles),
             'reclaimable_bytes' => $reclaimableBytes,
-            'reclaimable_human' => self::formatBytes($reclaimableBytes),
+            'reclaimable_human' => Bytes::human($reclaimableBytes),
         ];
     }
 
@@ -237,21 +238,10 @@ final class OrphanMediaScanner
             'deleted_records' => $deletedRecords,
             'deleted_files' => $deletedFiles,
             'reclaimed_bytes' => $reclaimedBytes,
-            'reclaimed_human' => self::formatBytes($reclaimedBytes),
+            'reclaimed_human' => Bytes::human($reclaimedBytes),
         ];
     }
 
-    public static function formatBytes(int $bytes): string
-    {
-        if ($bytes < 1024) {
-            return $bytes . ' B';
-        }
-        if ($bytes < 1024 * 1024) {
-            return number_format($bytes / 1024, 1) . ' KB';
-        }
-
-        return number_format($bytes / (1024 * 1024), 2) . ' MB';
-    }
 
     /**
      * Collects all referenced media IDs and searchable text corpora from posts, users, settings, ads, and series.

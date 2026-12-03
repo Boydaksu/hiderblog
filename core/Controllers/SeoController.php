@@ -37,14 +37,14 @@ final class SeoController
         private readonly ?App $app = null,
     ) {}
 
-    public function robots(): Response
+    public function robots(Request $request): Response
     {
         return Response::text($this->seo->generateRobotsTxt())
             ->withCacheControl(3600)
             ->withLiteSpeedCache(3600, ['seo', 'robots']);
     }
 
-    public function adsTxt(): Response
+    public function adsTxt(Request $request): Response
     {
         $content = $this->seo->generateAdsTxt();
         if ($content === '') {
@@ -105,7 +105,7 @@ final class SeoController
         return $this->feedRss($request);
     }
 
-    public function sitemapIndex(): Response
+    public function sitemapIndex(Request $request): Response
     {
         return Response::xml($this->seo->generateSitemapIndex())
             ->withCacheControl(1800)
@@ -130,7 +130,7 @@ final class SeoController
             ->withLiteSpeedCache(1800, ['seo', 'sitemap', 'pages']);
     }
 
-    public function sitemapTaxonomies(): Response
+    public function sitemapTaxonomies(Request $request): Response
     {
         return Response::xml($this->seo->generateTaxonomiesSitemap())
             ->withCacheControl(1800)

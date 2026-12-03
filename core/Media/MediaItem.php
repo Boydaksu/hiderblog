@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Core\Media;
 
+use Core\Support\Bytes;
 use Core\Response;
 use JsonException;
 
@@ -170,14 +171,7 @@ final readonly class MediaItem
 
     public function humanSize(): string
     {
-        if ($this->fileSize < 1024) {
-            return $this->fileSize . ' B';
-        }
-        if ($this->fileSize < 1024 * 1024) {
-            return number_format($this->fileSize / 1024, 1) . ' KB';
-        }
-
-        return number_format($this->fileSize / (1024 * 1024), 2) . ' MB';
+        return Bytes::human($this->fileSize);
     }
 
     /**
