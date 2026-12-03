@@ -30,7 +30,11 @@ final class JobQueue
     public const string DONE = 'done';
     public const string DEAD = 'dead';
 
-    private const int LEASE_SECONDS = 300;
+    /**
+     * A claim is held for the run's time budget plus this margin. A worker that dies (out of
+     * memory, max_execution_time) frees its job within about a minute instead of five.
+     */
+    private const int LEASE_MARGIN_SECONDS = 60;
     private const int MAX_BACKOFF_SECONDS = 3600;
 
     /** @var array<string, callable(array<string, mixed>, JobContext): mixed> */
@@ -118,7 +122,7 @@ final class JobQueue
             if ($remainingMs <= 0) {
                 break;
             }
-            $job = $this->claimNext();
+            $job = $this->claimNext($remainingMs);
             if ($job === null) {
                 break;
             }
@@ -137,7 +141,7 @@ final class JobQueue
      */
     public function runOne(int $id, float $timeBudgetMs = 8_000.0): array
     {
-        $job = $this->claim($id);
+        $job = $this->claim($id, $timeBudgetMs);
         if ($job === null) {
             return ['outcome' => 'not_claimed', 'job' => $this->find($id)];
         }
@@ -217,12 +221,17 @@ final class JobQueue
         ) === 1;
     }
 
-    /** Deletes finished jobs older than the given age. */
+    /** Deletes finished jobs older than the given age, and dead ones after 30 days (kept that long for a look). */
     public function purgeFinished(int $olderThanSeconds = 7 * 86400): int
     {
         return $this->db->execute(
-            'DELETE FROM jobs WHERE status = ? AND finished_at < ?',
-            [self::DONE, $this->sqlTime($this->now() - $olderThanSeconds)],
+            'DELETE FROM jobs WHERE (status = ? AND finished_at < ?) OR (status = ? AND finished_at < ?)',
+            [
+                self::DONE,
+                $this->sqlTime($this->now() - $olderThanSeconds),
+                self::DEAD,
+                $this->sqlTime($this->now() - max($olderThanSeconds, 30 * 86400)),
+            ],
         );
     }
 
@@ -246,6 +255,15 @@ final class JobQueue
             return 'failed';
         }
 
+        if ((int) $job['attempts'] >= (int) $job['max_attempts']) {
+            $this->db->execute(
+                'UPDATE jobs SET status = ?, locked_until = NULL, locked_by = NULL, last_error = ?, updated_at = ?, finished_at = ? WHERE id = ? AND locked_by = ?',
+                [self::DEAD, 'İş yarıda kesildi (bellek ya da süre sınırı); deneme hakkı bitti.', $this->sqlTime($now), $this->sqlTime($now), $id, $this->workerId],
+            );
+
+            return 'dead';
+        }
+
         $ctx = new JobContext($id, (int) $job['attempts'] + 1, microtime(true) + max(0.5, $budgetMs / 1000));
 
         try {
@@ -255,7 +273,7 @@ final class JobQueue
             $isDead = $attempts >= (int) $job['max_attempts'];
             $backoff = min(self::MAX_BACKOFF_SECONDS, 30 * (2 ** ($attempts - 1)));
             $this->db->execute(
-                'UPDATE jobs SET status = ?, attempts = ?, available_at = ?, locked_until = NULL, locked_by = NULL, last_error = ?, updated_at = ?, finished_at = ? WHERE id = ?',
+                'UPDATE jobs SET status = ?, attempts = ?, available_at = ?, locked_until = NULL, locked_by = NULL, last_error = ?, updated_at = ?, finished_at = ? WHERE id = ? AND locked_by = ?',
                 [
                     $isDead ? self::DEAD : self::QUEUED,
                     $attempts,
@@ -264,6 +282,7 @@ final class JobQueue
                     $this->sqlTime($now),
                     $isDead ? $this->sqlTime($now) : null,
                     $id,
+                    $this->workerId,
                 ],
             );
 
@@ -272,8 +291,8 @@ final class JobQueue
 
         if ($result instanceof JobContinuation) {
             $this->db->execute(
-                'UPDATE jobs SET status = ?, payload = ?, progress = ?, available_at = ?, locked_until = NULL, locked_by = NULL, last_error = NULL, updated_at = ? WHERE id = ?',
-                [self::QUEUED, self::encode($result->payload), $result->progress !== null ? self::encode($result->progress) : null, $this->sqlTime($now), $this->sqlTime($now), $id],
+                'UPDATE jobs SET status = ?, payload = ?, progress = ?, available_at = ?, locked_until = NULL, locked_by = NULL, last_error = NULL, updated_at = ? WHERE id = ? AND locked_by = ?',
+                [self::QUEUED, self::encode($result->payload), $result->progress !== null ? self::encode($result->progress) : null, $this->sqlTime($now), $this->sqlTime($now), $id, $this->workerId],
             );
 
             return 'continued';
@@ -281,8 +300,8 @@ final class JobQueue
 
         $progress = is_array($result) ? self::encode($result) : null;
         $this->db->execute(
-            'UPDATE jobs SET status = ?, progress = COALESCE(?, progress), locked_until = NULL, locked_by = NULL, last_error = NULL, updated_at = ?, finished_at = ? WHERE id = ?',
-            [self::DONE, $progress, $this->sqlTime($now), $this->sqlTime($now), $id],
+            'UPDATE jobs SET status = ?, progress = COALESCE(?, progress), locked_until = NULL, locked_by = NULL, last_error = NULL, updated_at = ?, finished_at = ? WHERE id = ? AND locked_by = ?',
+            [self::DONE, $progress, $this->sqlTime($now), $this->sqlTime($now), $id, $this->workerId],
         );
 
         return 'done';
@@ -291,7 +310,7 @@ final class JobQueue
     /**
      * @return array<string, mixed>|null
      */
-    private function claimNext(): ?array
+    private function claimNext(float $budgetMs): ?array
     {
         $now = $this->sqlTime($this->now());
         // A few candidates, then claim one atomically; losing a race just tries the next.
@@ -300,7 +319,7 @@ final class JobQueue
             [self::QUEUED, $now, self::RUNNING, $now],
         );
         foreach ($candidates as $c) {
-            $job = $this->claim((int) $c['id']);
+            $job = $this->claim((int) $c['id'], $budgetMs);
             if ($job !== null) {
                 return $job;
             }
@@ -312,14 +331,19 @@ final class JobQueue
     /**
      * @return array<string, mixed>|null
      */
-    private function claim(int $id): ?array
+    private function claim(int $id, float $budgetMs): ?array
     {
         $nowTs = $this->now();
         $now = $this->sqlTime($nowTs);
+        $lease = (int) ceil(max(0.0, $budgetMs) / 1000) + self::LEASE_MARGIN_SECONDS;
+        // Taking over an expired 'running' job means its worker died mid-run (a fatal error never
+        // reaches the catch in execute()): that counts as a failed attempt. `attempts` is assigned
+        // first because MySQL evaluates SET left to right and must still see the old status.
         $claimed = $this->db->execute(
-            'UPDATE jobs SET status = ?, locked_until = ?, locked_by = ?, updated_at = ?
+            'UPDATE jobs SET attempts = attempts + CASE WHEN status = ? THEN 1 ELSE 0 END,
+                status = ?, locked_until = ?, locked_by = ?, updated_at = ?
              WHERE id = ? AND ((status = ? AND available_at <= ?) OR (status = ? AND locked_until < ?))',
-            [self::RUNNING, $this->sqlTime($nowTs + self::LEASE_SECONDS), $this->workerId, $now, $id, self::QUEUED, $now, self::RUNNING, $now],
+            [self::RUNNING, self::RUNNING, $this->sqlTime($nowTs + $lease), $this->workerId, $now, $id, self::QUEUED, $now, self::RUNNING, $now],
         );
 
         return $claimed === 1 ? $this->db->fetchOne('SELECT * FROM jobs WHERE id = ?', [$id]) : null;

@@ -14,6 +14,9 @@ final class SecretVault
 {
     public const string ENVELOPE_PREFIX = 'sv:v1:';
     public const string BACKUP_MAGIC = "HBSVBK1\0";
+    /** Streamed backup envelope: libsodium secretstream in 1 MiB chunks (memory stays flat). */
+    public const string BACKUP_STREAM_MAGIC = "HBSVBK2\0";
+    private const int STREAM_CHUNK_BYTES = 1048576;
     public const int MIN_KEY_LENGTH = 16;
 
     /** @var list<string> */
@@ -207,6 +210,130 @@ final class SecretVault
         }
 
         return $this->encrypt($plaintext, $purpose);
+    }
+
+    /**
+     * Encrypts a file to another file chunk by chunk, so a backup of any size needs ~2 MB of memory.
+     * Falls back to the whole-file envelope when secretstream is not available.
+     */
+    public function encryptFile(string $sourcePath, string $targetPath, string $purpose = 'backup_archive'): void
+    {
+        if (!function_exists('sodium_crypto_secretstream_xchacha20poly1305_init_push')) {
+            $raw = @file_get_contents($sourcePath);
+            if (!is_string($raw) || @file_put_contents($targetPath, $this->encryptBinary($raw, $purpose), LOCK_EX) === false) {
+                throw new SecretVaultException('Şifreli yedek dosyası yazılamadı.', SecretVaultException::ERROR_INVALID_FORMAT);
+            }
+            return;
+        }
+
+        $in = @fopen($sourcePath, 'rb');
+        $out = @fopen($targetPath, 'wb');
+        if ($in === false || $out === false) {
+            throw new SecretVaultException('Şifreleme için dosya açılamadı.', SecretVaultException::ERROR_INVALID_FORMAT);
+        }
+
+        try {
+            $keyId = $this->activeKeyId();
+            $aad = $purpose . '|' . $keyId;
+            [$state, $header] = sodium_crypto_secretstream_xchacha20poly1305_init_push($this->deriveKey($purpose, $keyId));
+            fwrite($out, self::BACKUP_STREAM_MAGIC . chr(strlen($keyId)) . $keyId . $header);
+
+            $chunk = self::readFull($in, self::STREAM_CHUNK_BYTES);
+            while (true) {
+                $next = self::readFull($in, self::STREAM_CHUNK_BYTES);
+                $tag = $next === '' ? SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL : SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_MESSAGE;
+                if (fwrite($out, sodium_crypto_secretstream_xchacha20poly1305_push($state, $chunk, $aad, $tag)) === false) {
+                    throw new SecretVaultException('Şifreli yedek dosyası yazılamadı.', SecretVaultException::ERROR_INVALID_FORMAT);
+                }
+                if ($next === '') {
+                    break;
+                }
+                $chunk = $next;
+            }
+        } finally {
+            fclose($in);
+            fclose($out);
+        }
+    }
+
+    /**
+     * Decrypts a file written by encryptFile() (or an older whole-file envelope) to $targetPath.
+     */
+    public function decryptFile(string $sourcePath, string $targetPath, string $purpose = 'backup_archive'): void
+    {
+        $in = @fopen($sourcePath, 'rb');
+        if ($in === false) {
+            throw new SecretVaultException('Şifreli yedek dosyası okunamadı.', SecretVaultException::ERROR_INVALID_FORMAT);
+        }
+
+        $magic = (string) fread($in, strlen(self::BACKUP_STREAM_MAGIC));
+        if ($magic !== self::BACKUP_STREAM_MAGIC) {
+            fclose($in);
+            $blob = @file_get_contents($sourcePath);
+            if (!is_string($blob) || $blob === '') {
+                throw new SecretVaultException('Şifreli yedek dosyası okunamadı.', SecretVaultException::ERROR_INVALID_FORMAT);
+            }
+            if (@file_put_contents($targetPath, $this->decryptBinary($blob, $purpose), LOCK_EX) === false) {
+                throw new SecretVaultException('Çözülen yedek yazılamadı.', SecretVaultException::ERROR_INVALID_FORMAT);
+            }
+            return;
+        }
+
+        $out = @fopen($targetPath, 'wb');
+        if ($out === false) {
+            fclose($in);
+            throw new SecretVaultException('Çözülen yedek yazılamadı.', SecretVaultException::ERROR_INVALID_FORMAT);
+        }
+
+        $finished = false;
+        try {
+            $idLen = ord((string) fread($in, 1));
+            $keyId = $idLen > 0 ? (string) fread($in, $idLen) : '';
+            $header = (string) fread($in, SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_HEADERBYTES);
+            if (strlen($keyId) !== $idLen || strlen($header) !== SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_HEADERBYTES) {
+                throw new SecretVaultException('Bozuk şifreli yedek dosyası.', SecretVaultException::ERROR_INVALID_FORMAT);
+            }
+            $aad = $purpose . '|' . $keyId;
+            $state = sodium_crypto_secretstream_xchacha20poly1305_init_pull($header, $this->deriveKey($purpose, $keyId));
+            $cipherChunk = self::STREAM_CHUNK_BYTES + SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_ABYTES;
+
+            while (($cipher = self::readFull($in, $cipherChunk)) !== '') {
+                $res = sodium_crypto_secretstream_xchacha20poly1305_pull($state, $cipher, $aad);
+                if (!is_array($res)) {
+                    throw new SecretVaultException('Şifreli yedek anahtarı geçersiz veya veri bozuk.', SecretVaultException::ERROR_DECRYPT_FAILED);
+                }
+                fwrite($out, $res[0]);
+                if ($res[1] === SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL) {
+                    $finished = true;
+                    break;
+                }
+            }
+            if (!$finished) {
+                // A truncated file must not pass as a complete backup.
+                throw new SecretVaultException('Şifreli yedek dosyası eksik (yarıda kesilmiş).', SecretVaultException::ERROR_DECRYPT_FAILED);
+            }
+        } finally {
+            fclose($in);
+            fclose($out);
+            if (!$finished) {
+                @unlink($targetPath);
+            }
+        }
+    }
+
+    /** fread() may return short reads on some streams; keep reading until $len bytes or EOF. */
+    private static function readFull($handle, int $len): string
+    {
+        $buf = '';
+        while (strlen($buf) < $len && !feof($handle)) {
+            $part = fread($handle, $len - strlen($buf));
+            if ($part === false || $part === '') {
+                break;
+            }
+            $buf .= $part;
+        }
+
+        return $buf;
     }
 
     public function decryptBinary(string $blob, string $purpose = 'backup_archive'): string

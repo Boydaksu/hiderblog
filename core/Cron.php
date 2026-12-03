@@ -504,8 +504,32 @@ final class Cron
             $boundedStopped = false;
             $results = [];
 
-            foreach ($this->jobs as $name => $job) {
+            // A bounded run (pseudo-cron: at most N jobs per request) takes the most overdue jobs first.
+            // In registration order the two every-minute jobs would take both slots on every request and
+            // daily jobs (cleanup, backups, link scan) would never run on hosts without a real cron.
+            $order = array_keys($this->jobs);
+            if (!$force && ($effectiveMaxJobs > 0 || $effectiveBudgetMs > 0.0)) {
+                $overdue = [];
+                foreach ($order as $name) {
+                    $last = (int) ((is_array($jobStates[$name] ?? null) ? $jobStates[$name] : [])['last_run_at'] ?? 0);
+                    $overdue[$name] = ($ts - $last) / max(1, (int) $this->jobs[$name]['interval']);
+                }
+                usort($order, static fn(string $a, string $b): int => $overdue[$b] <=> $overdue[$a]);
+            }
+
+            foreach ($order as $name) {
+                $job = $this->jobs[$name];
                 if ($onlyJob !== null && $onlyJob !== '' && $onlyJob !== $name) {
+                    continue;
+                }
+
+                $prevJobState = is_array($jobStates[$name] ?? null) ? $jobStates[$name] : [];
+                $lastRunAt = (int) ($prevJobState['last_run_at'] ?? 0);
+                $isDue = $force || ($ts - $lastRunAt) >= $job['interval'];
+
+                if (!$isDue) {
+                    $skipped++;
+                    $results[$name] = ['status' => 'skipped', 'next_in_seconds' => $job['interval'] - ($ts - $lastRunAt)];
                     continue;
                 }
 
@@ -524,16 +548,6 @@ final class Cron
                         $results[$name] = ['status' => 'deferred_budget', 'reason' => 'time_budget_exceeded'];
                         continue;
                     }
-                }
-
-                $prevJobState = is_array($jobStates[$name] ?? null) ? $jobStates[$name] : [];
-                $lastRunAt = (int) ($prevJobState['last_run_at'] ?? 0);
-                $isDue = $force || ($ts - $lastRunAt) >= $job['interval'];
-
-                if (!$isDue) {
-                    $skipped++;
-                    $results[$name] = ['status' => 'skipped', 'next_in_seconds' => $job['interval'] - ($ts - $lastRunAt)];
-                    continue;
                 }
 
                 $startNs = hrtime(true);
@@ -568,6 +582,9 @@ final class Cron
                     $failed++;
                 }
             }
+
+            // Report in registration order, whatever order the jobs ran in.
+            $results = array_replace(array_intersect_key(array_fill_keys(array_keys($this->jobs), null), $results), $results);
 
             $state['last_tick_at'] = $ts;
             $state['last_trigger'] = $trigger;

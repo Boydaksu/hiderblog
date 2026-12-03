@@ -266,7 +266,7 @@ final class Cache
             return ['cacheable' => false, 'reason' => 'non_get_method'];
         }
 
-        if ($request->query !== []) {
+        if ($request->query !== [] && self::pageNumber($request) === null) {
             return ['cacheable' => false, 'reason' => 'query_string_present'];
         }
 
@@ -540,7 +540,7 @@ final class Cache
         $okMeta = $this->atomicWrite($metaFile, $metaJson);
 
         // Mirror pure HTML into public/cache/pages/ only when explicitly enabled.
-        if ($okHtml && $this->publicMirrorEnabled) {
+        if ($okHtml && $this->publicMirrorEnabled && $request->query === []) {
             $mirrorFile = $this->publicPagesDir . '/' . $rel;
             $this->ensureDir(dirname($mirrorFile));
             $this->atomicWrite($mirrorFile, $cachedHtml);
@@ -578,6 +578,14 @@ final class Cache
             }
         }
 
+        // Later pages of a listing (?page=N) are stored next to its index.html.
+        $dirSuffix = substr($rel, 0, -strlen('index.html'));
+        foreach ([$this->pagesDir . '/' . $dirSuffix, ...array_map(static fn(string $b): string => $b . '/' . $dirSuffix, is_dir($hostsDir) ? (glob($hostsDir . '/*', GLOB_ONLYDIR) ?: []) : [])] as $dir) {
+            foreach (glob($dir . 'page-*.html*') ?: [] as $variant) {
+                $targets[] = $variant;
+            }
+        }
+
         foreach ($targets as $file) {
             if (is_file($file) && @unlink($file)) {
                 $removed = true;
@@ -593,10 +601,44 @@ final class Cache
      *
      * @param list<string> $tags
      */
+    private int $batchDepth = 0;
+
+    /** @var list<string> */
+    private array $batchedTags = [];
+
+    /**
+     * Runs $work with tag purges collected and applied once at the end. Every purgeTags() call
+     * reads all cached pages' metadata, so a bulk action on 100 posts would otherwise scan the
+     * whole page cache 100 times.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     */
+    public function batchPurges(callable $work): mixed
+    {
+        $this->batchDepth++;
+        try {
+            return $work();
+        } finally {
+            $this->batchDepth--;
+            if ($this->batchDepth === 0 && $this->batchedTags !== []) {
+                $tags = $this->batchedTags;
+                $this->batchedTags = [];
+                $this->purgeTags($tags);
+            }
+        }
+    }
+
     public function purgeTags(array $tags): int
     {
         $cleanTags = array_values(array_unique(array_filter(array_map('trim', $tags), static fn(string $t): bool => $t !== '')));
         if ($cleanTags === []) {
+            return 0;
+        }
+
+        if ($this->batchDepth > 0) {
+            array_push($this->batchedTags, ...$cleanTags);
             return 0;
         }
 
@@ -867,11 +909,45 @@ final class Cache
         return $this->fragmentsDir . '/' . hash('sha256', $key) . '.json';
     }
 
+    /** Campaign/click ids added by links shared on social media; the page renders the same without them. */
+    private const array TRACKING_PARAMS = ['fbclid', 'gclid', 'gbraid', 'wbraid', 'msclkid', 'dclid', 'yclid', 'twclid', 'igshid', 'mc_cid', 'mc_eid', 'ref', 'ref_src'];
+
+    /**
+     * Which listing page a cacheable query asks for: 1 when the query only holds tracking parameters
+     * (or page=1), N for page=N, null when any other parameter is present (not cacheable).
+     */
+    private static function pageNumber(Request $request): ?int
+    {
+        $page = 1;
+        foreach ($request->query as $key => $value) {
+            $key = strtolower((string) $key);
+            if ($key === 'page') {
+                if (!is_string($value) || preg_match('/^[1-9][0-9]{0,4}$/', $value) !== 1) {
+                    return null;
+                }
+                $page = (int) $value;
+                continue;
+            }
+            if (str_starts_with($key, 'utm_') || in_array($key, self::TRACKING_PARAMS, true)) {
+                continue;
+            }
+
+            return null;
+        }
+
+        return $page;
+    }
+
     private function cacheKeyRelativePath(Request $request): ?string
     {
         $rel = $this->relativePageFile($request->path);
         if ($rel === null) {
             return null;
+        }
+        $page = self::pageNumber($request) ?? 1;
+        if ($page > 1) {
+            // Sits next to index.html, so purgePath() of the listing removes every page of it.
+            $rel = substr($rel, 0, -strlen('index.html')) . 'page-' . $page . '.html';
         }
 
         $partition = substr(hash('sha256', strtolower($request->host) . '|' . strtolower($request->scheme)), 0, 16);

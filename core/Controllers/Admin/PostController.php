@@ -7,6 +7,7 @@ namespace Core\Controllers\Admin;
 use Core\Admin\AdminView;
 use Core\Auth;
 use Core\Auth\User;
+use Core\Cache;
 use Core\Config;
 use Core\Content\ContentRenderer;
 use Core\Content\PostRepository;
@@ -52,6 +53,7 @@ final class PostController
         private readonly ?PublicationService $publicationService = null,
         private readonly ?ModuleRegistry $modules = null,
         private readonly ?SeoEngine $seo = null,
+        private readonly ?Cache $cache = null,
     ) {
         $this->policy = $policy ?? new AuthorizationPolicy();
     }
@@ -537,49 +539,53 @@ final class PostController
 
         $processed = 0;
         $skipped = 0;
-        foreach ($ids as $id) {
-            $post = $this->posts->findById($id);
-            if ($post === null || (string) ($post['type'] ?? 'post') !== $type->value) {
-                $skipped++;
-                continue;
-            }
-
-            $currentStatus = PostStatus::fromString((string) ($post['status'] ?? 'draft'));
-            $policyAction = match ($action) {
-                'trash' => 'post.trash',
-                'restore' => 'post.restore',
-                'delete' => 'post.delete',
-                default => 'post.edit',
-            };
-            if (!$this->policy->decide($user, $policyAction, $post)->allowed) {
-                $skipped++;
-                continue;
-            }
-
-            $targetStatus = match ($action) {
-                'publish' => PostStatus::PUBLISHED,
-                'draft', 'restore' => PostStatus::DRAFT,
-                'trash' => PostStatus::TRASH,
-                default => null,
-            };
-            if ($targetStatus !== null && $this->publicationService !== null) {
-                try {
-                    $this->publicationService->assertCanTransition($user, $currentStatus, $targetStatus, $post);
-                } catch (PublicationException) {
+        $runBulk = function () use ($ids, $type, $action, $user, &$processed, &$skipped): void {
+            foreach ($ids as $id) {
+                $post = $this->posts->findById($id);
+                if ($post === null || (string) ($post['type'] ?? 'post') !== $type->value) {
                     $skipped++;
                     continue;
                 }
-            }
 
-            match ($action) {
-                'publish' => $this->posts->update($id, ['status' => PostStatus::PUBLISHED->value], $user->id),
-                'draft' => $this->posts->update($id, ['status' => PostStatus::DRAFT->value], $user->id),
-                'trash' => $this->posts->trash($id),
-                'restore' => $this->posts->restore($id),
-                'delete' => $this->posts->deletePermanently($id),
-            };
-            $processed++;
-        }
+                $currentStatus = PostStatus::fromString((string) ($post['status'] ?? 'draft'));
+                $policyAction = match ($action) {
+                    'trash' => 'post.trash',
+                    'restore' => 'post.restore',
+                    'delete' => 'post.delete',
+                    default => 'post.edit',
+                };
+                if (!$this->policy->decide($user, $policyAction, $post)->allowed) {
+                    $skipped++;
+                    continue;
+                }
+
+                $targetStatus = match ($action) {
+                    'publish' => PostStatus::PUBLISHED,
+                    'draft', 'restore' => PostStatus::DRAFT,
+                    'trash' => PostStatus::TRASH,
+                    default => null,
+                };
+                if ($targetStatus !== null && $this->publicationService !== null) {
+                    try {
+                        $this->publicationService->assertCanTransition($user, $currentStatus, $targetStatus, $post);
+                    } catch (PublicationException) {
+                        $skipped++;
+                        continue;
+                    }
+                }
+
+                match ($action) {
+                    'publish' => $this->posts->update($id, ['status' => PostStatus::PUBLISHED->value], $user->id),
+                    'draft' => $this->posts->update($id, ['status' => PostStatus::DRAFT->value], $user->id),
+                    'trash' => $this->posts->trash($id),
+                    'restore' => $this->posts->restore($id),
+                    'delete' => $this->posts->deletePermanently($id),
+                };
+                $processed++;
+            }
+        };
+        // One page-cache scan for the whole batch instead of one per post.
+        $this->cache !== null ? $this->cache->batchPurges($runBulk) : $runBulk();
 
         $this->auth->recordAudit($user->id, $type->value . '.bulk_action', $type->value, null, [
             'action' => $action,

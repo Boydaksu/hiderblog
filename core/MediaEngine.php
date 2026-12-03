@@ -24,6 +24,8 @@ final class MediaEngine
     public const array BREAKPOINTS = [480, 800, 1280];
 
     public const int MAX_FILE_BYTES = 12 * 1024 * 1024; // 12 MB
+    /** Largest image GD is asked to open, whatever the memory limit (40 MP ≈ 7300×5500). */
+    public const int MAX_PIXELS = 40_000_000;
 
     public const int WEBP_QUALITY = 82;
 
@@ -549,6 +551,50 @@ final class MediaEngine
         );
     }
 
+    /**
+     * GD needs ~5 bytes per pixel to open an image, and the resize holds a second copy. A small
+     * file can be a huge image (12 MB JPEG ≈ 100 MP ≈ 500 MB in memory), which would kill PHP on a
+     * 128–256 MB host halfway through and leave partial files behind. Refuse it up front instead.
+     */
+    private function assertDecodableSize(string $sourcePath): void
+    {
+        $dims = @getimagesize($sourcePath);
+        if (!is_array($dims) || (int) $dims[0] <= 0 || (int) $dims[1] <= 0) {
+            return; // GD will report a broken file itself
+        }
+
+        $pixels = (int) $dims[0] * (int) $dims[1];
+        $needed = (int) ($pixels * 5 * 1.6) + 8 * 1024 * 1024;
+        $limit = self::memoryLimitBytes();
+        $available = $limit > 0 ? $limit - memory_get_usage(true) : PHP_INT_MAX;
+
+        if ($pixels > self::MAX_PIXELS || $needed > $available) {
+            throw new InvalidArgumentException(sprintf(
+                'Görsel çok büyük (%d×%d piksel). En fazla %d megapiksel yükleyin ya da görseli küçültüp tekrar deneyin.',
+                (int) $dims[0],
+                (int) $dims[1],
+                (int) min(self::MAX_PIXELS / 1_000_000, max(1, intdiv(max(0, $available - 8 * 1024 * 1024), 8) / 1_000_000)),
+            ));
+        }
+    }
+
+    /** memory_limit in bytes; -1 (unlimited) becomes 0. */
+    private static function memoryLimitBytes(): int
+    {
+        $raw = trim((string) ini_get('memory_limit'));
+        if ($raw === '' || $raw === '-1') {
+            return 0;
+        }
+        $num = (int) $raw;
+
+        return match (strtolower(substr($raw, -1))) {
+            'g' => $num * 1024 ** 3,
+            'm' => $num * 1024 ** 2,
+            'k' => $num * 1024,
+            default => $num,
+        };
+    }
+
     private function processWithGd(
         string $sourcePath,
         string $mime,
@@ -557,6 +603,8 @@ final class MediaEngine
         string $slug,
         ?string $altText,
     ): MediaItem {
+        $this->assertDecodableSize($sourcePath);
+
         $src = $this->gdLoadImage($sourcePath, $mime);
         if (!$src instanceof GdImage) {
             throw new InvalidArgumentException('Görsel dosyası bozuk veya GD tarafından açılamadı.');

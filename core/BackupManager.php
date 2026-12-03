@@ -54,11 +54,56 @@ final class BackupManager
     }
 
     /**
-     * Generates a complete pure-PDO SQL dump of all database tables and rows.
+     * Portable SQL dump as one string (small sites, tests). Backups stream it to a file instead.
      *
      * @return array{sql: string, table_count: int, row_count: int}
      */
     public function dumpDatabaseSql(): array
+    {
+        $lines = [];
+        $stats = $this->writeDatabaseSql(static function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        });
+
+        return ['sql' => implode("\n", $lines)] + $stats;
+    }
+
+    /**
+     * Streams the SQL dump to $path.
+     *
+     * @return array{table_count: int, row_count: int, sha256: string}
+     */
+    public function dumpDatabaseSqlToFile(string $path): array
+    {
+        $fp = @fopen($path, 'wb');
+        if ($fp === false) {
+            throw new RuntimeException('Veritabanı dökümü için geçici dosya açılamadı.');
+        }
+        $hash = hash_init('sha256');
+        $first = true;
+        try {
+            $stats = $this->writeDatabaseSql(static function (string $line) use ($fp, $hash, &$first): void {
+                $chunk = ($first ? '' : "\n") . $line;
+                $first = false;
+                hash_update($hash, $chunk);
+                if (fwrite($fp, $chunk) === false) {
+                    throw new RuntimeException('Veritabanı dökümü yazılamadı (disk dolu olabilir).');
+                }
+            });
+        } finally {
+            fclose($fp);
+        }
+
+        return $stats + ['sha256' => hash_final($hash)];
+    }
+
+    /**
+     * Writes the dump line by line through $emit; rows are never collected in memory.
+     *
+     * @param callable(string): void $emit
+     * @return array{table_count: int, row_count: int}
+     */
+    private function writeDatabaseSql(callable $emit): array
     {
         $pdo = $this->db->connect();
         $driver = $this->db->driver;
@@ -67,7 +112,7 @@ final class BackupManager
             $pdo->exec('PRAGMA wal_checkpoint(PASSIVE)');
         }
 
-        $lines = [
+        foreach ([
             '-- ============================================================================',
             '-- HiderBlog Pure-PDO Database Backup',
             '-- Engine Version: ' . App::VERSION,
@@ -75,12 +120,14 @@ final class BackupManager
             '-- Generated At (UTC): ' . gmdate('c'),
             '-- ============================================================================',
             '',
-        ];
+        ] as $headerLine) {
+            $emit($headerLine);
+        }
 
-        $lines[] = $driver === DatabaseDriver::MYSQL
+        $emit($driver === DatabaseDriver::MYSQL
             ? 'SET FOREIGN_KEY_CHECKS = 0;'
-            : 'PRAGMA foreign_keys = OFF;';
-        $lines[] = '';
+            : 'PRAGMA foreign_keys = OFF;');
+        $emit('');
 
         $tables = $this->listTables();
         $totalRows = 0;
@@ -89,17 +136,32 @@ final class BackupManager
             $quotedTable = $this->db->quoteIdentifier($table);
             $createSql = $this->fetchCreateTableSql($table);
 
-            $lines[] = '-- ----------------------------------------------------------------------------';
-            $lines[] = '-- Table: ' . $table;
-            $lines[] = '-- ----------------------------------------------------------------------------';
-            $lines[] = 'DROP TABLE IF EXISTS ' . $quotedTable . ';';
+            $emit('-- ----------------------------------------------------------------------------');
+            $emit('-- Table: ' . $table);
+            $emit('-- ----------------------------------------------------------------------------');
+            $emit('DROP TABLE IF EXISTS ' . $quotedTable . ';');
             if ($createSql !== '') {
-                $lines[] = rtrim($createSql, ';') . ';';
+                $emit(rtrim($createSql, ';') . ';');
             }
-            $lines[] = '';
+            $emit('');
 
-            $stmt = $pdo->query('SELECT * FROM ' . $quotedTable);
+            // MySQL buffers a whole result set in PHP memory by default; read big tables row by row.
+            $unbuffered = $driver === DatabaseDriver::MYSQL;
+            if ($unbuffered) {
+                $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+            }
+            try {
+                $stmt = $pdo->query('SELECT * FROM ' . $quotedTable);
+            } catch (\Throwable $e) {
+                if ($unbuffered) {
+                    $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, true);
+                }
+                throw $e;
+            }
             if ($stmt === false) {
+                if ($unbuffered) {
+                    $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, true);
+                }
                 continue;
             }
 
@@ -113,16 +175,20 @@ final class BackupManager
                     $cols[] = $this->db->quoteIdentifier((string) $col);
                     $vals[] = $this->formatSqlLiteral($pdo, $val);
                 }
-                $lines[] = sprintf(
+                $emit(sprintf(
                     'INSERT INTO %s (%s) VALUES (%s);',
                     $quotedTable,
                     implode(', ', $cols),
                     implode(', ', $vals),
-                );
+                ));
                 $totalRows++;
             }
+            if ($unbuffered) {
+                $stmt->closeCursor();
+                $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, true);
+            }
 
-            $lines[] = '';
+            $emit('');
         }
 
         if ($driver === DatabaseDriver::SQLITE) {
@@ -131,21 +197,20 @@ final class BackupManager
                 "SELECT sql FROM sqlite_master WHERE type IN ('index', 'trigger') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY type, name",
             );
             if ($objects !== []) {
-                $lines[] = '-- Indexes & triggers';
+                $emit('-- Indexes & triggers');
                 foreach ($objects as $obj) {
-                    $lines[] = rtrim((string) $obj['sql'], ';') . ';';
+                    $emit(rtrim((string) $obj['sql'], ';') . ';');
                 }
-                $lines[] = '';
+                $emit('');
             }
         }
 
-        $lines[] = $driver === DatabaseDriver::MYSQL
+        $emit($driver === DatabaseDriver::MYSQL
             ? 'SET FOREIGN_KEY_CHECKS = 1;'
-            : 'PRAGMA foreign_keys = ON;';
-        $lines[] = '';
+            : 'PRAGMA foreign_keys = ON;');
+        $emit('');
 
         return [
-            'sql' => implode("\n", $lines),
             'table_count' => count($tables),
             'row_count' => $totalRows,
         ];
@@ -154,6 +219,21 @@ final class BackupManager
     /**
      * Builds a single .zip archive containing database.sql, manifest.json, and optionally public/uploads/.
      */
+    /**
+     * Backups, restores and migrations must not be cut off halfway by max_execution_time or by the
+     * admin closing the tab: a half-written archive is useless and a half-applied migration on
+     * MariaDB (no transactional DDL) blocks the next update. Best effort; some hosts disable both.
+     */
+    public static function extendRuntime(): void
+    {
+        if (function_exists('ignore_user_abort')) {
+            @ignore_user_abort(true);
+        }
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(0);
+        }
+    }
+
     public function createBackup(bool $includeUploads = true): BackupInfo
     {
         if (!$this->isZipSupported) {
@@ -164,7 +244,7 @@ final class BackupManager
             throw new RuntimeException('Yedekleme dizini (storage/backups) oluşturulamadı.');
         }
 
-        $dump = $this->dumpDatabaseSql();
+        self::extendRuntime();
         $createdAt = gmdate('c');
         $filename = sprintf('hiderblog-backup-%s-%s.zip', gmdate('Ymd-His'), substr(bin2hex(random_bytes(4)), 0, 6));
         $targetPath = $this->backupsDir . '/' . $filename;
@@ -178,9 +258,11 @@ final class BackupManager
 
         $uploadFilesCount = 0;
         $snapshotPath = null;
+        $dumpPath = $this->backupsDir . '/.dump-' . bin2hex(random_bytes(6)) . '.sql';
 
         try {
-            $zip->addFromString('database.sql', $dump['sql']);
+            $dump = $this->dumpDatabaseSqlToFile($dumpPath);
+            $zip->addFile($dumpPath, 'database.sql');
 
             // SQLite: also ship a byte-exact, consistent copy of the database (restore uses this first).
             $snapshotSha = null;
@@ -226,7 +308,7 @@ final class BackupManager
                 'table_count' => $dump['table_count'],
                 'row_count' => $dump['row_count'],
                 'upload_files_count' => $uploadFilesCount,
-                'database_sql_sha256' => hash('sha256', $dump['sql']),
+                'database_sql_sha256' => $dump['sha256'],
                 'created_at' => $createdAt,
             ];
             $zip->addFromString(
@@ -244,8 +326,12 @@ final class BackupManager
             }
             throw $e;
         } finally {
+            // ZipArchive reads added files on close(), so temporary files go only after it.
             if ($snapshotPath !== null && is_file($snapshotPath)) {
                 @unlink($snapshotPath);
+            }
+            if (is_file($dumpPath)) {
+                @unlink($dumpPath);
             }
         }
 
@@ -277,17 +363,15 @@ final class BackupManager
     public function createEncryptedBackup(bool $includeUploads = true): array
     {
         $info = $this->createBackup($includeUploads);
-        $rawZip = @file_get_contents($info->path);
-        if (!is_string($rawZip) || $rawZip === '') {
-            throw new RuntimeException('Yedek arşivi şifrelenmek üzere okunamadı.');
-        }
-
-        $encryptedBlob = $this->vault->encryptBinary($rawZip, 'backup_archive');
         $encPath = $info->path . '.hbenc';
         $tmpEnc = $encPath . '.tmp.' . bin2hex(random_bytes(4));
 
-        if (@file_put_contents($tmpEnc, $encryptedBlob, LOCK_EX) === false) {
-            throw new RuntimeException('Şifreli yedek dosyası yazılamadı.');
+        try {
+            $this->vault->encryptFile($info->path, $tmpEnc, 'backup_archive');
+        } catch (\Throwable $e) {
+            @unlink($tmpEnc);
+            @unlink($info->path);
+            throw new RuntimeException('Şifreli yedek dosyası yazılamadı: ' . $e->getMessage(), 0, $e);
         }
         @chmod($tmpEnc, 0600);
         if (!@rename($tmpEnc, $encPath)) {
@@ -307,14 +391,13 @@ final class BackupManager
 
     public function decryptBackupArchive(string $encryptedPath, string $outputZipPath): bool
     {
-        $blob = @file_get_contents($encryptedPath);
-        if (!is_string($blob) || $blob === '') {
+        try {
+            $this->vault->decryptFile($encryptedPath, $outputZipPath, 'backup_archive');
+        } catch (\Throwable) {
             return false;
         }
 
-        $plainZip = $this->vault->decryptBinary($blob, 'backup_archive');
-
-        return @file_put_contents($outputZipPath, $plainZip, LOCK_EX) !== false;
+        return is_file($outputZipPath);
     }
 
     /**

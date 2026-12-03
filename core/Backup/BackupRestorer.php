@@ -165,6 +165,7 @@ final class BackupRestorer
      */
     public function restore(string $zipPath, bool $withUploads = true): array
     {
+        BackupManager::extendRuntime();
         $dry = $this->dryRun($zipPath);
         if (!$dry['ok']) {
             return ['ok' => false, 'errors' => $dry['errors'], 'warnings' => $dry['warnings'], 'safety_backup' => null, 'uploads_restored' => 0, 'migrations_applied' => []];

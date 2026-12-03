@@ -174,6 +174,25 @@ try {
     $q->work();
     $assert('expired_lease_is_reclaimed', $notYet['outcome'] === 'not_claimed' && $q->find($lid)['status'] === JobQueue::DONE);
 
+    // a worker that died (fatal error) costs an attempt; when attempts run out the job goes dead
+    $crashId = $q->enqueue('ok', ['n' => 7], maxAttempts: 2);
+    $crashed = 0;
+    for ($i = 0; $i < 2; $i++) {
+        $db->execute('UPDATE jobs SET status = ?, locked_until = ?, locked_by = ? WHERE id = ?', [JobQueue::RUNNING, gmdate('Y-m-d H:i:s', $clock - 1), 'dead-worker', $crashId]);
+        $crashed++;
+        $r = $q->runOne($crashId);
+    }
+    $crashRow = $q->find($crashId);
+    $assert('crashed_worker_counts_attempt_and_dies', $crashRow['status'] === JobQueue::DEAD && (int) $crashRow['attempts'] === 2 && str_contains((string) $crashRow['last_error'], 'yarıda'), json_encode($crashRow) ?: '');
+
+    // a worker whose lease was taken over cannot overwrite the new owner's state
+    $ownId = $q->enqueue('ok', ['n' => 8]);
+    $db->execute('UPDATE jobs SET status = ?, locked_until = ?, locked_by = ? WHERE id = ?', [JobQueue::RUNNING, gmdate('Y-m-d H:i:s', $clock + 300), 'other-worker', $ownId]);
+    $execute = (new ReflectionMethod(JobQueue::class, 'execute'))->getClosure($q);
+    $execute($db->fetchOne('SELECT * FROM jobs WHERE id = ?', [$ownId]), 1000.0);
+    $assert('stale_worker_cannot_finish_foreign_claim', $q->find($ownId)['status'] === JobQueue::RUNNING);
+    $db->execute('DELETE FROM jobs WHERE id = ?', [$ownId]);
+
     // unknown handler is parked without burning attempts
     $uid = $q->enqueue('kayip_modul');
     $q->work();

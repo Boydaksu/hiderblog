@@ -56,6 +56,9 @@ final class WpWxrImporter
 
     private int $runRedirects = 0;
 
+    /** @var array<string, true> remote image URLs that failed in this import; not downloaded again */
+    private array $runFailedImages = [];
+
     public function __construct(
         private readonly Database $db,
         private readonly PostRepository $posts,
@@ -111,6 +114,7 @@ final class WpWxrImporter
             'taxonomy_map' => [],
             'attachment_url_map' => [],
             'media_by_url' => [],
+            'media_failed' => [],
             'counts' => ['posts' => 0, 'pages' => 0, 'taxonomies' => 0, 'media' => 0, 'redirects' => 0, 'comments' => 0, 'skipped' => 0, 'already_imported' => 0, 'links_rewritten' => 0],
             'category_parents' => [],
             'archive_redirects_done' => false,
@@ -294,6 +298,8 @@ final class WpWxrImporter
             }
         }
 
+        $this->runFailedImages = array_fill_keys(array_map('strval', (array) ($state['media_failed'] ?? [])), true);
+
         $mediaMigrated = (int) $counts['media'];
         $source = $siteBaseHost !== '' ? $siteBaseHost : 'wxr';
         $hasMap = $this->db->tableExists('import_items');
@@ -337,6 +343,27 @@ final class WpWxrImporter
                 if (!in_array($wpType, ['post', 'page'], true)) {
                     continue;
                 }
+
+                // Download this item's images first, one at a time with a deadline check before each:
+                // a post with 40 images must not hold one step past max_execution_time. When time runs
+                // out the step ends on this item (cursor not advanced) with the finished images saved
+                // in media_by_url, so the next step continues where this one stopped.
+                if ($downloadImages && !$this->prefetchItemImages(
+                    $itemNode,
+                    $attachmentUrlMap,
+                    $siteBaseHost,
+                    $migratedMediaByUrl,
+                    $mediaMigrated,
+                    $warnings,
+                    $downloader,
+                    $deadline,
+                    $handled === 0,
+                )) {
+                    $cursor = $index - 1;
+                    $done = false;
+                    break;
+                }
+
                 $handled++;
 
                 $wpStatus = strtolower(trim($this->childText($itemNode, 'status')));
@@ -527,6 +554,7 @@ final class WpWxrImporter
         $state['taxonomy_map'] = $taxonomyMap;
         $state['attachment_url_map'] = $attachmentUrlMap;
         $state['media_by_url'] = array_map(static fn(MediaItem $m): int => $m->id, $migratedMediaByUrl);
+        $state['media_failed'] = array_slice(array_keys($this->runFailedImages), -2000);
         $state['counts'] = $counts;
         // Keep the stored state bounded for very noisy imports.
         $state['warnings'] = array_slice(array_values(array_unique($warnings)), -200);
@@ -634,6 +662,80 @@ final class WpWxrImporter
     }
 
     /**
+     * Migrates the item's not-yet-migrated images (content <img> + featured image). Returns false
+     * when the deadline passed before all were done; the first item of a step always gets at least
+     * one image so every step makes progress.
+     *
+     * @param array<int, string> $attachmentUrlMap
+     * @param array<string, MediaItem> $migratedMediaByUrl
+     * @param list<string> $warnings
+     * @param (callable(string): ?string)|null $downloader
+     */
+    private function prefetchItemImages(
+        DOMElement $itemNode,
+        array $attachmentUrlMap,
+        string $siteBaseHost,
+        array &$migratedMediaByUrl,
+        int &$mediaMigrated,
+        array &$warnings,
+        ?callable $downloader,
+        float $deadline,
+        bool $firstInStep,
+    ): bool {
+        $html = $this->cleanContent($this->childTextByNs($itemNode, self::CONTENT_NS, 'encoded'), $attachmentUrlMap);
+        $urls = $this->contentImageUrls($html, $siteBaseHost);
+        $thumbWpId = (int) ($this->extractPostMeta($itemNode)['_thumbnail_id'] ?? 0);
+        if ($thumbWpId > 0 && isset($attachmentUrlMap[$thumbWpId])) {
+            $urls[$attachmentUrlMap[$thumbWpId]] ??= trim($this->directChildText($itemNode, 'title'));
+        }
+
+        $didOne = false;
+        foreach ($urls as $url => $alt) {
+            $url = (string) $url;
+            if (isset($migratedMediaByUrl[$url]) || isset($this->runFailedImages[$url])) {
+                continue;
+            }
+            if (microtime(true) >= $deadline && ($didOne || !$firstInStep)) {
+                return false;
+            }
+            $this->migrateSingleImage($url, $alt, $migratedMediaByUrl, $mediaMigrated, $warnings, $downloader);
+            $didOne = true;
+        }
+
+        return true;
+    }
+
+    /**
+     * Remote image URLs in content that migrateContentImages() would download, with their alt text.
+     *
+     * @return array<string, string>
+     */
+    private function contentImageUrls(string $html, string $siteBaseHost): array
+    {
+        $urls = [];
+        if (preg_match_all('/<img\b([^>]*)>/i', $html, $all) === false) {
+            return [];
+        }
+        foreach ($all[1] as $attrs) {
+            if (preg_match('/\bsrc\s*=\s*(["\'])(https?:\/\/[^"\']+)\1/i', $attrs, $srcMatch) !== 1) {
+                continue;
+            }
+            $remoteUrl = html_entity_decode($srcMatch[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $host = strtolower((string) (parse_url($remoteUrl, PHP_URL_HOST) ?? ''));
+            if ($siteBaseHost !== '' && $host !== '' && !$this->sameSite($host, $siteBaseHost)) {
+                continue;
+            }
+            $alt = '';
+            if (preg_match('/\balt\s*=\s*(["\'])(.*?)\1/i', $attrs, $altMatch) === 1) {
+                $alt = html_entity_decode($altMatch[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            }
+            $urls[$remoteUrl] ??= $alt;
+        }
+
+        return $urls;
+    }
+
+    /**
      * Scans <img> tags, downloads remote images, converts them to WebP via MediaEngine, and rewrites src URLs.
      *
      * @param array<string, MediaItem> $migratedMediaByUrl
@@ -696,6 +798,9 @@ final class WpWxrImporter
         if (isset($migratedMediaByUrl[$remoteUrl])) {
             return $migratedMediaByUrl[$remoteUrl];
         }
+        if (isset($this->runFailedImages[$remoteUrl])) {
+            return null;
+        }
 
         $tmpFile = null;
         $shouldUnlink = false;
@@ -718,6 +823,7 @@ final class WpWxrImporter
 
             if ($tmpFile === null || !is_file($tmpFile)) {
                 $warnings[] = 'Görsel indirilemedi: ' . $remoteUrl;
+                $this->runFailedImages[$remoteUrl] = true;
                 return null;
             }
 
@@ -742,6 +848,7 @@ final class WpWxrImporter
             return $item;
         } catch (Throwable $e) {
             $warnings[] = sprintf('Görsel optimize edilemedi (%s): %s', $remoteUrl, $e->getMessage());
+            $this->runFailedImages[$remoteUrl] = true;
             return null;
         } finally {
             if ($shouldUnlink && is_string($tmpFile) && is_file($tmpFile)) {

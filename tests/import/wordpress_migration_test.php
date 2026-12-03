@@ -178,6 +178,55 @@ XML;
 
     // Importing the same file again creates nothing new.
     $again = $importer->importFile($xmlFile, $adminId, ['lang' => 'tr'], $downloader)->toArray();
+    // A post with many images is imported across several short steps: the deadline is checked
+    // before each download, finished images are kept, a broken image is tried only once.
+    $imgs = '';
+    for ($i = 1; $i <= 5; $i++) {
+        $imgs .= "<p><img src=\"{$old}/wp-content/uploads/cok-{$i}.jpg\" alt=\"Görsel {$i}\"></p>";
+    }
+    $imgs .= "<p><img src=\"{$old}/wp-content/uploads/bozuk.jpg\" alt=\"Bozuk\"></p>";
+    $manyXml = $tmpRoot . '/many.xml';
+    file_put_contents($manyXml, <<<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/">
+<channel>
+  <wp:base_site_url>{$old}</wp:base_site_url>
+  <item>
+    <title>Görselli yazı</title>
+    <link>{$old}/gorselli-yazi/</link>
+    <wp:post_id>21</wp:post_id>
+    <wp:post_type>post</wp:post_type>
+    <wp:status>publish</wp:status>
+    <wp:post_name>gorselli-yazi</wp:post_name>
+    <wp:post_date_gmt>2024-05-03 10:00:00</wp:post_date_gmt>
+    <content:encoded><![CDATA[{$imgs}]]></content:encoded>
+  </item>
+</channel>
+</rss>
+XML);
+    $downloads = [];
+    $slowDownloader = static function (string $url) use ($downloader, &$downloads): ?string {
+        $downloads[] = $url;
+        usleep(40_000);
+
+        return str_contains($url, 'bozuk') ? null : $downloader($url);
+    };
+    $chunkState = WpWxrImporter::newState();
+    $steps = 0;
+    do {
+        $steps++;
+        $step = $importer->importChunk($manyXml, $adminId, ['lang' => 'tr'], $chunkState, microtime(true) + 0.05, 25, $slowDownloader);
+        $chunkState = $step['state'];
+    } while (!$step['done'] && $steps < 20);
+    $manyBody = (string) $db->fetchColumn("SELECT content FROM posts WHERE slug = 'gorselli-yazi'");
+    $assert(
+        'many_images_imported_across_steps',
+        $step['done'] && $steps > 1 && substr_count($manyBody, '/uploads/') >= 5 && !str_contains($manyBody, 'cok-1.jpg')
+            && count(array_filter($downloads, static fn(string $u): bool => str_contains($u, 'bozuk'))) === 1
+            && count(array_unique($downloads)) === count($downloads),
+        'steps=' . $steps . ' downloads=' . count($downloads),
+    );
+
     $assert('reimport_is_idempotent', $again['posts_imported'] === 0 && (int) $db->fetchColumn("SELECT COUNT(*) FROM posts WHERE title = 'Türkçe yazı'") === 1);
 } finally {
     Core\Event::clear();

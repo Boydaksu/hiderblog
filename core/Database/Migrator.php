@@ -166,6 +166,9 @@ final class Migrator
      */
     public function migrate(bool $dryRun = false): array
     {
+        if (!$dryRun) {
+            \Core\BackupManager::extendRuntime();
+        }
         $lock = $this->acquireLock();
 
         try {

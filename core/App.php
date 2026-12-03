@@ -642,6 +642,20 @@ final class App
                     // Never allow shutdown hooks to cascade another fatal error.
                 }
             }
+
+            // Out of memory / time limit: the visitor would get a blank page or half a page with
+            // status 200 (which a CDN could even cache). Send a plain 500 page when still possible.
+            if (PHP_SAPI !== 'cli' && !headers_sent()) {
+                while (ob_get_level() > 0) {
+                    @ob_end_clean();
+                }
+                http_response_code(500);
+                header('Content-Type: text/html; charset=utf-8');
+                header('Cache-Control: no-store');
+                echo '<!DOCTYPE html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                    . '<title>Geçici bir sorun oluştu</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.25rem;color:#222">'
+                    . '<h1 style="font-size:1.4rem">Geçici bir sorun oluştu</h1><p>Sayfa şu anda gösterilemiyor. Birkaç dakika sonra yeniden deneyin.</p></body></html>';
+            }
         });
     }
 

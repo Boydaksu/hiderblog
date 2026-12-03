@@ -513,6 +513,10 @@ final class Database
             $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=%s', $host, $port, $database, $charset);
         }
 
+        // A database outage must fail fast instead of holding each PHP worker for the socket
+        // default (~60 s); on shared hosting those workers are few.
+        $options[PDO::ATTR_TIMEOUT] ??= max(1, (int) ($this->config['connect_timeout'] ?? 5));
+
         try {
             $pdo = new PDO($dsn, $username, $password, $options);
             $pdo->exec("SET sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'");
