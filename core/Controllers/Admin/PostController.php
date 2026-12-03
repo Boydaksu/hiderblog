@@ -961,7 +961,7 @@ final class PostController
 
         return $this->view->render($heading, $content, $user, [
             'activeNav' => $segment,
-            'scripts' => ['/assets/editor.js', '/assets/autosave.js', '/assets/seo-panel.js'],
+            'scripts' => ['/assets/editor-tiptap.js', '/assets/editor.js', '/assets/autosave.js', '/assets/seo-panel.js'],
         ])->withStatus($status);
     }
 

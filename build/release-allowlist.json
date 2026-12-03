@@ -21,6 +21,7 @@
     "public/assets/.gitkeep",
     "public/assets/admin.css",
     "public/assets/admin.js",
+    "public/assets/editor-tiptap.js",
     "public/assets/editor.js",
     "public/assets/autosave.js",
     "public/assets/seo-panel.js",

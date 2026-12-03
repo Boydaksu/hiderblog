@@ -16,6 +16,7 @@ $asJson = in_array('--json', $argv ?? [], true);
 $assetPaths = [
     'public/assets/admin.css',
     'public/assets/admin.js',
+    'public/assets/editor-tiptap.js',
     'public/assets/editor.js',
     'public/assets/autosave.js',
     'public/assets/seo-panel.js',
@@ -78,6 +79,17 @@ $composerVersion = $runToolVersion(['composer', '--version']);
 $nodeVersion = $runToolVersion(['node', '-v']);
 $npmVersion = $runToolVersion(['npm', '-v']);
 
+$devPackages = [];
+$pkgFile = $root . '/package.json';
+if (is_file($pkgFile)) {
+    $pkg = json_decode((string) file_get_contents($pkgFile), true);
+    if (is_array($pkg['devDependencies'] ?? null)) {
+        foreach ($pkg['devDependencies'] as $pkgName => $pkgVer) {
+            $devPackages[] = ['name' => (string) $pkgName, 'version' => (string) $pkgVer];
+        }
+    }
+}
+
 $sbom = [
     'bomFormat' => 'HiderBlog-SBOM',
     'specVersion' => '1.0',
@@ -94,7 +106,7 @@ $sbom = [
         'npm' => $npmVersion,
     ],
     'third_party_runtime_packages' => [],
-    'third_party_dev_packages' => [],
+    'third_party_dev_packages' => $devPackages,
     'allowed_licenses' => ['MIT', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'ISC'],
 ];
 

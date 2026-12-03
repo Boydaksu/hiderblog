@@ -20,11 +20,30 @@
     const writePane = root.querySelector('[data-editor-pane="write"]');
     const previewPane = root.querySelector('[data-editor-pane="preview"]');
     const mdToolbar = root.querySelector('[data-md-toolbar]');
+    const tableToolbar = root.querySelector('[data-table-toolbar]');
+    const tiptapMount = root.querySelector('[data-tiptap-mount]');
+    const sourceToggleWrap = root.querySelector('[data-source-toggle-wrap]');
+    const sourceModeBtns = root.querySelectorAll('[data-source-mode]');
+    const directiveDropdown = root.querySelector('[data-directive-dropdown]');
+    const directiveToggle = root.querySelector('[data-directive-toggle]');
+    const directiveMenu = root.querySelector('[data-directive-menu]');
     const blockCanvas = root.querySelector('[data-block-canvas]');
     const blockListEl = root.querySelector('[data-block-list]');
     const previewTocEl = root.querySelector('[data-preview-toc]');
     const previewBodyEl = root.querySelector('[data-preview-body]');
     const statsEl = root.querySelector('[data-editor-stats]');
+    const editorForm = root.closest('form');
+
+    const hasTiptap = Boolean(window.HiderTiptap && tiptapMount);
+    let tiptap = null;
+    let sourceMode = 'visual';
+    let syncingFromTiptap = false;
+    let uploadAndInsertImage = null;
+    let activeTabMode = 'write';
+    let splitPreviewTimer = null;
+    let scheduleSplitPreview = () => {};
+
+    const isVisualActive = () => Boolean(tiptap && formatSelect.value === 'markdown' && sourceMode === 'visual');
 
     /** @type {Array<{type: string, data: Record<string, any>}>} */
     let blocks = [];
@@ -102,6 +121,7 @@
         h3: () => insertLinePrefix('### ', 'Alt Başlık'),
         bold: () => wrapSelection('**', '**', 'kalın metin'),
         italic: () => wrapSelection('*', '*', 'italik metin'),
+        strike: () => wrapSelection('~~', '~~', 'üstü çizili'),
         code: () => wrapSelection('`', '`', 'kod'),
         codeblock: () => wrapSelection('\n```php\n', '\n```\n', 'echo "Merhaba";'),
         ul: () => insertLinePrefix('- ', 'Liste öğesi'),
@@ -109,6 +129,9 @@
         quote: () => insertLinePrefix('> ', 'Alıntı metni'),
         callout: () => wrapSelection('\n:::tip\n', '\n:::\n', 'Okuyucular için önemli ipucu...'),
         warning: () => wrapSelection('\n:::warning\n', '\n:::\n', 'Dikkat edilmesi gereken nokta...'),
+        note: () => wrapSelection('\n:::note\n', '\n:::\n', 'Kısa bir not ekleyin...'),
+        info: () => wrapSelection('\n:::info\n', '\n:::\n', 'Ek bilgi paylaşın...'),
+        important: () => wrapSelection('\n:::important\n', '\n:::\n', 'Önemli ayrıntı...'),
         summary: () => wrapSelection('\n:::summary\n', '\n:::\n', '- Ana fikir 1\n- Ana fikir 2'),
         faq: () => wrapSelection('\n:::faq\n### ', '\n:::\n', 'Soru?\nCevap metni.\n\n### İkinci soru?\nİkinci cevap.'),
         steps: () => wrapSelection('\n:::steps\n### ', '\n:::\n', 'Birinci adım\nAçıklama.\n\n### İkinci adım\nAçıklama.'),
@@ -116,9 +139,74 @@
         link: () => wrapSelection('[', '](https://)', 'bağlantı metni'),
         image: () => wrapSelection('![', '](/uploads/gorsel.webp)', 'görsel açıklaması'),
         embed: () => wrapSelection('\n:::embed ', '\n:::\n', 'https://www.youtube.com/watch?v=VIDEO_ID Video açıklaması'),
+        'contact-form': () => wrapSelection('\n:::contact-form\n:::\n', '', ''),
         table: () => wrapSelection('\n| Başlık 1 | Başlık 2 |\n| --- | --- |\n| Değer 1 | Değer 2 |\n', '', ''),
         hr: () => wrapSelection('\n---\n', '', ''),
         paywall: () => wrapSelection('\n[paywall]\n', '', ''),
+        undo: () => {
+            textarea.focus();
+            document.execCommand('undo');
+        },
+        redo: () => {
+            textarea.focus();
+            document.execCommand('redo');
+        },
+    };
+
+    const closeDirectiveMenu = () => {
+        if (directiveMenu) directiveMenu.hidden = true;
+        if (directiveToggle) directiveToggle.setAttribute('aria-expanded', 'false');
+    };
+
+    if (directiveToggle && directiveMenu && directiveDropdown) {
+        directiveToggle.addEventListener('click', (event) => {
+            event.stopPropagation();
+            const open = directiveMenu.hidden;
+            directiveMenu.hidden = !open;
+            directiveToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        document.addEventListener('click', (event) => {
+            if (!directiveMenu.hidden && event.target instanceof Element && !directiveDropdown.contains(event.target)) {
+                closeDirectiveMenu();
+            }
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && !directiveMenu.hidden) {
+                closeDirectiveMenu();
+                directiveToggle.focus();
+            }
+        });
+    }
+
+    const syncToolbarState = (state) => {
+        const visual = isVisualActive();
+        if (tableToolbar) {
+            tableToolbar.hidden = !(visual && Boolean(state && state.inTable));
+        }
+        if (!mdToolbar) return;
+        const toggleActions = ['h2', 'h3', 'bold', 'italic', 'strike', 'code', 'codeblock', 'ul', 'ol', 'quote', 'link'];
+        mdToolbar.querySelectorAll('[data-md-action]').forEach((btn) => {
+            const act = btn.getAttribute('data-md-action') || '';
+            if (toggleActions.includes(act)) {
+                btn.classList.toggle('is-active', Boolean(visual && state && state[act]));
+            } else if (act === 'undo') {
+                btn.disabled = visual && state ? !state.canUndo : false;
+            } else if (act === 'redo') {
+                btn.disabled = visual && state ? !state.canRedo : false;
+            }
+        });
+    };
+
+    const runEditorAction = (action) => {
+        closeDirectiveMenu();
+        if (isVisualActive()) {
+            tiptap.runCommand(action);
+            syncToolbarState(tiptap.getState());
+            return;
+        }
+        if (mdActions[action]) {
+            mdActions[action]();
+        }
     };
 
     if (mdToolbar) {
@@ -128,8 +216,22 @@
                 return;
             }
             const action = btn.getAttribute('data-md-action');
-            if (action && mdActions[action]) {
-                mdActions[action]();
+            if (action) {
+                runEditorAction(action);
+            }
+        });
+    }
+
+    if (tableToolbar) {
+        tableToolbar.addEventListener('click', (event) => {
+            const btn = event.target.closest('[data-table-action]');
+            if (!btn || !isVisualActive()) {
+                return;
+            }
+            const action = btn.getAttribute('data-table-action');
+            if (action) {
+                tiptap.runCommand(action);
+                syncToolbarState(tiptap.getState());
             }
         });
     }
@@ -500,8 +602,49 @@
     }
 
     // ------------------------------------------------------------------------
-    // Sync Format Mode (Markdown / Blocks / HTML)
+    // Sync Format Mode (Visual Tiptap / Markdown Source / Blocks / HTML)
     // ------------------------------------------------------------------------
+    const ensureTiptap = () => {
+        if (!hasTiptap) return null;
+        if (!tiptap) {
+            tiptap = window.HiderTiptap.mount({
+                element: tiptapMount,
+                initialMarkdown: textarea.value,
+                onMarkdownChange: (md) => {
+                    syncingFromTiptap = true;
+                    try {
+                        if (textarea.value !== md) {
+                            textarea.value = md;
+                            textarea.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+                    } finally {
+                        syncingFromTiptap = false;
+                    }
+                    updateStats();
+                    scheduleSplitPreview();
+                },
+                onSelectionChange: (state) => {
+                    syncToolbarState(state);
+                },
+                onImageDropOrPaste: (files) => {
+                    if (!uploadAndInsertImage) return;
+                    (async () => {
+                        for (const file of files) {
+                            await uploadAndInsertImage(file);
+                        }
+                    })();
+                },
+            });
+        }
+        return tiptap;
+    };
+
+    const updateModeButtons = () => {
+        sourceModeBtns.forEach((btn) => {
+            btn.classList.toggle('active', btn.getAttribute('data-source-mode') === sourceMode);
+        });
+    };
+
     let prevMode = formatSelect.value;
     const syncMode = () => {
         const mode = formatSelect.value;
@@ -522,19 +665,67 @@
         if (mdToolbar) {
             mdToolbar.hidden = !isMarkdown;
         }
+        if (sourceToggleWrap) {
+            sourceToggleWrap.hidden = !isMarkdown || !hasTiptap;
+        }
         if (blockCanvas) {
             blockCanvas.hidden = !isBlocks;
         }
-        textarea.hidden = isBlocks;
+
+        const useVisual = isMarkdown && hasTiptap && sourceMode === 'visual';
+        if (tiptapMount) {
+            tiptapMount.hidden = !useVisual;
+        }
+        textarea.hidden = isBlocks || useVisual;
+
+        if (useVisual) {
+            const ed = ensureTiptap();
+            if (ed) {
+                ed.setMarkdown(textarea.value);
+                syncToolbarState(ed.getState());
+            }
+        } else {
+            syncToolbarState(null);
+        }
 
         if (isBlocks) {
             loadBlocksFromTextarea();
             syncBlocksToTextarea();
             renderBlockList();
         }
+        updateModeButtons();
         prevMode = mode;
         updateStats();
     };
+
+    sourceModeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const next = btn.getAttribute('data-source-mode') === 'source' ? 'source' : 'visual';
+            if (next === sourceMode || !hasTiptap || formatSelect.value !== 'markdown') {
+                return;
+            }
+            if (sourceMode === 'visual' && tiptap) {
+                textarea.value = tiptap.getMarkdown();
+            }
+            sourceMode = next;
+            syncMode();
+            if (sourceMode === 'source') {
+                textarea.focus();
+            } else if (tiptap) {
+                tiptap.focus();
+            }
+        });
+    });
+
+    if (editorForm) {
+        editorForm.addEventListener('submit', () => {
+            if (isVisualActive()) {
+                textarea.value = tiptap.getMarkdown();
+            } else if (formatSelect.value === 'blocks') {
+                syncBlocksToTextarea();
+            }
+        });
+    }
 
     formatSelect.addEventListener('change', syncMode);
     syncMode();
@@ -609,15 +800,14 @@
         }
     };
 
-    let activeTabMode = 'write';
-    let splitPreviewTimer = null;
-
     const loadPreviewContent = async () => {
         if (!previewUrl || !window.HiderAdmin) {
             return;
         }
 
-        if (formatSelect.value === 'blocks') {
+        if (isVisualActive()) {
+            textarea.value = tiptap.getMarkdown();
+        } else if (formatSelect.value === 'blocks') {
             syncBlocksToTextarea();
         }
 
@@ -681,7 +871,7 @@
     if (tabSplitBtn) tabSplitBtn.addEventListener('click', () => showTab('split'));
     if (tabPreviewBtn) tabPreviewBtn.addEventListener('click', () => showTab('preview'));
 
-    textarea.addEventListener('input', () => {
+    scheduleSplitPreview = () => {
         if (activeTabMode !== 'split') {
             return;
         }
@@ -689,6 +879,13 @@
         splitPreviewTimer = setTimeout(() => {
             loadPreviewContent();
         }, 450);
+    };
+
+    textarea.addEventListener('input', () => {
+        if (!syncingFromTiptap && isVisualActive()) {
+            tiptap.setMarkdown(textarea.value);
+        }
+        scheduleSplitPreview();
     });
 
     // ------------------------------------------------------------------------
@@ -735,7 +932,9 @@
 
                     const addBtn = createEl('button', { type: 'button', class: 'btn btn-ghost btn-sm' }, '+ Ekle');
                     addBtn.addEventListener('click', () => {
-                        if (formatSelect.value === 'blocks') {
+                        if (isVisualActive()) {
+                            tiptap.insertLink(item.url, item.title);
+                        } else if (formatSelect.value === 'blocks') {
                             blocks.push({ type: 'paragraph', data: { text: item.markdown_link } });
                             syncBlocksToTextarea();
                             renderBlockList();
@@ -878,12 +1077,18 @@
         const alt = (item.alt_text || item.filename || 'görsel').replace(/[\[\]]/g, '');
         const path = String(item.path || '');
         if (!path) return;
-        if (formatSelect && formatSelect.value === 'blocks') {
+        const isImg = String(item.mime_type || '').startsWith('image/');
+        if (isVisualActive()) {
+            if (isImg) {
+                tiptap.insertImage(path, alt);
+            } else {
+                tiptap.insertLink(path, alt);
+            }
+        } else if (formatSelect && formatSelect.value === 'blocks') {
             blocks.push({ type: 'image', data: { url: path, alt } });
             syncBlocksToTextarea();
             renderBlockList();
         } else {
-            const isImg = String(item.mime_type || '').startsWith('image/');
             const md = isImg ? `![${alt}](${path})` : `[${alt}](${path})`;
             wrapSelection(md, '', '');
         }
@@ -1037,6 +1242,7 @@
                 // Silent fallback if upload fails
             }
         };
+        uploadAndInsertImage = handleEditorFileUpload;
 
         textarea.addEventListener('dragover', (event) => {
             if (event.dataTransfer && Array.from(event.dataTransfer.types || []).includes('Files')) {

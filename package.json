@@ -5,8 +5,24 @@
   "private": true,
   "description": "Dev/build/lint/browser verification scripts for HiderBlog",
   "scripts": {
-    "lint:js": "node --check public/assets/admin.js && node --check public/assets/editor.js && node --check public/assets/autosave.js && node --check public/assets/seo-panel.js && node --check themes/default/assets/theme-mode.js",
+    "build:editor": "node tools/editor-build/build.mjs",
+    "test:editor": "node tools/editor-build/markdown_roundtrip_test.mjs",
+    "lint:js": "node --check public/assets/admin.js && node --check public/assets/editor-tiptap.js && node --check public/assets/editor.js && node --check public/assets/autosave.js && node --check public/assets/seo-panel.js && node --check themes/default/assets/theme-mode.js",
     "assets:manifest": "php tools/generate_sbom_and_assets.php --json",
     "test": "php tools/test_runner.php"
+  },
+  "devDependencies": {
+    "@tiptap/core": "^2.27.3",
+    "@tiptap/extension-image": "^2.27.3",
+    "@tiptap/extension-link": "^2.27.3",
+    "@tiptap/extension-placeholder": "^2.27.3",
+    "@tiptap/extension-table": "^2.27.3",
+    "@tiptap/extension-table-cell": "^2.27.3",
+    "@tiptap/extension-table-header": "^2.27.3",
+    "@tiptap/extension-table-row": "^2.27.3",
+    "@tiptap/pm": "^2.27.3",
+    "@tiptap/starter-kit": "^2.27.3",
+    "esbuild": "^0.28.2",
+    "marked": "^18.4.0"
   }
 }

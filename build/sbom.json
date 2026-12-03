@@ -1,7 +1,7 @@
 {
     "bomFormat": "HiderBlog-SBOM",
     "specVersion": "1.0",
-    "generated_at_utc": "2026-12-03T19:18:11+00:00",
+    "generated_at_utc": "2026-12-03T20:14:51+00:00",
     "runtime_policy": "zero_production_install_dependency",
     "runtime_platform": {
         "php_version": "8.4.20",
@@ -76,7 +76,56 @@
         "npm": "11.12.1"
     },
     "third_party_runtime_packages": [],
-    "third_party_dev_packages": [],
+    "third_party_dev_packages": [
+        {
+            "name": "@tiptap/core",
+            "version": "^2.27.3"
+        },
+        {
+            "name": "@tiptap/extension-image",
+            "version": "^2.27.3"
+        },
+        {
+            "name": "@tiptap/extension-link",
+            "version": "^2.27.3"
+        },
+        {
+            "name": "@tiptap/extension-placeholder",
+            "version": "^2.27.3"
+        },
+        {
+            "name": "@tiptap/extension-table",
+            "version": "^2.27.3"
+        },
+        {
+            "name": "@tiptap/extension-table-cell",
+            "version": "^2.27.3"
+        },
+        {
+            "name": "@tiptap/extension-table-header",
+            "version": "^2.27.3"
+        },
+        {
+            "name": "@tiptap/extension-table-row",
+            "version": "^2.27.3"
+        },
+        {
+            "name": "@tiptap/pm",
+            "version": "^2.27.3"
+        },
+        {
+            "name": "@tiptap/starter-kit",
+            "version": "^2.27.3"
+        },
+        {
+            "name": "esbuild",
+            "version": "^0.28.2"
+        },
+        {
+            "name": "marked",
+            "version": "^18.4.0"
+        }
+    ],
     "allowed_licenses": [
         "MIT",
         "BSD-2-Clause",

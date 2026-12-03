@@ -1078,7 +1078,6 @@ input[type="datetime-local"] {
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     background: var(--bg);
-    overflow: hidden;
 }
 
 .editor-header {
@@ -1090,6 +1089,38 @@ input[type="datetime-local"] {
     padding: 0.5rem 0.65rem;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+.editor-header-right {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.editor-mode-toggle {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--bg);
+}
+
+.editor-mode-btn {
+    padding: 0.25rem 0.6rem;
+    border: none;
+    background: transparent;
+    color: var(--fg-muted);
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.editor-mode-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent);
 }
 
 .editor-tabs {
@@ -2556,5 +2587,394 @@ a.stat-card:hover {
 
     .base-foot form {
         margin-left: 0;
+    }
+}
+
+/* ============================================================================
+ * Tiptap Visual Editor, Custom HiderBlog Blocks & Interactive Tables
+ * ============================================================================ */
+
+.editor-split > .editor-header,
+.editor-split > .editor-statusbar {
+    grid-column: 1 / -1;
+}
+
+.editor-toolbar {
+    align-items: center;
+}
+
+.editor-toolbar button.is-active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.editor-toolbar button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.editor-toolbar-sep {
+    width: 1px;
+    height: 1.25rem;
+    background: var(--border);
+    margin: 0 0.15rem;
+}
+
+.editor-dropdown {
+    position: relative;
+}
+
+.editor-dropdown-toggle {
+    white-space: nowrap;
+}
+
+.editor-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 40;
+    min-width: 240px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 0.35rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.editor-dropdown-menu[hidden] {
+    display: none;
+}
+
+.editor-toolbar .editor-dropdown-item {
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: transparent;
+    padding: 0.42rem 0.6rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.editor-toolbar .editor-dropdown-item:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.editor-table-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.38rem 0.65rem;
+    background: var(--accent-soft);
+    border-bottom: 1px solid var(--border);
+}
+
+.editor-table-bar[hidden] {
+    display: none;
+}
+
+.editor-table-bar button {
+    padding: 0.22rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.editor-table-bar button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.tiptap-surface {
+    background: var(--bg);
+}
+
+.tiptap-surface[hidden] {
+    display: none;
+}
+
+.tiptap-surface .ProseMirror {
+    min-height: 390px;
+    padding: 1rem 1.15rem;
+    outline: none;
+    line-height: 1.65;
+    font-size: 0.96rem;
+    color: var(--fg);
+    overflow-wrap: break-word;
+}
+
+.tiptap-surface .ProseMirror > *:first-child {
+    margin-top: 0;
+}
+
+.tiptap-surface .ProseMirror > *:last-child {
+    margin-bottom: 0;
+}
+
+.tiptap-surface .ProseMirror p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    color: var(--fg-muted);
+    opacity: 0.75;
+    pointer-events: none;
+    height: 0;
+}
+
+.tiptap-surface .ProseMirror h2 {
+    font-size: 1.35rem;
+    margin: 1.4rem 0 0.6rem;
+    padding-bottom: 0.25rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.tiptap-surface .ProseMirror h3 {
+    font-size: 1.12rem;
+    margin: 1.15rem 0 0.45rem;
+}
+
+.tiptap-surface .ProseMirror h4 {
+    font-size: 1rem;
+    margin: 1rem 0 0.4rem;
+}
+
+.tiptap-surface .ProseMirror p {
+    margin: 0.65rem 0;
+}
+
+.tiptap-surface .ProseMirror ul,
+.tiptap-surface .ProseMirror ol {
+    margin: 0.65rem 0;
+    padding-left: 1.45rem;
+}
+
+.tiptap-surface .ProseMirror blockquote {
+    margin: 0.85rem 0;
+    padding: 0.4rem 0.9rem;
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+    color: var(--fg-muted);
+    border-radius: 0 6px 6px 0;
+}
+
+.tiptap-surface .ProseMirror pre {
+    margin: 0.9rem 0;
+    padding: 0.85rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    overflow-x: auto;
+}
+
+.tiptap-surface .ProseMirror code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    background: var(--surface);
+    padding: 0.12rem 0.35rem;
+    border-radius: 4px;
+}
+
+.tiptap-surface .ProseMirror pre code {
+    background: transparent;
+    padding: 0;
+}
+
+.tiptap-surface .ProseMirror img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0.85rem 0;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+}
+
+.tiptap-surface .ProseMirror img.ProseMirror-selectednode {
+    outline: 2px solid var(--accent);
+}
+
+.tiptap-surface .ProseMirror hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 1.25rem 0;
+}
+
+.tiptap-surface .ProseMirror a {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+.tiptap-surface .ProseMirror .tableWrapper {
+    overflow-x: auto;
+    margin: 0.9rem 0;
+}
+
+.tiptap-surface .ProseMirror table {
+    border-collapse: collapse;
+    width: 100%;
+    table-layout: auto;
+    border: 1px solid var(--border);
+}
+
+.tiptap-surface .ProseMirror th,
+.tiptap-surface .ProseMirror td {
+    min-width: 72px;
+    border: 1px solid var(--border);
+    padding: 0.45rem 0.65rem;
+    vertical-align: top;
+    text-align: left;
+    position: relative;
+}
+
+.tiptap-surface .ProseMirror th {
+    background: var(--surface);
+    font-weight: 700;
+}
+
+.tiptap-surface .ProseMirror .selectedCell::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--accent-soft);
+    pointer-events: none;
+}
+
+/* HiderBlog Custom Block NodeViews inside Tiptap */
+.hb-node-directive {
+    margin: 0.95rem 0;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    overflow: hidden;
+}
+
+.hb-node-directive-warning {
+    border-left-color: #d97706;
+}
+
+.hb-node-directive-important {
+    border-left-color: #dc2626;
+}
+
+.hb-node-directive-pros {
+    border-left-color: #16a34a;
+}
+
+.hb-node-directive-cons {
+    border-left-color: #ef4444;
+}
+
+.hb-node-directive-faq,
+.hb-node-directive-steps {
+    border-left-color: #7c3aed;
+}
+
+.hb-node-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    padding: 0.45rem 0.65rem;
+    background: var(--surface-hover);
+    border-bottom: 1px solid var(--border);
+}
+
+.hb-node-select,
+.hb-node-title-input {
+    font: inherit;
+    font-size: 0.8rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--bg);
+    color: var(--fg);
+}
+
+.hb-node-title-input {
+    flex: 1 1 160px;
+    min-width: 120px;
+}
+
+.hb-node-badge {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--accent);
+    margin-right: auto;
+}
+
+.hb-node-remove {
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--bg);
+    color: var(--fg-muted);
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.hb-node-remove:hover {
+    color: #ef4444;
+    border-color: #ef4444;
+}
+
+.hb-node-body {
+    padding: 0.65rem 0.85rem;
+}
+
+.hb-node-embed,
+.hb-node-contact,
+.hb-node-paywall {
+    margin: 0.9rem 0;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+}
+
+.hb-node-embed-fields {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 0.45rem;
+    padding: 0.55rem 0.65rem;
+}
+
+.hb-node-contact,
+.hb-node-paywall {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+}
+
+.editor-statusbar {
+    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+@media (max-width: 760px) {
+    .hb-node-embed-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .editor-dropdown-menu {
+        left: auto;
+        right: 0;
+        max-width: calc(100vw - 3rem);
     }
 }

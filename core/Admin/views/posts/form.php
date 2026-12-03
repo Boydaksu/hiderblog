@@ -87,7 +87,7 @@ declare(strict_types=1);
 </div>
 <div class="field">
 <label for="post-format">İçerik Formatı</label>
-<select id="post-format" name="content_format"><?php foreach (['markdown' => 'Markdown', 'html' => 'Saf HTML', 'blocks' => 'Bloklar'] as $val => $label): ?><option value="<?= $e($val) ?>"<?= $formatVal === (string) $val ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach ?></select>
+<select id="post-format" name="content_format"><?php foreach (['markdown' => 'Görsel / Markdown', 'html' => 'Saf HTML', 'blocks' => 'Bloklar'] as $val => $label): ?><option value="<?= $e($val) ?>"<?= $formatVal === (string) $val ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach ?></select>
 </div>
 </div>
 
@@ -100,35 +100,70 @@ declare(strict_types=1);
 <button type="button" class="editor-tab" data-editor-tab="split">Bölünmüş</button>
 <button type="button" class="editor-tab" data-editor-tab="preview">Önizleme</button>
 </div>
+<div class="editor-header-right">
+<div class="editor-mode-toggle" data-source-toggle-wrap role="group" aria-label="Editör görünümü">
+<button type="button" class="editor-mode-btn active" data-source-mode="visual">Görsel</button>
+<button type="button" class="editor-mode-btn" data-source-mode="source">Markdown Kaynak</button>
+</div>
 <span class="sub-path" data-editor-stats>0 kelime &bull; ~1 dk okuma</span>
+</div>
 </div>
 
 <div data-editor-pane="write">
-<div class="editor-toolbar" data-md-toolbar role="toolbar" aria-label="Markdown biçimlendirme">
+<div class="editor-toolbar" data-md-toolbar role="toolbar" aria-label="İçerik biçimlendirme">
+<button type="button" data-md-action="undo" title="Geri Al (Ctrl+Z)" aria-label="Geri Al">&crarr;</button>
+<button type="button" data-md-action="redo" title="Yinele (Ctrl+Y)" aria-label="Yinele">&#8635;</button>
+<span class="editor-toolbar-sep" aria-hidden="true"></span>
 <button type="button" data-md-action="h2" title="Bölüm Başlığı (TOC'a eklenir)">H2</button>
 <button type="button" data-md-action="h3" title="Alt Başlık (TOC'a eklenir)">H3</button>
 <button type="button" data-md-action="bold" title="Kalın (Ctrl+B)"><strong>B</strong></button>
 <button type="button" data-md-action="italic" title="İtalik (Ctrl+I)"><em>I</em></button>
+<button type="button" data-md-action="strike" title="Üstü çizili"><s>S</s></button>
 <button type="button" data-md-action="code" title="Satır içi kod">Kod</button>
 <button type="button" data-md-action="codeblock" title="Kod bloğu">Kod Bloğu</button>
+<span class="editor-toolbar-sep" aria-hidden="true"></span>
 <button type="button" data-md-action="ul" title="Madde listesi">Liste</button>
 <button type="button" data-md-action="ol" title="Numaralı liste">1. Liste</button>
 <button type="button" data-md-action="quote" title="Alıntı">Alıntı</button>
-<button type="button" data-md-action="callout" title="İpucu kutusu (:::tip)">İpucu</button>
-<button type="button" data-md-action="warning" title="Uyarı kutusu (:::warning)">Uyarı</button>
-<button type="button" data-md-action="summary" title="Özet kutusu (:::summary)">Özet</button>
-<button type="button" data-md-action="faq" title="Sıkça sorulan sorular (:::faq)">SSS</button>
-<button type="button" data-md-action="steps" title="Adım adım (:::steps)">Adımlar</button>
-<button type="button" data-md-action="proscons" title="Artılar / eksiler (:::pros / :::cons)">Artı/Eksi</button>
+<span class="editor-toolbar-sep" aria-hidden="true"></span>
 <button type="button" data-md-action="link" title="Bağlantı (Ctrl+K)">Link</button>
-<button type="button" data-md-action="image" title="Görsel bağlantısı ekle">Görsel</button>
-<button type="button" data-open-media-picker="content" title="Medya kütüphanesinden seç veya dosya yükle">Medya Ekle</button>
-<?php if ($codeEmbedsEnabled ?? true): ?><button type="button" data-md-action="embed" title="Video / CodePen göm (:::embed)">Embed</button><?php endif ?>
-<button type="button" data-md-action="table" title="Tablo">Tablo</button>
+<button type="button" data-open-media-picker="content" title="Bilgisayardan görsel yükle veya medya kütüphanesinden seç">Görsel / Medya</button>
+<button type="button" data-md-action="table" title="Tablo ekle (3x3)">Tablo</button>
 <button type="button" data-md-action="hr" title="Ayırıcı çizgi">&mdash;</button>
-<?php if ($paywallOn): ?><button type="button" data-md-action="paywall" title="İçerik kilidi kesim noktası ([paywall])">Kilit Kesimi</button><?php endif ?>
+<span class="editor-toolbar-sep" aria-hidden="true"></span>
+<div class="editor-dropdown" data-directive-dropdown>
+<button type="button" class="editor-dropdown-toggle" data-directive-toggle aria-expanded="false" aria-haspopup="menu">+ Özel Blok &#9662;</button>
+<div class="editor-dropdown-menu" data-directive-menu role="menu" hidden>
+<button type="button" class="editor-dropdown-item" data-md-action="callout" role="menuitem">İpucu Kutusu (:::tip)</button>
+<button type="button" class="editor-dropdown-item" data-md-action="warning" role="menuitem">Uyarı Kutusu (:::warning)</button>
+<button type="button" class="editor-dropdown-item" data-md-action="note" role="menuitem">Not Kutusu (:::note)</button>
+<button type="button" class="editor-dropdown-item" data-md-action="info" role="menuitem">Bilgi Kutusu (:::info)</button>
+<button type="button" class="editor-dropdown-item" data-md-action="important" role="menuitem">Önemli Kutusu (:::important)</button>
+<button type="button" class="editor-dropdown-item" data-md-action="summary" role="menuitem">Özet Kutusu (:::summary)</button>
+<button type="button" class="editor-dropdown-item" data-md-action="faq" role="menuitem">Sıkça Sorulan Sorular (:::faq)</button>
+<button type="button" class="editor-dropdown-item" data-md-action="steps" role="menuitem">Adım Adım Rehber (:::steps)</button>
+<button type="button" class="editor-dropdown-item" data-md-action="proscons" role="menuitem">Artılar / Eksiler (:::pros / :::cons)</button>
+<?php if ($codeEmbedsEnabled ?? true): ?><button type="button" class="editor-dropdown-item" data-md-action="embed" role="menuitem">Video / Embed (:::embed)</button><?php endif ?>
+<button type="button" class="editor-dropdown-item" data-md-action="contact-form" role="menuitem">İletişim Formu (:::contact-form)</button>
+<?php if ($paywallOn): ?><button type="button" class="editor-dropdown-item" data-md-action="paywall" role="menuitem">Kilit Kesimi ([paywall])</button><?php endif ?>
+</div>
+</div>
 </div>
 
+<div class="editor-table-bar" data-table-toolbar role="toolbar" aria-label="Tablo düzenleme" hidden>
+<button type="button" data-table-action="tableAddRowBefore" title="Üste satır ekle">+ Satır Üst</button>
+<button type="button" data-table-action="tableAddRowAfter" title="Alta satır ekle">+ Satır Alt</button>
+<button type="button" data-table-action="tableDeleteRow" title="Geçerli satırı sil">Satır Sil</button>
+<span class="editor-toolbar-sep" aria-hidden="true"></span>
+<button type="button" data-table-action="tableAddColBefore" title="Sola sütun ekle">+ Sütun Sol</button>
+<button type="button" data-table-action="tableAddColAfter" title="Sağa sütun ekle">+ Sütun Sağ</button>
+<button type="button" data-table-action="tableDeleteCol" title="Geçerli sütunu sil">Sütun Sil</button>
+<span class="editor-toolbar-sep" aria-hidden="true"></span>
+<button type="button" data-table-action="tableToggleHeader" title="Başlık satırını aç/kapat">Başlık Satırı</button>
+<button type="button" data-table-action="tableDelete" title="Tabloyu sil">Tabloyu Sil</button>
+</div>
+
+<div class="tiptap-surface" data-tiptap-mount hidden></div>
 <textarea id="post-content" name="content" rows="16" placeholder="Markdown veya HTML içeriğinizi yazın... H2 ve H3 başlıkları otomatik TOC oluşturur."><?= $e($contentVal) ?></textarea>
 
 <div class="block-canvas" data-block-canvas hidden>
@@ -153,7 +188,7 @@ declare(strict_types=1);
 </div>
 
 <div class="editor-statusbar">
-<span>Kısayollar: Ctrl+B Kalın &bull; Ctrl+I İtalik &bull; Ctrl+K Link</span>
+<span>Kısayollar: Ctrl+B Kalın &bull; Ctrl+I İtalik &bull; Görsel sürükle-bırak / yapıştır &bull; AI kopyala-yapıştır</span>
 <span>Sıfır JS TOC sunucuda H2/H3 başlıklardan üretilir</span>
 </div>
 </div>

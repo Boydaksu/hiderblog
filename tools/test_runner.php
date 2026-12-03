@@ -106,6 +106,7 @@ if ($only === 'all' || $only === 'lint') {
 
     $jsFiles = [
         'public/assets/admin.js',
+        'public/assets/editor-tiptap.js',
         'public/assets/editor.js',
         'public/assets/autosave.js',
         'public/assets/seo-panel.js',
