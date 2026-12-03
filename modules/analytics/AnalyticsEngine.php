@@ -228,6 +228,19 @@ final class AnalyticsEngine
         return false;
     }
 
+    /** Distinct paths kept per day; a real blog stays far below, random-path floods stop here. */
+    public const MAX_PATHS_PER_DAY = 3000;
+
+    private function dailyPathLimitReached(string $date): bool
+    {
+        $count = (int) ($this->db->fetchOne(
+            'SELECT COUNT(*) AS c FROM ' . $this->db->quoteIdentifier('analytics_daily') . ' WHERE stat_date = ?',
+            [$date],
+        )['c'] ?? 0);
+
+        return $count >= self::MAX_PATHS_PER_DAY;
+    }
+
     private function recordPageView(string $path, ?int $postId, string $date, bool $isUnique): void
     {
         $existing = $this->db->table('analytics_daily')
@@ -236,6 +249,9 @@ final class AnalyticsEngine
             ->first();
 
         if ($existing === null) {
+            if ($this->dailyPathLimitReached($date)) {
+                return;
+            }
             $this->db->insert('analytics_daily', [
                 'post_id' => $postId,
                 'path' => $path,
@@ -263,6 +279,9 @@ final class AnalyticsEngine
             ->first();
 
         if ($existing === null) {
+            if ($this->dailyPathLimitReached($date)) {
+                return;
+            }
             $this->db->insert('analytics_daily', [
                 'post_id' => $postId,
                 'path' => $path,

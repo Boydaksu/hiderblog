@@ -8,6 +8,7 @@ use Core\Content\CommentEngine;
 use Core\Enums\HttpStatus;
 use Core\Request;
 use Core\Response;
+use Core\Security;
 use Modules\Analytics\AnalyticsEngine;
 
 /**
@@ -18,7 +19,12 @@ final class EngagementController
     public function __construct(
         private readonly AnalyticsEngine $analytics,
         private readonly CommentEngine $comments,
+        private readonly Security $security,
     ) {}
+
+    /** Beacons one visitor (IP) may send per window: a page view plus a reading-time beacon per page. */
+    private const BEACON_LIMIT = 120;
+    private const BEACON_WINDOW_SECONDS = 600;
 
     /**
      * Receives zero-cookie page view and active reading-time beacons via navigator.sendBeacon().
@@ -31,7 +37,10 @@ final class EngagementController
         $event = strtolower(trim((string) ($payload['event'] ?? 'view')));
         $seconds = (int) ($payload['seconds'] ?? 0);
 
-        if ($path !== '') {
+        // Unauthenticated endpoint: a script posting random paths must not be able to grow the table
+        // without bound. Over the limit the beacon is accepted and dropped (204, nothing to retry).
+        $limit = $this->security->consumeWindowLimit('analytics_beacon', $request->ip, self::BEACON_LIMIT, self::BEACON_WINDOW_SECONDS);
+        if ($path !== '' && $limit['allowed']) {
             $this->analytics->recordHit(
                 path: $path,
                 postId: $postId,

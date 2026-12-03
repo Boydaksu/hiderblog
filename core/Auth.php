@@ -229,7 +229,9 @@ final class Auth
         int $userId,
         string $ipAddress = '127.0.0.1',
         string $auditAction = 'auth.sessions_revoked',
+        bool $keepCurrent = false,
     ): int {
+        $keepId = ($keepCurrent && $this->session->userId === $userId) ? $this->session->id : null;
         $nextEpoch = $this->userAuthEpoch($userId) + 1;
         $this->db->table('settings')->upsert(
             [
@@ -256,6 +258,9 @@ final class Auth
                 }
                 $uid = (int) ($decoded['data']['_user_id'] ?? 0);
                 $pendingUid = (int) ($decoded['data']['_2fa_user_id'] ?? 0);
+                if ($keepId !== null && basename($file) === 'sess_' . $keepId . '.json') {
+                    continue;
+                }
                 if ($uid === $userId || $pendingUid === $userId) {
                     if (@unlink($file)) {
                         $removedFiles++;
@@ -264,7 +269,12 @@ final class Auth
             }
         }
 
-        if ($this->session->userId === $userId) {
+        if ($keepId !== null) {
+            // The caller just proved who they are (current password): keep this device signed in
+            // under a fresh session id and the new epoch, every other device is signed out.
+            $this->session->regenerateId();
+            $this->session->set('_auth_epoch', $nextEpoch);
+        } elseif ($this->session->userId === $userId) {
             $this->session->destroy();
             $this->cachedUser = null;
             $this->userResolved = true;

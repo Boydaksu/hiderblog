@@ -12,6 +12,7 @@ declare(strict_types=1);
  * @var bool $isEdit
  * @var list<\Core\Enums\UserRole> $roles
  * @var string $socialText
+ * @var string|null $stepupBanner
  */
 
 $e = static fn(string $v): string => \Core\Response::escape($v);
@@ -21,6 +22,7 @@ $currentRole = (string) ($item['role'] ?? 'author');
 $locale = ($defaultLocale ?? 'tr') !== '' ? (string) ($defaultLocale ?? 'tr') : 'tr';
 $authorSlug = trim((string) ($item['author_slug'] ?? ''));
 ?>
+<?= $stepupBanner ?? '' ?>
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;flex-wrap:wrap;gap:.5rem">
 <a href="<?= $e($adminBase . '/users') ?>" class="btn btn-ghost btn-sm">&larr; Kullanıcılara Dön</a>
 <?php if ($isEdit && $authorSlug !== ''): ?>

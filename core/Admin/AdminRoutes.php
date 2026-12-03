@@ -151,8 +151,8 @@ final class AdminRoutes
                 $r->post('/media/storage/test', [MediaController::class, 'testStorage'], 'media.storage.test', $adminOnlyMiddleware);
                 $r->post('/media/storage/offload', [MediaController::class, 'offloadLocal'], 'media.storage.offload', $adminOnlyMiddleware);
             }
-            $r->post('/media/{id:\d+}', [MediaController::class, 'update'], 'media.update', $authMiddleware);
-            $r->post('/media/{id:\d+}/delete', [MediaController::class, 'destroy'], 'media.delete', $authMiddleware);
+            $r->post('/media/{id:\d+}', [MediaController::class, 'update'], 'media.update', $editorMiddleware);
+            $r->post('/media/{id:\d+}/delete', [MediaController::class, 'destroy'], 'media.delete', $editorMiddleware);
 
             // 2026 SEO & GEO, 301/410 Redirects & 404 Hunter (Editor/Admin)
             $r->get('/seo', [SeoAdminController::class, 'index'], 'seo.index', $editorMiddleware);

@@ -44,6 +44,7 @@ final class ContentRenderer
             'html' => $this->sanitizeHtml($content),
             default => $this->markdownToHtml($content),
         };
+        $rawHtml = $this->wrapTables($rawHtml);
 
         ['html' => $anchoredHtml, 'toc_html' => $tocHtml, 'toc_items' => $tocItems] = $this->extractAndInjectToc(
             $rawHtml,
@@ -499,6 +500,30 @@ final class ContentRenderer
         }
 
         return implode("\n\n", $parts);
+    }
+
+    /**
+     * Puts every table that is not already inside a scroll wrapper into one, so wide tables
+     * from HTML/blocks content scroll inside the text column instead of spilling under the
+     * sticky table of contents. Nested tables are left alone.
+     */
+    public function wrapTables(string $html): string
+    {
+        if (stripos($html, '<table') === false) {
+            return $html;
+        }
+
+        return preg_replace_callback(
+            '#(<div class="table-wrap">\s*)?<table\b.*?</table>#is',
+            static function (array $m): string {
+                if (($m[1] ?? '') !== '' || substr_count(strtolower($m[0]), '<table') > 1) {
+                    return $m[0];
+                }
+
+                return '<div class="table-wrap">' . $m[0] . '</div>';
+            },
+            $html,
+        ) ?? $html;
     }
 
     /**

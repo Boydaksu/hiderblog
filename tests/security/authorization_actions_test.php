@@ -34,6 +34,7 @@ $matrix = [
     'content.manage_others' => [true, true, false],
     'post.publish' => [true, true, false],
     'taxonomy.manage' => [true, true, false],
+    'media.manage' => [true, true, false],
     'settings.manage' => [true, false, false],
 ];
 foreach ($matrix as $action => [$a, $e, $w]) {

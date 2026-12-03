@@ -42,6 +42,12 @@ $authorSlug = trim((string) ($record['author_slug'] ?? ''));
 </div>
 
 <div class="field">
+<label for="p-email-confirm">Mevcut şifre <span class="text-muted">(yalnızca e-posta değişiyorsa)</span></label>
+<input id="p-email-confirm" name="confirm_password" type="password" autocomplete="current-password">
+<p class="hint-sm">E-posta adresi şifre sıfırlama bağlantılarını aldığı için değiştirirken şifrenizi ya da 2FA kodunuzu sorarız.</p>
+</div>
+
+<div class="field">
 <label for="p-slug">Yazar URL Kısa Adı</label>
 <input id="p-slug" name="author_slug" type="text" value="<?= $e($authorSlug) ?>">
 </div>

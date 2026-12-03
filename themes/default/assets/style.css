@@ -833,6 +833,8 @@ img {
         grid-row: 1;
         position: sticky;
         top: 1.5rem;
+        z-index: 1;
+        background: var(--bg);
         max-height: calc(100vh - 3rem);
         overflow-y: auto;
         display: flex;
@@ -1066,7 +1068,17 @@ img {
     border-radius: var(--radius);
 }
 
+.prose > * {
+    max-width: 100%;
+}
+
+.prose iframe,
+.prose video {
+    max-width: 100%;
+}
+
 .prose .table-wrap {
+    max-width: 100%;
     overflow-x: auto;
     font-family: var(--font-sans);
     font-size: 0.95rem;

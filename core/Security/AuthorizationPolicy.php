@@ -97,6 +97,9 @@ final class AuthorizationPolicy
                 ? AuthorizationResult::allow('Editörler tüm yazarların içeriğini görebilir ve yönetebilir.')
                 : AuthorizationResult::deny('Yazarlar yalnızca kendi içeriklerini görebilir.', 'OWN_CONTENT_ONLY'),
             'post.bypass_lock' => $this->decidePostBypassLock($user, $resource),
+            'media.manage' => $user->role->canPublish()
+                ? AuthorizationResult::allow('Editörler medya kitaplığını düzenleyebilir.')
+                : AuthorizationResult::deny('Medya düzenleme ve silme editör yetkisi gerektirir.', 'EDITOR_REQUIRED'),
             'taxonomy.manage' => $user->role->canPublish()
                 ? AuthorizationResult::allow('Editörler kategori ve etiket yönetebilir.')
                 : AuthorizationResult::deny('Kategori ve etiket yönetimi editör yetkisi gerektirir.', 'EDITOR_REQUIRED'),

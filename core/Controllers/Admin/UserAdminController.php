@@ -67,6 +67,7 @@ final class UserAdminController
         }
 
         return $this->view->page('Yeni kullanıcı', 'users/form', [
+            'stepupBanner' => $this->view->stepupBanner($this->auth, $this->config->adminPath . '/users/create', 'Kullanıcı oluşturmak için'),
             'adminBase' => $this->config->adminPath,
             'csrf' => $this->session->csrfToken,
             'currentUser' => $user,
@@ -85,6 +86,11 @@ final class UserAdminController
         $actor = $this->auth->user();
         if ($actor === null) {
             return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
+        }
+
+        // Creating an account or changing a role/password hands out access: re-authenticate first.
+        if (($blocked = $this->auth->enforceStepUp($request, $this->config->adminPath . '/users/create', 'Kullanıcı oluşturma')) !== null) {
+            return $blocked;
         }
 
         $adminBase = $this->config->adminPath;
@@ -129,6 +135,7 @@ final class UserAdminController
         }
 
         return $this->view->page('Kullanıcıyı düzenle', 'users/form', [
+            'stepupBanner' => $this->view->stepupBanner($this->auth, $this->config->adminPath . '/users/' . $id . '/edit', 'Kullanıcı bilgilerini kaydetmek için'),
             'adminBase' => $this->config->adminPath,
             'csrf' => $this->session->csrfToken,
             'currentUser' => $actor,
@@ -148,6 +155,11 @@ final class UserAdminController
         $actor = $this->auth->user();
         if ($actor === null) {
             return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
+        }
+
+        // Creating an account or changing a role/password hands out access: re-authenticate first.
+        if (($blocked = $this->auth->enforceStepUp($request, $this->config->adminPath . '/users/' . (int) $request->routeParam('id', 0) . '/edit', 'Kullanıcı düzenleme')) !== null) {
+            return $blocked;
         }
 
         $id = (int) $request->routeParam('id', 0);
@@ -179,6 +191,9 @@ final class UserAdminController
                 'role' => $payload['role'],
                 'password_changed' => $newPassword !== '',
             ], $request->ip);
+            if ($newPassword !== '') {
+                $this->auth->revokeAllUserSessions($id, $request->ip, 'auth.sessions_revoked_password_change', keepCurrent: $id === $actor->id);
+            }
 
             $this->session->flash('success', 'Kullanıcı bilgileri güncellendi.');
             return Response::redirect($adminBase . '/users/' . $id . '/edit', HttpStatus::SEE_OTHER);
@@ -270,10 +285,22 @@ final class UserAdminController
         }
 
         $adminBase = $this->config->adminPath;
+        $newEmail = trim((string) ($request->input('email') ?? ''));
+        $currentEmail = trim((string) ($this->users->findById($user->id)['email'] ?? ''));
+        $emailChanged = mb_strtolower($newEmail) !== mb_strtolower($currentEmail);
+
+        // A new e-mail address takes over password resets, so it needs the current password
+        // (or a 2FA code): a stolen session alone must not be enough to take the account.
+        if ($emailChanged) {
+            $denied = $this->auth->enforceStepUp($request, $adminBase . '/profile', 'E-posta adresi değişikliği');
+            if ($denied !== null) {
+                return $denied;
+            }
+        }
 
         try {
             $this->users->update($user->id, [
-                'email' => (string) ($request->input('email') ?? ''),
+                'email' => $newEmail,
                 'display_name' => (string) ($request->input('display_name') ?? ''),
                 'author_slug' => (string) ($request->input('author_slug') ?? ''),
                 'avatar_url' => (string) ($request->input('avatar_url') ?? ''),
@@ -283,7 +310,10 @@ final class UserAdminController
 
             $this->cache->purgeTags(['author:' . $user->id]);
             $this->auth->resetCache();
-            $this->auth->recordAudit($user->id, 'profile.updated', 'user', $user->id, [], $request->ip);
+            $this->auth->recordAudit($user->id, 'profile.updated', 'user', $user->id, $emailChanged ? [
+                'email_changed' => true,
+                'previous_email' => $currentEmail,
+            ] : [], $request->ip);
             $this->session->flash('success', 'Profil bilgileriniz güncellendi.');
         } catch (\Throwable $e) {
             $this->session->flash('error', $e->getMessage());
@@ -317,7 +347,8 @@ final class UserAdminController
         try {
             $this->users->update($user->id, ['password' => $newPassword]);
             $this->auth->recordAudit($user->id, 'profile.password_changed', 'user', $user->id, [], $request->ip);
-            $this->session->flash('success', 'Şifreniz başarıyla güncellendi.');
+            $this->auth->revokeAllUserSessions($user->id, $request->ip, 'auth.sessions_revoked_password_change', keepCurrent: true);
+            $this->session->flash('success', 'Şifreniz güncellendi; diğer cihazlardaki oturumlar kapatıldı.');
         } catch (\Throwable $e) {
             $this->session->flash('error', $e->getMessage());
         }

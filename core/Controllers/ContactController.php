@@ -52,17 +52,30 @@ final class ContactController
             return '/';
         }
 
-        if (str_starts_with($trimmed, '/') && !str_starts_with($trimmed, '//')) {
-            return $trimmed;
+        if (str_starts_with($trimmed, '/')) {
+            return self::isSafeLocalPath($trimmed) ? $trimmed : '/';
         }
 
         $parsed = parse_url($trimmed);
         if (is_array($parsed) && isset($parsed['host']) && strcasecmp((string) $parsed['host'], $requestHost) === 0) {
             $path = (string) ($parsed['path'] ?? '/');
             $query = isset($parsed['query']) ? '?' . $parsed['query'] : '';
-            return $path . $query;
+            $target = ($path === '' ? '/' : $path) . $query;
+            return self::isSafeLocalPath($target) ? $target : '/';
         }
 
         return '/';
+    }
+
+    /**
+     * A same-site path: one leading slash, not followed by another slash or a backslash
+     * (browsers read "//x" and "/\x" as another host), and no backslashes or control chars at all.
+     */
+    private static function isSafeLocalPath(string $path): bool
+    {
+        return str_starts_with($path, '/')
+            && !str_starts_with($path, '//')
+            && !str_contains($path, '\\')
+            && preg_match('/[\x00-\x1F\x7F]/', $path) !== 1;
     }
 }

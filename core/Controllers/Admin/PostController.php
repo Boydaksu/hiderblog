@@ -482,7 +482,8 @@ final class PostController
             return Response::json(['ok' => false, 'error' => 'Oturum gerekli.'], HttpStatus::UNAUTHORIZED);
         }
 
-        $decision = $this->policy->decide($user, 'post.view', $post);
+        // Old revisions can hold text that was never published: only people who may edit the post see them.
+        $decision = $this->policy->decide($user, 'post.edit', $post);
         if (!$decision->allowed) {
             return Response::json(['ok' => false, 'error' => $decision->reason], HttpStatus::FORBIDDEN);
         }

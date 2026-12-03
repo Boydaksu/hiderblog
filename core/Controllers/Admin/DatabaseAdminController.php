@@ -98,7 +98,7 @@ final class DatabaseAdminController
         $baseUrl = $this->config->adminPath . '/database';
         $csrf = $this->session->csrfToken;
 
-        $stepupBanner = $this->view->stepupBanner($this->auth, $baseUrl, 'Şema güncellemesi (migrate) işlemi için');
+        $stepupBanner = $this->view->stepupBanner($this->auth, $baseUrl, 'Şema güncellemesi (migrate) ve .sqlite indirme işlemleri için');
 
         if (!$this->sqlite->isSqlite) {
             $driver = strtoupper($this->db->driver->value);
@@ -246,6 +246,11 @@ final class DatabaseAdminController
 
     public function exportSqlite(Request $request): Response
     {
+        // The file holds password hashes and 2FA secrets: same re-authentication as a backup download.
+        if (($blocked = $this->auth->enforceStepUp($request, $this->config->adminPath . '/database', 'Veritabanı dosyası indirme')) !== null) {
+            return $blocked;
+        }
+
         if (!$this->sqlite->isSqlite) {
             return Response::error(
                 HttpStatus::UNPROCESSABLE_ENTITY,

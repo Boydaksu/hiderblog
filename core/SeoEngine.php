@@ -867,6 +867,31 @@ final class SeoEngine
         );
     }
 
+    /** Rows kept in error_404_logs; bot scans of random paths would otherwise grow it forever. */
+    public const MAX_404_ROWS = 5000;
+
+    /**
+     * Keeps the 404 log under MAX_404_ROWS: when full, drops entries not seen for 30 days (then
+     * single-hit ones not seen for a day). Returns false when there is still no room for a new path.
+     */
+    private function make404Room(string $now): bool
+    {
+        $table = $this->db->quoteIdentifier('error_404_logs');
+        $count = fn(): int => (int) ($this->db->fetchOne('SELECT COUNT(*) AS c FROM ' . $table)['c'] ?? 0);
+        if ($count() < self::MAX_404_ROWS) {
+            return true;
+        }
+
+        $ts = strtotime($now . ' UTC') ?: time();
+        $this->db->execute('DELETE FROM ' . $table . ' WHERE last_seen_at < ?', [gmdate('Y-m-d H:i:s', $ts - 30 * 86400)]);
+        if ($count() < self::MAX_404_ROWS) {
+            return true;
+        }
+        $this->db->execute('DELETE FROM ' . $table . ' WHERE hits <= 1 AND last_seen_at < ?', [gmdate('Y-m-d H:i:s', $ts - 86400)]);
+
+        return $count() < self::MAX_404_ROWS;
+    }
+
     /**
      * Records or increments a 404 hit in error_404_logs (portable across MySQL & SQLite).
      */
@@ -883,6 +908,10 @@ final class SeoEngine
                 . ' SET hits = hits + 1, referrer = COALESCE(?, referrer), last_seen_at = ? WHERE id = ?',
                 [$cleanRef, $now, (int) $existing['id']],
             );
+            return;
+        }
+
+        if (!$this->make404Room($now)) {
             return;
         }
 
