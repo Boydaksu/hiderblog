@@ -145,8 +145,9 @@ final class ContentLocker
         if ($lockType === LockType::EMAIL) {
             $payload = $this->verifySignedUnlockCookie($request->cookie(self::LEAD_COOKIE_NAME), 'email');
             if ($payload !== null) {
-                $token = (string) ($payload['tok'] ?? '');
-                if ($token !== '' && $this->isActiveSubscriberToken($token)) {
+                $sid = (int) ($payload['sid'] ?? 0);
+                $tokHash = (string) ($payload['tok_h'] ?? '');
+                if ($sid > 0 && $tokHash !== '' && $this->isActiveSubscriberCookie($sid, $tokHash)) {
                     return true;
                 }
             }
@@ -439,22 +440,15 @@ final class ContentLocker
             $token = (string) ($existing['token'] ?? '');
             if ($token === '') {
                 $token = bin2hex(random_bytes(32));
+                $this->db->table('newsletter_subscribers')
+                    ->where('id', $subscriberId)
+                    ->update(['token' => $token]);
             }
-            $currentStatus = (string) ($existing['status'] ?? 'pending');
-            if ($marketingConsent && $currentStatus !== 'active') {
+            $currentStatus = (string) ($existing['status'] ?? '');
+            if ($currentStatus === '') {
                 $this->db->table('newsletter_subscribers')
                     ->where('id', $subscriberId)
-                    ->update([
-                        'status' => 'active',
-                        'token' => $token,
-                    ]);
-            } elseif ($currentStatus === '') {
-                $this->db->table('newsletter_subscribers')
-                    ->where('id', $subscriberId)
-                    ->update([
-                        'status' => 'pending',
-                        'token' => $token,
-                    ]);
+                    ->update(['status' => 'pending']);
             }
         } else {
             $token = bin2hex(random_bytes(32));
@@ -467,12 +461,7 @@ final class ContentLocker
             ]);
         }
 
-        $cookie = $this->createSignedUnlockCookie(
-            name: self::LEAD_COOKIE_NAME,
-            scope: 'email',
-            token: $token,
-            isSecure: $request->isSecure,
-        );
+        $cookie = $this->createSignedLeadCookie($subscriberId, $token, $request->isSecure);
 
         Event::dispatch('paywall.unlocked', $postId, $email, 'email', $subscriberId);
 
@@ -832,15 +821,39 @@ final class ContentLocker
         }
     }
 
+    private function createSignedLeadCookie(int $subscriberId, string $token, bool $isSecure): Cookie
+    {
+        return $this->createSignedPayloadCookie(
+            name: self::LEAD_COOKIE_NAME,
+            payload: [
+                'sc' => 'email',
+                'sid' => $subscriberId,
+                'tok_h' => hash_hmac('sha256', 'lead_tok:' . $token, $this->signingKey()),
+            ],
+            isSecure: $isSecure,
+        );
+    }
+
     private function createSignedUnlockCookie(string $name, string $scope, string $token, bool $isSecure): Cookie
     {
+        return $this->createSignedPayloadCookie(
+            name: $name,
+            payload: [
+                'sc' => $scope,
+                'tok' => $token,
+            ],
+            isSecure: $isSecure,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function createSignedPayloadCookie(string $name, array $payload, bool $isSecure): Cookie
+    {
         $expires = time() + ($this->cookieDays * 86400);
-        $payloadArr = [
-            'sc' => $scope,
-            'tok' => $token,
-            'exp' => $expires,
-        ];
-        $payloadJson = json_encode($payloadArr, JSON_UNESCAPED_SLASHES) ?: '{}';
+        $payload['exp'] = $expires;
+        $payloadJson = json_encode($payload, JSON_UNESCAPED_SLASHES) ?: '{}';
         $encoded = rtrim(strtr(base64_encode($payloadJson), '+/', '-_'), '=');
         $sig = hash_hmac('sha256', $encoded, $this->signingKey());
 
@@ -898,14 +911,25 @@ final class ContentLocker
         return $data;
     }
 
-    private function isActiveSubscriberToken(string $token): bool
+    private function isActiveSubscriberCookie(int $subscriberId, string $tokenHmac): bool
     {
         $row = $this->db->table('newsletter_subscribers')
-            ->select('id', 'status')
-            ->where('token', $token)
+            ->select('id', 'status', 'token')
+            ->where('id', $subscriberId)
             ->first();
 
-        return $row !== null && ($row['status'] ?? '') !== 'unsubscribed';
+        if ($row === null || ($row['status'] ?? '') === 'unsubscribed') {
+            return false;
+        }
+
+        $storedToken = (string) ($row['token'] ?? '');
+        if ($storedToken === '') {
+            return false;
+        }
+
+        $expectedHmac = hash_hmac('sha256', 'lead_tok:' . $storedToken, $this->signingKey());
+
+        return hash_equals($expectedHmac, $tokenHmac);
     }
 
     private function hasAuthenticatedUser(Request $request, ?App $app): bool

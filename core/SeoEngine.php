@@ -958,11 +958,23 @@ final class SeoEngine
         }
 
         $cleanTarget = $statusCode === 410 ? null : trim((string) $targetUrl);
-        if ($statusCode !== 410 && ($cleanTarget === null || $cleanTarget === '')) {
-            throw new InvalidArgumentException('Yönlendirme için hedef URL zorunludur.');
-        }
-        if ($cleanTarget !== null && self::normalizePath($cleanTarget) === $normalizedSource) {
-            throw new InvalidArgumentException('Kaynak ve hedef yol aynı olamaz (yönlendirme döngüsü).');
+        if ($statusCode !== 410) {
+            if ($cleanTarget === null || $cleanTarget === '' || strlen($cleanTarget) > 255 || preg_match('/[\x00-\x1F\x7F]/', $cleanTarget) === 1) {
+                throw new InvalidArgumentException('Yönlendirme için geçerli ve 255 karakteri aşmayan bir hedef URL zorunludur.');
+            }
+            if (str_starts_with($cleanTarget, '/')) {
+                if (Request::sanitizeLocalPath($cleanTarget, '') === '') {
+                    throw new InvalidArgumentException('Hedef yol geçersiz karakterler içeriyor.');
+                }
+            } else {
+                $scheme = strtolower((string) (parse_url($cleanTarget, PHP_URL_SCHEME) ?? ''));
+                if (!in_array($scheme, ['http', 'https'], true) || filter_var($cleanTarget, FILTER_VALIDATE_URL) === false) {
+                    throw new InvalidArgumentException('Hedef URL "/" ile başlamalı ya da geçerli bir http/https adresi olmalıdır.');
+                }
+            }
+            if ($this->wouldCreateRedirectCycle($normalizedSource, $cleanTarget)) {
+                throw new InvalidArgumentException('Bu yönlendirme mevcut kurallarla döngü oluşturuyor.');
+            }
         }
 
         $existing = $this->db->table('redirects')->where('source_path', $normalizedSource)->first();
@@ -1233,6 +1245,54 @@ final class SeoEngine
     private function xmlEscape(string $value): string
     {
         return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+
+    private function wouldCreateRedirectCycle(string $sourcePath, string $targetUrl): bool
+    {
+        $nextPath = $this->extractLocalRedirectPath($targetUrl);
+        if ($nextPath === null) {
+            return false;
+        }
+        if ($nextPath === $sourcePath) {
+            return true;
+        }
+
+        $visited = [$sourcePath => true];
+        for ($depth = 0; $depth < 10 && $nextPath !== null; $depth++) {
+            if (isset($visited[$nextPath])) {
+                return true;
+            }
+            $visited[$nextPath] = true;
+            $hop = $this->db->table('redirects')
+                ->select('target_url', 'status_code')
+                ->where('source_path', $nextPath)
+                ->first();
+            if ($hop === null || (int) ($hop['status_code'] ?? 0) === 410) {
+                return false;
+            }
+            $hopTarget = (string) ($hop['target_url'] ?? '');
+            $nextPath = $this->extractLocalRedirectPath($hopTarget);
+        }
+
+        return false;
+    }
+
+    private function extractLocalRedirectPath(string $url): ?string
+    {
+        if (str_starts_with($url, '/')) {
+            return self::normalizePath($url);
+        }
+
+        $parts = parse_url($url);
+        if (!is_array($parts) || empty($parts['host'])) {
+            return null;
+        }
+        $siteHost = strtolower((string) (parse_url($this->siteUrl, PHP_URL_HOST) ?? ''));
+        if ($siteHost !== '' && strcasecmp((string) $parts['host'], $siteHost) !== 0) {
+            return null;
+        }
+
+        return self::normalizePath((string) ($parts['path'] ?? '/'));
     }
 
     private static function normalizePath(string $path): string

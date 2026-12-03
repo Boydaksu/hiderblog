@@ -510,7 +510,7 @@ HTML;
 
         $qs = $params !== [] ? '?' . http_build_query($params) : '';
 
-        return $request->path . $qs;
+        return Request::sanitizeLocalPath($request->path . $qs);
     }
 
     private function signPreviewCookie(int $expiresAt, int $epoch): string

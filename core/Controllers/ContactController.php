@@ -48,34 +48,28 @@ final class ContactController
     private function sanitizeRedirectTarget(string $raw, string $requestHost): string
     {
         $trimmed = trim($raw);
-        if ($trimmed === '' || preg_match('/[\r\n\0]/', $trimmed) === 1) {
+        if ($trimmed === '' || preg_match('/[\x00-\x1F\x7F]/', $trimmed) === 1 || str_contains($trimmed, '\\')) {
             return '/';
         }
 
         if (str_starts_with($trimmed, '/')) {
-            return self::isSafeLocalPath($trimmed) ? $trimmed : '/';
+            return Request::sanitizeLocalPath($trimmed);
         }
 
         $parsed = parse_url($trimmed);
-        if (is_array($parsed) && isset($parsed['host']) && strcasecmp((string) $parsed['host'], $requestHost) === 0) {
+        $curHost = strtolower(trim(explode(':', $requestHost)[0]));
+        if (
+            is_array($parsed)
+            && isset($parsed['host'])
+            && $curHost !== ''
+            && strcasecmp((string) $parsed['host'], $curHost) === 0
+        ) {
             $path = (string) ($parsed['path'] ?? '/');
-            $query = isset($parsed['query']) ? '?' . $parsed['query'] : '';
-            $target = ($path === '' ? '/' : $path) . $query;
-            return self::isSafeLocalPath($target) ? $target : '/';
+            $query = isset($parsed['query']) && $parsed['query'] !== '' ? '?' . $parsed['query'] : '';
+
+            return Request::sanitizeLocalPath(($path === '' ? '/' : $path) . $query);
         }
 
         return '/';
-    }
-
-    /**
-     * A same-site path: one leading slash, not followed by another slash or a backslash
-     * (browsers read "//x" and "/\x" as another host), and no backslashes or control chars at all.
-     */
-    private static function isSafeLocalPath(string $path): bool
-    {
-        return str_starts_with($path, '/')
-            && !str_starts_with($path, '//')
-            && !str_contains($path, '\\')
-            && preg_match('/[\x00-\x1F\x7F]/', $path) !== 1;
     }
 }

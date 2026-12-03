@@ -72,6 +72,14 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($repoRoot 
 }
 $assert('no_inline_role_checks_in_controllers', $offenders === [], implode(', ', $offenders));
 
+$postCtrlSrc = (string) file_get_contents($repoRoot . '/core/Controllers/Admin/PostController.php');
+$apiCtrlSrc = (string) file_get_contents($repoRoot . '/core/Controllers/Api/ApiV1Controller.php');
+$assert(
+    'editorial_and_paywall_fields_guarded_by_policy',
+    str_contains($postCtrlSrc, 'sanitizeEditorialAndLockInput')
+        && str_contains($apiCtrlSrc, 'sanitizeEditorialAndLockInput'),
+);
+
 $passed = count(array_filter($checks, static fn(array $c): bool => $c['ok']));
 $failed = count($checks) - $passed;
 echo json_encode([

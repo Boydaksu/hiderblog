@@ -607,6 +607,37 @@ final class Request
         return true;
     }
 
+    /**
+     * Validates a relative/local path (blocking "//", "\", control chars, schemes, and hosts).
+     */
+    public static function sanitizeLocalPath(string $raw, string $fallback = '/'): string
+    {
+        $clean = trim($raw);
+        if (
+            $clean === ''
+            || preg_match('/[\x00-\x1F\x7F]/', $clean) === 1
+            || str_contains($clean, '\\')
+            || !str_starts_with($clean, '/')
+            || str_starts_with($clean, '//')
+        ) {
+            return $fallback;
+        }
+
+        $parsed = parse_url($clean);
+        if (!is_array($parsed) || isset($parsed['scheme']) || isset($parsed['host']) || isset($parsed['user'])) {
+            return $fallback;
+        }
+
+        $path = (string) ($parsed['path'] ?? '/');
+        if ($path === '' || !str_starts_with($path, '/') || str_starts_with($path, '//')) {
+            return $fallback;
+        }
+
+        $query = isset($parsed['query']) && $parsed['query'] !== '' ? '?' . $parsed['query'] : '';
+
+        return $path . $query;
+    }
+
     private static function normalizePath(string $uri): string
     {
         $rawPath = parse_url($uri, PHP_URL_PATH);

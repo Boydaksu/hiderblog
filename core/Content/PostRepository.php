@@ -955,6 +955,12 @@ final class PostRepository
         $seoTitle = $this->nullableTrim($data['seo_title'] ?? ($existing['seo_title'] ?? null), 255);
         $seoDesc = $this->nullableTrim($data['seo_description'] ?? ($existing['seo_description'] ?? null), 320);
         $canonical = $this->nullableTrim($data['canonical_url'] ?? ($existing['canonical_url'] ?? null), 255);
+        if ($canonical !== null && (
+            filter_var($canonical, FILTER_VALIDATE_URL) === false
+            || (!str_starts_with(strtolower($canonical), 'http://') && !str_starts_with(strtolower($canonical), 'https://'))
+        )) {
+            throw new InvalidArgumentException('Canonical URL geçerli bir http:// veya https:// adresi olmalıdır.');
+        }
         $tldr = $this->nullableTrim($data['tldr_summary'] ?? ($existing['tldr_summary'] ?? null));
 
         $publishedAt = $this->normalizeDateTime($data['published_at'] ?? ($existing['published_at'] ?? null));

@@ -159,6 +159,74 @@ $assert(
     json_encode($pubAuthor['social_links']),
 );
 
+// Phase 2 security hardening
+$assert(
+    'request_sanitize_local_path_blocks_backslash_and_scheme',
+    Core\Request::sanitizeLocalPath('/tr/yazi?a=1') === '/tr/yazi?a=1'
+        && Core\Request::sanitizeLocalPath('/\\evil.com') === '/'
+        && Core\Request::sanitizeLocalPath('//evil.com') === '/'
+        && Core\Request::sanitizeLocalPath("https://evil.com\n") === '/',
+);
+$assert(
+    'contact_redirect_allows_host_with_port',
+    $sanitize('https://blog.test/iletisim?ok=1', 'blog.test:8080') === '/iletisim?ok=1',
+);
+$assert(
+    'safe_http_blocks_teredo_6to4_and_trailing_dot',
+    !Core\Security\SafeHttpClient::isPublicIp('2001:0000:4136:e378:8000:63bf:3fff:fdd2')
+        && !Core\Security\SafeHttpClient::isPublicIp('2002:7f00:0001::1')
+        && str_contains($src('core/Security/SafeHttpClient.php'), "str_ends_with(\$rawHost, '.')"),
+);
+$assert('imagick_guards_pixel_bomb', str_contains($src('core/MediaEngine.php'), 'function processWithImagick(') && str_contains(substr($src('core/MediaEngine.php'), (int) strpos($src('core/MediaEngine.php'), 'function processWithImagick('), 800), 'assertDecodableSize'));
+$assert('user_delete_requires_step_up', str_contains($users, "'Kullanıcı silme'"));
+$cronCtrlSrc = $src('core/Controllers/Admin/CronAdminController.php');
+$assert('cron_webhook_rate_limited_and_no_force', str_contains($cronCtrlSrc, "consumeWindowLimit('cron_webhook_bad'") && str_contains($cronCtrlSrc, 'force: false'));
+
+// Paywall cookie does not leak raw subscriber token and does not force-resubscribe unsubscribed users
+$pwDb = new Core\Database(['driver' => 'sqlite', 'sqlite_path' => ':memory:']);
+$pwMigrator = new Core\Database\Migrator($pwDb, $repoRoot . '/core/Database/migrations');
+$pwMigrator->migrate();
+$pwCfg = new Core\Config($repoRoot, ['security' => ['app_key' => str_repeat('c', 64)]], true);
+$pwLocker = new Core\Content\ContentLocker($pwDb, $pwCfg);
+$unsubTok = bin2hex(random_bytes(16));
+$pwDb->insert('newsletter_subscribers', [
+    'email' => 'optout@example.test',
+    'status' => 'unsubscribed',
+    'token' => $unsubTok,
+    'created_at' => gmdate('Y-m-d H:i:s'),
+]);
+$pwReq = new Core\Request(Core\Enums\HttpMethod::POST, '/_hb/unlock', server: ['REMOTE_ADDR' => '127.0.0.1']);
+$pwRes = $pwLocker->unlockWithEmail('optout@example.test', 1, $pwReq, null, $pwLocker->createUnlockFormToken(1), marketingConsent: true);
+$pwCookieVal = $pwRes['cookie']->value ?? '';
+$pwPayload = json_decode((string) base64_decode(strtr(explode('.', $pwCookieVal)[0], '-_', '+/')), true);
+$unsubAfter = $pwDb->fetchColumn("SELECT status FROM newsletter_subscribers WHERE email = 'optout@example.test'");
+$assert(
+    'paywall_cookie_no_raw_token_and_preserves_unsubscribed',
+    !empty($pwRes['ok'])
+        && is_array($pwPayload)
+        && !isset($pwPayload['tok'])
+        && !str_contains((string) json_encode($pwPayload), $unsubTok)
+        && $unsubAfter === 'unsubscribed',
+    json_encode([$pwPayload, $unsubAfter]),
+);
+
+// Redirect validation & multi-hop cycle detection
+$seoEngineTest = new Core\SeoEngine($pwDb, $pwCfg, new Core\Content\ContentRenderer(), $pwLocker, new Core\Security\SafeHttpClient($pwCfg), new Core\ThemeManager($pwDb, $pwCfg));
+$seoEngineTest->createRedirect('/a', '/b');
+$cycleRejected = false;
+try {
+    $seoEngineTest->createRedirect('/b', '/a');
+} catch (InvalidArgumentException) {
+    $cycleRejected = true;
+}
+$jsRejected = false;
+try {
+    $seoEngineTest->createRedirect('/c', 'javascript:alert(1)');
+} catch (InvalidArgumentException) {
+    $jsRejected = true;
+}
+$assert('redirect_rejects_multihop_cycle_and_js_scheme', $cycleRejected && $jsRejected);
+
 $passed = count(array_filter($checks, static fn(array $c): bool => $c['ok']));
 $failed = count($checks) - $passed;
 echo json_encode([

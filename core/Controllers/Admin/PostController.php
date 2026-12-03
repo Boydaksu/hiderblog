@@ -192,6 +192,7 @@ final class PostController
         $input['type'] = $type->value;
         $input['taxonomy_ids'] = $this->extractTaxonomyIds($request);
 
+        $this->sanitizeEditorialAndLockInput($user, $input);
         $this->sanitizeTranslationInput($user, $input);
 
         try {
@@ -680,6 +681,7 @@ final class PostController
         $input['type'] = $type->value;
         $input['taxonomy_ids'] = $this->extractTaxonomyIds($request);
 
+        $this->sanitizeEditorialAndLockInput($user, $input);
         $this->sanitizeTranslationInput($user, $input);
 
         try {
@@ -1025,6 +1027,28 @@ final class PostController
         $ts = strtotime($value);
 
         return $ts !== false ? gmdate('Y-m-d\TH:i', $ts) : '';
+    }
+
+    /**
+     * Strips paywall lock fields when paywall is disabled and restricts editorial/SEO override fields to editors/admins.
+     *
+     * @param array<string, mixed> $input
+     */
+    private function sanitizeEditorialAndLockInput(User $user, array &$input): void
+    {
+        if ($this->modules !== null && !$this->modules->enabled('paywall')) {
+            unset($input['lock_type'], $input['is_locked']);
+        }
+
+        if (!$this->policy->can($user, 'content.manage_others')) {
+            unset(
+                $input['is_featured'],
+                $input['robots_noindex'],
+                $input['canonical_url'],
+                $input['lock_type'],
+                $input['is_locked'],
+            );
+        }
     }
 
     /**

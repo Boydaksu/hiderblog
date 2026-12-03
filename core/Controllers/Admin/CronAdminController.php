@@ -13,6 +13,7 @@ use Core\Enums\HttpStatus;
 use Core\Jobs\JobQueue;
 use Core\Request;
 use Core\Response;
+use Core\Security;
 use Core\Session;
 
 /**
@@ -28,6 +29,7 @@ final class CronAdminController
         private readonly Cron $cron,
         private readonly ?JobQueue $jobs = null,
         private readonly ?Database $db = null,
+        private readonly ?Security $security = null,
     ) {}
 
     /**
@@ -93,22 +95,28 @@ final class CronAdminController
     }
 
     /**
-     * Public secret HTTP Webhook (`GET|POST /_hb/cron?token=...`) for shared hosts without CLI crontab.
+     * Public secret HTTP Webhook (`GET|POST /_hb/cron` with `X-Cron-Token` header or `?token=...`).
      */
     public function webhook(Request $request): Response
     {
-        $token = trim((string) ($request->queryParam('token') ?? ($request->header('x-cron-token') ?? '')));
+        $token = trim((string) ($request->header('x-cron-token') ?? ($request->queryParam('token') ?? '')));
         if (!$this->cron->verifyWebhookToken($token)) {
+            $limit = $this->security?->consumeWindowLimit('cron_webhook_bad', $request->ip, 10, 300);
+            if ($limit !== null && !($limit['allowed'] ?? true)) {
+                return Response::json(['ok' => false, 'error' => 'Çok fazla hatalı deneme.'], HttpStatus::TOO_MANY_REQUESTS)
+                    ->withHeader('Retry-After', (string) ($limit['retry_after'] ?? 300))
+                    ->withNoCache();
+            }
+
             return Response::json(['ok' => false, 'error' => 'Geçersiz veya eksik cron token.'], HttpStatus::FORBIDDEN)
                 ->withNoCache();
         }
 
-        $force = (string) ($request->queryParam('force') ?? '') === '1';
         $onlyJob = trim((string) ($request->queryParam('job') ?? ''));
 
         $report = $this->cron->runDue(
             trigger: 'webhook',
-            force: $force,
+            force: false,
             onlyJob: $onlyJob !== '' ? $onlyJob : null,
         );
 
@@ -138,7 +146,7 @@ final class CronAdminController
 
         $cliCommand = sprintf('* * * * * %s %s/cron.php >/dev/null 2>&1', PHP_BINARY ?: '/usr/bin/php', $this->config->basePath);
         $siteUrl = rtrim($this->config->string('app.url', ''), '/');
-        $webhookUrl = $siteUrl . '/_hb/cron?token=' . $status['secret_token'];
+        $webhookUrl = sprintf('curl -fsS -X POST -H "X-Cron-Token: %s" %s/_hb/cron', $status['secret_token'], $siteUrl);
 
         $health = is_array($status['health'] ?? null) ? $status['health'] : ['status' => 'healthy', 'warnings' => []];
         $healthWarnings = is_array($health['warnings'] ?? null) ? $health['warnings'] : [];

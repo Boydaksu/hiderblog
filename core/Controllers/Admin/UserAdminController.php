@@ -210,6 +210,10 @@ final class UserAdminController
             return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
         }
 
+        if (($stepUp = $this->auth->enforceStepUp($request, $this->config->adminPath . '/users', 'Kullanıcı silme')) !== null) {
+            return $stepUp;
+        }
+
         $id = (int) $request->routeParam('id', 0);
         $adminBase = $this->config->adminPath;
 

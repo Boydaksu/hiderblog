@@ -184,9 +184,21 @@ try {
     $rewriteZip($zipA, $phpUpload, static function (ZipArchive $z): void {
         $z->addFromString('uploads/shell.php', '<?php echo 1;');
         $z->addFromString('uploads/.htaccess', 'Options +ExecCGI');
+        $z->addFromString('uploads/xss.svg', '<svg onload=alert(1)>');
+        $z->addFromString('uploads/page.html', '<script>alert(1)</script>');
+        $z->addFromString('uploads/.hidden/secret.webp', 'RIFF');
     });
     $resPhp = $rA->restore($phpUpload, withUploads: true);
-    $assert('executable_uploads_skipped', $resPhp['ok'] && !is_file($uploadsA . '/shell.php') && is_file($uploadsA . '/.htaccess') === false, json_encode($resPhp['errors']) ?: '');
+    $assert(
+        'executable_and_active_uploads_skipped',
+        $resPhp['ok']
+            && !is_file($uploadsA . '/shell.php')
+            && !is_file($uploadsA . '/.htaccess')
+            && !is_file($uploadsA . '/xss.svg')
+            && !is_file($uploadsA . '/page.html')
+            && !is_file($uploadsA . '/.hidden/secret.webp'),
+        json_encode($resPhp['errors']) ?: '',
+    );
 
     $mutateManifest = static function (string $src, string $dst, array $override) use ($rewriteZip): void {
         $rewriteZip($src, $dst, static function (ZipArchive $z) use ($override): void {

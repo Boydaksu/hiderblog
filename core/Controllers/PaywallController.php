@@ -83,13 +83,8 @@ final class PaywallController
      */
     private function sanitizeReturnPath(string $raw): string
     {
-        $clean = trim(str_replace(["\0", "\r", "\n"], '', $raw));
-        if ($clean === '' || !str_starts_with($clean, '/') || str_starts_with($clean, '//')) {
-            return '/';
-        }
+        $path = parse_url(Request::sanitizeLocalPath($raw), PHP_URL_PATH);
 
-        $parsedPath = parse_url($clean, PHP_URL_PATH);
-
-        return is_string($parsedPath) && str_starts_with($parsedPath, '/') ? $parsedPath : '/';
+        return is_string($path) && str_starts_with($path, '/') ? $path : '/';
     }
 }

@@ -27,6 +27,7 @@ use Core\Enums\TaxonomyType;
 use Core\Event;
 use Core\Media\OgImageGenerator;
 use Core\MediaEngine;
+use Core\Modules\ModuleRegistry;
 use Core\Request;
 use Core\Response;
 use Core\Security;
@@ -72,6 +73,7 @@ final class ApiV1Controller
         ?AuditLogger $audit = null,
         ?Security $security = null,
         private readonly ?Cache $cache = null,
+        private readonly ?ModuleRegistry $modules = null,
     ) {
         $this->policy = $policy ?? new AuthorizationPolicy($this->db);
         $this->publicationService = $publicationService ?? new PublicationService($this->db, $this->posts, $this->policy);
@@ -272,6 +274,7 @@ final class ApiV1Controller
         }
 
         // Validate translate_from and translation_group_id against IDOR
+        $this->sanitizeEditorialAndLockInput($actor, $input);
         $this->sanitizeTranslationInput($actor, $input);
 
         try {
@@ -319,6 +322,7 @@ final class ApiV1Controller
         $input['type'] = PostType::fromString((string) ($existing['type'] ?? 'post'))->value;
 
         // Validate translate_from and translation_group_id against IDOR
+        $this->sanitizeEditorialAndLockInput($actor, $input);
         $this->sanitizeTranslationInput($actor, $input);
 
         try {
@@ -766,6 +770,28 @@ final class ApiV1Controller
                 unset($input['translate_from'], $input['translation_group_id']);
                 return;
             }
+        }
+    }
+
+    /**
+     * Strips paywall lock fields when paywall is disabled and restricts editorial/SEO override fields to editors/admins.
+     *
+     * @param array<string, mixed> $input
+     */
+    private function sanitizeEditorialAndLockInput(User $actor, array &$input): void
+    {
+        if ($this->modules !== null && !$this->modules->enabled('paywall')) {
+            unset($input['lock_type'], $input['is_locked']);
+        }
+
+        if (!$this->policy->can($actor, 'content.manage_others')) {
+            unset(
+                $input['is_featured'],
+                $input['robots_noindex'],
+                $input['canonical_url'],
+                $input['lock_type'],
+                $input['is_locked'],
+            );
         }
     }
 

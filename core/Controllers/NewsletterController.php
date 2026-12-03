@@ -120,13 +120,8 @@ final class NewsletterController
 
     private function sanitizeReturnPath(string $raw): string
     {
-        $clean = trim(str_replace(["\0", "\r", "\n"], '', $raw));
-        if ($clean === '' || !str_starts_with($clean, '/') || str_starts_with($clean, '//')) {
-            return '/';
-        }
+        $path = parse_url(Request::sanitizeLocalPath($raw), PHP_URL_PATH);
 
-        $parsed = parse_url($clean, PHP_URL_PATH);
-
-        return is_string($parsed) && str_starts_with($parsed, '/') ? $parsed : '/';
+        return is_string($path) && str_starts_with($path, '/') ? $path : '/';
     }
 }

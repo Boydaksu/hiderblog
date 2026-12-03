@@ -290,8 +290,11 @@ final class SafeHttpClient
             throw new SafeHttpException('URL içinde kullanıcı bilgisi (@) kullanılamaz.', SafeHttpException::ERROR_INVALID_URL);
         }
 
-        $rawHost = (string) $parts['host'];
-        $host = strtolower(rtrim(trim($rawHost, "[] \t"), '.'));
+        $rawHost = trim((string) $parts['host'], "[] \t");
+        if ($rawHost === '' || str_ends_with($rawHost, '.')) {
+            throw new SafeHttpException('Geçersiz hedef sunucu adı.', SafeHttpException::ERROR_INVALID_URL);
+        }
+        $host = strtolower($rawHost);
         if ($host === '' || preg_match('/\s/', $host) === 1) {
             throw new SafeHttpException('Geçersiz hedef sunucu adı.', SafeHttpException::ERROR_INVALID_URL);
         }
@@ -452,12 +455,18 @@ final class SafeHttpClient
             return false;
         }
 
-        // 2001:db8::/32 (Documentation) or 2001::/32 (Teredo) or 2002::/16 (6to4)
+        // 2001:db8::/32 (Documentation), 2001::/32 (Teredo), 2002::/16 (6to4)
         $b0 = ord($bin[0]);
         $b1 = ord($bin[1]);
         $b2 = ord($bin[2]);
         $b3 = ord($bin[3]);
         if ($b0 === 0x20 && $b1 === 0x01 && $b2 === 0x0d && $b3 === 0xb8) {
+            return false;
+        }
+        if ($b0 === 0x20 && $b1 === 0x01 && $b2 === 0x00 && $b3 === 0x00) {
+            return false;
+        }
+        if ($b0 === 0x20 && $b1 === 0x02) {
             return false;
         }
 

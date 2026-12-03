@@ -105,8 +105,9 @@ declare(strict_types=1);
 <pre class="code-block"><code><?= $e($cliCommand) ?></code></pre>
 </div>
 <div class="field">
-<label>2. Gizli HTTP Webhook (Harici Cron / Cloudflare Trigger)</label>
+<label>2. Gizli HTTP Webhook (Harici Cron / Cloudflare Trigger — başlık ile)</label>
 <pre class="code-block"><code><?= $e($webhookUrl) ?></code></pre>
+<p class="hint hint-sm">Token'ı URL yerine <code>X-Cron-Token</code> başlığıyla gönderin (sunucu erişim günlüklerine düşmez).</p>
 </div>
 </article>
 </section>

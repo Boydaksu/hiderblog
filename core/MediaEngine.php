@@ -710,7 +710,18 @@ final class MediaEngine
         string $slug,
         ?string $altText,
     ): MediaItem {
-        $im = new Imagick($sourcePath);
+        $this->assertDecodableSize($sourcePath);
+
+        if (defined('Imagick::RESOURCETYPE_MEMORY')) {
+            Imagick::setResourceLimit(Imagick::RESOURCETYPE_MEMORY, 128 * 1024 * 1024);
+            Imagick::setResourceLimit(Imagick::RESOURCETYPE_MAP, 256 * 1024 * 1024);
+            Imagick::setResourceLimit(Imagick::RESOURCETYPE_AREA, self::MAX_PIXELS);
+        }
+        if (defined('Imagick::RESOURCETYPE_TIME')) {
+            Imagick::setResourceLimit(Imagick::RESOURCETYPE_TIME, 15);
+        }
+
+        $im = new Imagick($sourcePath . '[0]');
         $im->autoOrient();
         $im->stripImage();
 
@@ -765,11 +776,13 @@ final class MediaEngine
                 continue;
             }
 
+            $resized = clone $im;
+            $resized->resizeImage($targetWidth, 0, Imagick::FILTER_LANCZOS, 1);
+
             if ($this->supportsWebp) {
                 $wFile = sprintf('%s-%dw.webp', $slug, $targetWidth);
                 $wAbs = $targetDir . '/' . $wFile;
-                $clone = clone $im;
-                $clone->resizeImage($targetWidth, 0, Imagick::FILTER_LANCZOS, 1);
+                $clone = clone $resized;
                 $clone->setImageFormat('webp');
                 $clone->setImageCompressionQuality(self::WEBP_QUALITY);
                 if ($clone->writeImage($wAbs)) {
@@ -781,8 +794,7 @@ final class MediaEngine
             if ($this->supportsAvif) {
                 $aFile = sprintf('%s-%dw.avif', $slug, $targetWidth);
                 $aAbs = $targetDir . '/' . $aFile;
-                $clone = clone $im;
-                $clone->resizeImage($targetWidth, 0, Imagick::FILTER_LANCZOS, 1);
+                $clone = clone $resized;
                 $clone->setImageFormat('avif');
                 $clone->setImageCompressionQuality(self::AVIF_QUALITY);
                 if ($clone->writeImage($aAbs)) {
@@ -790,6 +802,8 @@ final class MediaEngine
                 }
                 $clone->destroy();
             }
+
+            $resized->destroy();
         }
 
         $im->destroy();

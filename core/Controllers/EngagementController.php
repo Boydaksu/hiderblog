@@ -88,12 +88,12 @@ final class EngagementController
     private function sanitizeRedirectReferer(string $referer, string $requestHost): string
     {
         $trimmed = trim($referer);
-        if ($trimmed === '' || preg_match('/[\r\n\0]/', $trimmed) === 1) {
+        if ($trimmed === '' || preg_match('/[\x00-\x1F\x7F]/', $trimmed) === 1 || str_contains($trimmed, '\\')) {
             return '/';
         }
 
-        if (str_starts_with($trimmed, '/') && !str_starts_with($trimmed, '//')) {
-            return $trimmed;
+        if (str_starts_with($trimmed, '/')) {
+            return Request::sanitizeLocalPath($trimmed);
         }
 
         $parsed = parse_url($trimmed);
@@ -108,10 +108,8 @@ final class EngagementController
         }
 
         $path = (string) ($parsed['path'] ?? '/');
-        if ($path === '' || !str_starts_with($path, '/') || str_starts_with($path, '//')) {
-            $path = '/';
-        }
+        $query = !empty($parsed['query']) ? '?' . $parsed['query'] : '';
 
-        return $path . (!empty($parsed['query']) ? '?' . $parsed['query'] : '');
+        return Request::sanitizeLocalPath(($path === '' ? '/' : $path) . $query);
     }
 }
