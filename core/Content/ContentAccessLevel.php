@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Core\Content;
 
 /**
- * Access resolution levels for ContentAccessPolicy (SEC-03).
+ * Access resolution levels for ContentAccessPolicy.
  */
 enum ContentAccessLevel: string
 {

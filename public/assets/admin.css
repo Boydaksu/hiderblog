@@ -837,6 +837,48 @@ summary {
     gap: 0.75rem 1rem;
 }
 
+.m-0 {
+    margin: 0;
+}
+
+.ml-auto {
+    margin-left: auto;
+}
+
+.text-sm {
+    font-size: 0.9rem;
+}
+
+.text-right {
+    text-align: right;
+}
+
+.wrap {
+    flex-wrap: wrap;
+}
+
+.pre-wrap {
+    white-space: pre-wrap;
+}
+
+.scroll-box {
+    max-height: 260px;
+    overflow: auto;
+}
+
+input.input-sm,
+select.input-sm {
+    width: auto;
+    padding: 0.32rem 0.55rem;
+    font-size: 0.85rem;
+}
+
+hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 0.25rem 0;
+}
+
 .split-row {
     display: flex;
     justify-content: space-between;

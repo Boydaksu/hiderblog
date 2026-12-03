@@ -144,7 +144,7 @@ final class SecurityAdminController
             return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
         }
 
-        // SEC-09: Mandatory fresh credential verification (password, TOTP, or recovery code) before disabling 2FA
+        // Mandatory fresh credential verification (password, TOTP, or recovery code) before disabling 2FA
         $credential = trim((string) ($request->input('confirm_password') ?? $request->input('code') ?? $request->input('stepup_credential') ?? ''));
         if ($credential === '' || !$this->auth->confirmStepUp($user, $credential, $request->ip, $this->security)) {
             $this->auth->recordAudit($user->id, 'security.2fa_disable_denied', 'user', $user->id, [], $request->ip);

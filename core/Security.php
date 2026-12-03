@@ -199,7 +199,7 @@ final class Security
     }
 
     /**
-     * 3-dimensional login throttle check (IP + Account + Global window) (SEC-09).
+     * 3-dimensional login throttle check (IP + Account + Global window).
      *
      * @return array{allowed: bool, scope: string, retry_after: int}
      */
@@ -238,7 +238,7 @@ final class Security
     }
 
     /**
-     * Records a failed login attempt across IP, Account, and Global dimensions (SEC-09).
+     * Records a failed login attempt across IP, Account, and Global dimensions.
      *
      * @return array{allowed: bool, scope: string, attempts: int, retry_after: int}
      */
@@ -310,7 +310,7 @@ final class Security
 
     /**
      * Activates TOTP 2FA on a user account with SecretVault AEAD encryption
-     * and records the verification time-step to prevent immediate replay (SEC-09, SEC-12).
+     * and records the verification time-step to prevent immediate replay.
      */
     public function enableUserTotp(int $userId, string $secret, string $verificationCode, ?int $now = null): bool
     {
@@ -376,7 +376,7 @@ final class Security
             return false;
         }
 
-        // Reject replayed codes for the same or earlier 30s time-step (SEC-09)
+        // Reject replayed codes for the same or earlier 30s time-step
         $lastUsedStep = $this->getTotpLastStep($userId);
         if ($lastUsedStep !== null && $matchedStep <= $lastUsedStep) {
             return false;
@@ -389,7 +389,7 @@ final class Security
 
     /**
      * Generates single-use high-entropy recovery codes, persists ONLY bcrypt/argon2id hashes,
-     * and returns plaintext codes once for user backup (SEC-09).
+     * and returns plaintext codes once for user backup.
      *
      * @return list<string>
      */
@@ -816,7 +816,7 @@ final class Security
 
     /**
      * Atomically reads, mutates, and persists a rate-limit state under exclusive file lock
-     * (or APCu CAS) to prevent lost increments under parallel requests (SEC-09).
+     * (or APCu CAS) to prevent lost increments under parallel requests.
      *
      * @param callable(array{attempts: int, window_start: int, blocked_until: int, expires_at: int}): array{attempts: int, window_start: int, blocked_until: int, expires_at: int} $mutator
      * @return array{attempts: int, window_start: int, blocked_until: int, expires_at: int}

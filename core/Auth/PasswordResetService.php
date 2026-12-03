@@ -13,7 +13,7 @@ use Core\Security\TransactionalMailer;
 
 /**
  * Password Reset & Account Recovery Service with CSPRNG single-use hashed tokens,
- * session revocation, and transactional security notifications (SEC-09).
+ * session revocation, and transactional security notifications.
  */
 final class PasswordResetService
 {

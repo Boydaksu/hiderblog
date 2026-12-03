@@ -11,7 +11,7 @@ use RuntimeException;
 use ZipArchive;
 
 /**
- * Shared release allowlist, packaging, and secret-scanning helpers (ST95 R00.01 / SEC-05).
+ * Shared release allowlist, packaging, and secret-scanning helpers.
  */
 final class ReleaseSupport
 {

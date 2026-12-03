@@ -9,7 +9,7 @@ use Throwable;
 
 /**
  * Thrown when SecretVault encounters a missing/weak master key, failed AEAD authentication,
- * or invalid rotation state (SEC-12 fail-closed).
+ * or invalid rotation state (fail-closed).
  */
 final class SecretVaultException extends RuntimeException
 {

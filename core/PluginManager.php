@@ -14,7 +14,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Trusted In-Process Plugin Loader & Panic Shield Recovery Engine (ST95 R01.07 / SEC-15).
+ * Trusted In-Process Plugin Loader & Panic Shield Recovery Engine.
  *
  * Security & Execution Model:
  *  - Plugins run as TRUSTED IN-PROCESS PHP CODE (NOT an OS, container, or PHP sandbox).

@@ -223,7 +223,7 @@ final class Auth
     }
 
     /**
-     * Revokes all active sessions for the given user across all devices (SEC-09).
+     * Revokes all active sessions for the given user across all devices.
      */
     public function revokeAllUserSessions(
         int $userId,

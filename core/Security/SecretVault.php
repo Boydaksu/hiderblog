@@ -8,7 +8,7 @@ use Core\Config;
 
 /**
  * Centralized AEAD Secret Vault with HKDF purpose isolation, key versioning,
- * lossless key rotation, log masking, and fail-closed missing-key rejection (SEC-12).
+ * lossless key rotation, log masking, and fail-closed missing-key rejection.
  */
 final class SecretVault
 {
@@ -51,7 +51,7 @@ final class SecretVault
     {
         if ($this->config->loadedFromFile && $this->config->environment === 'production' && !$this->hasValidMasterKey()) {
             throw new SecretVaultException(
-                'Kritik güvenlik hatası (SEC-12): Üretim ortamında geçerli bir security.app_key tanımlanmadan sistem başlatılamaz.',
+                'Kritik güvenlik hatası: Üretim ortamında geçerli bir security.app_key tanımlanmadan sistem başlatılamaz.',
                 SecretVaultException::ERROR_MISSING_MASTER_KEY,
             );
         }

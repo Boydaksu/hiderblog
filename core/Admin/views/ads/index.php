@@ -171,14 +171,14 @@ declare(strict_types=1);
 <div class="card-header">
 <h2 class="card-title">Yerleşim önizlemesi</h2>
 <div class="row-actions">
-<select id="ad-preview-device" aria-label="Test cihazı" style="padding:.35rem .6rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg)">
+<select class="input-sm" id="ad-preview-device" aria-label="Test cihazı">
 <option value="desktop">Masaüstü Ziyaretçi</option>
 <option value="mobile">Mobil Ziyaretçi</option>
 </select>
 <button type="button" id="ad-preview-btn" class="btn btn-primary btn-sm" data-preview-url="<?= $e($baseUrl . '/preview') ?>">Enjeksiyonu Test Et</button>
 </div>
 </div>
-<pre id="ad-preview-output" style="margin:0;padding:1rem;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-family:var(--font-mono);font-size:.82rem;white-space:pre-wrap;overflow-x:auto">Aktif slotlarınızın 4 paragraflı + alıntılı örnek bir yazıya nasıl enjekte edildiğini görmek için "Enjeksiyonu Test Et" butonuna tıklayın.</pre>
+<pre class="code-block pre-wrap" id="ad-preview-output">Aktif slotlarınızın 4 paragraflı + alıntılı örnek bir yazıya nasıl enjekte edildiğini görmek için "Enjeksiyonu Test Et" butonuna tıklayın.</pre>
 </section>
 <script<?= $view->nonceAttr() ?>>
 document.addEventListener('DOMContentLoaded', () => {

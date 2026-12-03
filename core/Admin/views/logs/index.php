@@ -68,7 +68,7 @@ $levelBadge = static fn(string $lvl): string => match ($lvl) {
 <td data-label="Mesaj">
 <div><strong><?= $e($entry['message']) ?></strong></div>
 <?php if ($entry['context_json'] !== ''): ?>
-<div class="sub-path" style="word-break:break-word"><code><?= $e($entry['context_json']) ?></code></div>
+<div class="sub-path break-anywhere"><code><?= $e($entry['context_json']) ?></code></div>
 <?php endif; ?>
 </td>
 </tr>

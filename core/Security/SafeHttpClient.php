@@ -7,7 +7,7 @@ namespace Core\Security;
 use Core\Config;
 
 /**
- * Centralized SSRF-hardened, bounded HTTP client (SEC-04).
+ * Centralized SSRF-hardened, bounded HTTP client.
  *
  * Enforces:
  *  - Scheme & port allowlisting (http/https, ports 80/443 by default)

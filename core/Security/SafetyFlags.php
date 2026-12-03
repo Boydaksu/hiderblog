@@ -9,10 +9,11 @@ use Core\Enums\HttpStatus;
 use Core\Response;
 
 /**
- * Centralized ST95 fail-closed safety gate registry.
+ * Centralized fail-closed safety gate registry.
  *
- * Every high-risk surface disabled during R00 stabilization defaults to FALSE
- * unless explicitly re-enabled after its owning security phase completes.
+ * Every high-risk surface defaults to FALSE and is turned on only by an explicit
+ * config.php value. `owner_phase` / `requirements` are legacy tracking ids kept in
+ * the JSON error payload for compatibility.
  */
 final class SafetyFlags
 {
@@ -81,22 +82,20 @@ final class SafetyFlags
     {
         $defs = self::definitions();
         $meta = $defs[$flag] ?? [
-            'label' => $flag,
+            'label' => $flag . ' kapalı.',
             'owner_phase' => 'R01.01',
             'requirements' => ['SEC-01'],
             'http_status' => HttpStatus::SERVICE_UNAVAILABLE,
-            're_enable_condition' => 'İlgili güvenlik kontrolü tamamlanana kadar kapalıdır.',
+            're_enable_condition' => '',
         ];
 
         $prefix = $contextMessage !== '' ? rtrim($contextMessage) . ' ' : '';
-        $message = sprintf(
-            '%s[Güvenlik Kısıtı / %s] %s Yeniden açma koşulu: %s (%s).',
-            $prefix,
-            $meta['owner_phase'],
+        $message = $prefix . implode(' ', array_filter([
+            '[Güvenlik Kısıtı]',
             $meta['label'],
             $meta['re_enable_condition'],
-            implode(', ', $meta['requirements']),
-        );
+            sprintf('Açmak için config.php içinde %s => true.', $flag),
+        ], static fn(string $part): bool => $part !== ''));
 
         return new SafetyDisabledException(
             message: $message,
@@ -170,33 +169,33 @@ final class SafetyFlags
     {
         return [
             self::CACHE_PUBLIC_MIRROR => [
-                'label' => 'public/cache/pages statik HTML aynası PHP yetki/kilitleme katmanını baypas edebildiği için devre dışı bırakıldı.',
+                'label' => 'Statik HTML aynası (public/cache/pages) kapalı: sayfalar web sunucusundan doğrudan verilirse yetki ve içerik kilidi kontrolleri atlanabilir.',
                 'owner_phase' => 'R01.08',
                 'requirements' => ['SEC-13', 'PERF-05'],
                 'http_status' => HttpStatus::SERVICE_UNAVAILABLE,
-                're_enable_condition' => 'Cache key partitioning (device/session/paywall) ve Apache/LiteSpeed public mirror doğrulaması tamamlandığında açılır',
+                're_enable_condition' => 'Yalnızca kilitli/özel içerik yoksa ve sunucu kuralları doğrulandıysa açın.',
                 'surfaces' => [
                     'core/Cache.php::storePage',
                     'public/.htaccess',
                 ],
             ],
             self::ALLOW_UNSIGNED_UPDATES => [
-                'label' => 'İmzasız tek tık çekirdek güncellemesi (Ed25519 imza doğrulaması yokken) güvenlik nedeniyle devre dışı bırakıldı.',
+                'label' => 'İmzasız tek tık çekirdek güncellemesi kapalı (paketlerin imzası doğrulanmıyor).',
                 'owner_phase' => 'R02.04',
                 'requirements' => ['SEC-08'],
                 'http_status' => HttpStatus::SERVICE_UNAVAILABLE,
-                're_enable_condition' => 'Ed25519 manifest imza doğrulaması ve zorunlu SHA-256 doğrulaması uygulandığında açılır',
+                're_enable_condition' => 'Güncellemeyi yeni ZIP + migrate.php ile yapın (deploy/CANLIYA-CIKIS.md).',
                 'surfaces' => [
                     'core/Updater.php::performUpdate',
                     'core/Controllers/Admin/UpdaterAdminController.php::apply',
                 ],
             ],
             self::ALLOW_LOCKED_PRIVATE_EXPORTS => [
-                'label' => 'Korumalı/kilitli içerikler için önbellekli Markdown ve doğrulanmamış API kilit atlatma çıktıları geçici olarak kapatıldı.',
+                'label' => 'Kilitli içerikler için önbellekli Markdown ve API çıktısı kapalı.',
                 'owner_phase' => 'R01.03',
                 'requirements' => ['SEC-03', 'SEC-11', 'SEC-13'],
                 'http_status' => HttpStatus::FORBIDDEN,
-                're_enable_condition' => 'Tek ContentAccessPolicy (HTML, Markdown, Feed, API ortak) ve Cache-Control: private/no-store zorunluluğu tamamlandığında açılır',
+                're_enable_condition' => 'Erişim kararları tüm çıktılarda ContentAccessPolicy ile veriliyor; gerekiyorsa açabilirsiniz.',
                 'surfaces' => [
                     'core/Controllers/FrontController.php::single',
                     'core/Controllers/SeoController.php::postMarkdown',
@@ -207,21 +206,21 @@ final class SafetyFlags
                 ],
             ],
             self::ALLOW_RAW_HTML_PREVIEW => [
-                'label' => 'Sunucu tarafı HTML allowlist temizleyicisi eklenene kadar ham HTML canlı önizlemesi devre dışı bırakıldı.',
+                'label' => 'Ham HTML canlı önizlemesi kapalı.',
                 'owner_phase' => 'R01.01',
                 'requirements' => ['SEC-01'],
                 'http_status' => HttpStatus::FORBIDDEN,
-                're_enable_condition' => 'HTML allowlist sanitizer tüm public/admin/preview hatlarına uygulandığında (safety.allow_raw_html_preview=true) açılır',
+                're_enable_condition' => 'Önizleme de HtmlSanitizer\'dan geçer; gerekiyorsa açabilirsiniz.',
                 'surfaces' => [
                     'core/Controllers/Admin/PostController.php::preview',
                 ],
             ],
             self::ALLOW_OUTBOUND_HTTP => [
-                'label' => 'Merkezi SSRF korumalı SafeHttpClient eklenene kadar doğrudan dış HTTP istekleri geçici olarak kapatıldı.',
+                'label' => 'Dış HTTP istekleri (bağlantı taraması, uzak medya, sürüm kontrolü) kapalı.',
                 'owner_phase' => 'R01.04',
                 'requirements' => ['SEC-04'],
                 'http_status' => HttpStatus::SERVICE_UNAVAILABLE,
-                're_enable_condition' => 'DNS pinning, özel IP/link-local/metadata bloklama ve yönlendirme doğrulamalı SafeHttpClient devreye alındığında açılır',
+                're_enable_condition' => 'İstekler SafeHttpClient ile yapılır ve özel ağlara gidemez; gerekiyorsa açın.',
                 'surfaces' => [
                     'core/Seo/BrokenLinkChecker.php::probeUrl',
                     'core/Controllers/Admin/SeoAdminController.php::scanBrokenLinks',
@@ -238,11 +237,11 @@ final class SafetyFlags
                 ],
             ],
             self::ALLOW_UNVERIFIED_PLUGINS => [
-                'label' => 'Eklenti izin sınırı ve güvenli yaşam döngüsü uygulanana kadar üçüncü parti eklenti çalıştırma (Safe Mode) kapatıldı.',
+                'label' => 'Üçüncü parti eklenti çalıştırma kapalı (eklentiler sitenin kendi PHP süreci içinde çalışır).',
                 'owner_phase' => 'R01.07',
                 'requirements' => ['SEC-15'],
                 'http_status' => HttpStatus::FORBIDDEN,
-                're_enable_condition' => 'Eklenti yetki bildirimi, dosya bütünlüğü ve güvenli mod yaşam döngüsü tamamlandığında açılır',
+                're_enable_condition' => 'Yalnızca kodunu incelediğiniz eklentiler için açın.',
                 'surfaces' => [
                     'core/PluginManager.php::bootPlugins',
                     'core/PluginManager.php::activate',
@@ -250,11 +249,11 @@ final class SafetyFlags
                 ],
             ],
             self::ALLOW_OUTBOUND_DISPATCHES => [
-                'label' => 'Otomatik dış bildirimler (Webhook, IndexNow, toplu/test e-posta gönderimi) güvenli istemci ve kuyruk politikası gelene kadar duraklatıldı.',
+                'label' => 'Dış bildirimler kapalı: e-posta, webhook ve IndexNow gönderilmez.',
                 'owner_phase' => 'R02.01',
                 'requirements' => ['SEC-12', 'PUB-05'],
                 'http_status' => HttpStatus::SERVICE_UNAVAILABLE,
-                're_enable_condition' => 'SafeHttpClient ve güvenli kuyruk teslimat politikası (imzalı webhook + güvenli SMTP/API) doğrulandığında açılır',
+                're_enable_condition' => 'Canlı sitede gönderim ayarlarını yaptıktan sonra açın.',
                 'surfaces' => [
                     'modules/webhooks/WebhookDispatcher.php::flushQueue',
                     'modules/webhooks/WebhookDispatcher.php::sendTest',

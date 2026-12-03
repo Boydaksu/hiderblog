@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Clean Production Release ZIP Builder (ST95 R00.01 / SEC-05).
+ * Clean Production Release ZIP Builder.
  *
  * Builds an installable production ZIP strictly from build/release-allowlist.json,
  * excluding config.php, SQLite databases, live sessions, caches, logs, uploads,

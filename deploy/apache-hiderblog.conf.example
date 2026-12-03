@@ -1,5 +1,5 @@
 # ==============================================================================
-# HiderBlog Apache 2.4 / LiteSpeed VirtualHost Example (ST95 R01.06 / SEC-06, SEC-10)
+# HiderBlog Apache 2.4 / LiteSpeed VirtualHost Example
 # Point DocumentRoot exclusively to /var/www/hiderblog/public.
 # ==============================================================================
 

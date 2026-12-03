@@ -9,7 +9,7 @@ use Throwable;
 
 /**
  * Exception thrown by SafeHttpClient when a request violates SSRF, TLS, DNS,
- * redirect, size-budget, or transport policies (SEC-04).
+ * redirect, size-budget, or transport policies.
  */
 final class SafeHttpException extends RuntimeException
 {

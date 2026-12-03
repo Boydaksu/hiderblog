@@ -46,7 +46,7 @@ declare(strict_types=1);
 </div>
 </section>
 
-<?php if ($safetyLocked): ?><div class="alert alert-warn"><span><strong>Güvenlik Kısıtı (R00.03):</strong> İmzasız tek tık çekirdek güncellemesi (<code>R02.04 / SEC-08</code> Ed25519 imza doğrulaması eklenene kadar) ve dış ağ sürüm kontrolü (<code>R02.01 / SEC-12</code>) geçici olarak kapalıdır. Geçmiş ve depo ayarları korunmaktadır.</span></div><?php endif ?>
+<?php if ($safetyLocked): ?><div class="alert alert-warn"><span><strong>Güvenlik kısıtı:</strong> imzasız tek tık çekirdek güncellemesi ve dış ağdan sürüm kontrolü kapalıdır; güncellemeyi yeni ZIP ve <code>migrate.php</code> ile yapın. Geçmiş ve depo ayarları korunmaktadır.</span></div><?php endif ?>
 
 <section class="card stack-md">
 <div class="card-header">

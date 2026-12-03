@@ -1,5 +1,5 @@
 # ==============================================================================
-# HiderBlog Uploads Security Rules (ST95 R01.06 / SEC-06)
+# HiderBlog Uploads Security Rules
 # Explicitly disables script execution (PHP, CGI, SSI, Python, Perl) inside uploads/.
 # ==============================================================================
 

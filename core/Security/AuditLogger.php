@@ -14,7 +14,7 @@ use JsonException;
 use Throwable;
 
 /**
- * Enterprise Audit Log service (`v3.0 Faz 10.4` + ST95 R01.07 `DATA-09`).
+ * Enterprise Audit Log service.
  *
  * Security & Integrity Model:
  *  - Enforce application-level append-only behavior: exposes INSERT (`record`) and retention pruning (`purgeExpired`) only; no update API exists.
@@ -27,7 +27,7 @@ final class AuditLogger
 
     public const int DEFAULT_RETENTION_DAYS = 90;
 
-    /** Canonical critical event catalog tracked for DATA-09 audit coverage. */
+    /** Canonical critical event catalog that must always be audited. */
     public const array COVERAGE_CATALOG = [
         'auth.login',
         'auth.login_2fa',
@@ -110,7 +110,7 @@ final class AuditLogger
     }
 
     /**
-     * Explicit append-only & non-WORM security boundary metadata (DATA-09).
+     * Explicit append-only & non-WORM security boundary metadata.
      *
      * @return array{
      *     append_only_policy: bool,
@@ -192,7 +192,7 @@ final class AuditLogger
         try {
             $this->db->insert('audit_logs', $rowPayload);
         } catch (Throwable) {
-            // Legacy fallback when pre-R01.07 SQLite/MySQL schema lacks correlation_id column yet
+            // Legacy fallback when older SQLite/MySQL schema lacks correlation_id column yet
             try {
                 $fallbackDetails = $safeDetails;
                 $fallbackDetails['_correlation_id'] = $corr;

@@ -19,7 +19,7 @@ $assert = static function (string $name, bool $cond, string $detail = '') use (&
 };
 
 // Satır içi stil üst sınırı: yalnızca azalabilir. Bir stili kaldırdığında bu sayıyı da düşür.
-$inlineStyleCeiling = 120;
+$inlineStyleCeiling = 84;
 
 $views = [];
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($repoRoot . '/core/Admin/views', FilesystemIterator::SKIP_DOTS)) as $file) {

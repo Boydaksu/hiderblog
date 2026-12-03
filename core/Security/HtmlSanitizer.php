@@ -11,15 +11,14 @@ use DOMText;
 use DOMComment;
 
 /**
- * Robust Zero-Dependency Server-Side HTML Allowlist Sanitizer (ST95 SEC-01).
+ * Robust Zero-Dependency Server-Side HTML Allowlist Sanitizer.
  *
  * Implements a strict HTML5 semantic allowlist sanitizer compliant with WHATWG
  * HTML5 parsing specifications via PHP 8.4's \Dom\HTMLDocument (with \DOMDocument fallback).
  *
  * Provenance:
  *  - Component: HiderBlog Core Security HTML Allowlist Sanitizer
- *  - Specification: ST95 Architecture Contract / SEC-01 / OWASP XSS Filter Evasion Guidelines
- *  - Version: 1.0.0 (ST95 R01.01)
+ *  - Specification: OWASP XSS Filter Evasion Guidelines
  *  - License: Proprietary / HiderBlog Core
  */
 final class HtmlSanitizer

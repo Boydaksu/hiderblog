@@ -398,7 +398,7 @@ final class ContentLocker
             return ['ok' => false, 'error' => 'Spam koruması tetiklendi.', 'error_code' => 'spam'];
         }
 
-        // SEC-14: Form token is strictly mandatory; missing, null, or empty tokens are rejected fail-closed
+        // Form token is strictly mandatory; missing, null, or empty tokens are rejected fail-closed
         if ($formToken === null || trim($formToken) === '') {
             return ['ok' => false, 'error' => 'Güvenlik doğrulaması başarısız (güvenlik belirteci eksik).', 'error_code' => 'missing_token'];
         }
@@ -427,7 +427,7 @@ final class ContentLocker
             return ['ok' => false, 'error' => 'Geçerli bir e-posta adresi girin.', 'error_code' => 'invalid_email'];
         }
 
-        // SEC-14: Separate lead acquisition from marketing newsletter consent.
+        // Separate lead acquisition from marketing newsletter consent.
         // If user gave explicit consent, status is 'active'; if not, status is 'pending' (lead only).
         // Newsletter campaigns only target active subscribers, while isActiveSubscriberToken permits both.
         $existing = $this->db->table('newsletter_subscribers')

@@ -18,7 +18,7 @@ declare(strict_types=1);
 <div class="stack-sm" style="flex:1;min-width:210px">
 <div class="field">
 <label>Manuel Kurulum Anahtarı (Base32)</label>
-<code style="word-break:break-all;padding:.45rem .6rem"><?= $e($secret) ?></code>
+<code class="break-anywhere"><?= $e($secret) ?></code>
 </div>
 <form method="post" action="<?= $e($baseUrl . '/2fa/enable') ?>" class="stack-sm">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">

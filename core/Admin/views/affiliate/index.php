@@ -78,15 +78,15 @@ declare(strict_types=1);
 <section class="card stack-md">
 <div class="card-header">
 <h2 class="card-title">Affiliate Linkleri (<?= $listing['total'] ?>)</h2>
-<div class="row-actions" style="flex-wrap:wrap">
+<div class="row-actions wrap">
 <a href="<?= $e($baseUrl . '/export') ?>" class="btn btn-ghost btn-sm">CSV İndir</a>
 <form method="post" action="<?= $e($baseUrl . '/check-health') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 <button type="submit" class="btn btn-ghost btn-sm"><?= $healthRunning ? 'Taramaya Devam Et' : 'Kırık Hedefleri Tara' ?></button>
 </form>
 <form method="get" action="<?= $e($baseUrl) ?>" class="row-actions">
-<input type="search" name="q" value="<?= $e($search) ?>" placeholder="Slug veya hedef URL ara..." style="width:210px;padding:.35rem .6rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg)">
-<select name="sort" aria-label="Sıralama" style="padding:.35rem .6rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg)">
+<input class="input-sm" type="search" name="q" value="<?= $e($search) ?>" placeholder="Slug veya hedef URL ara..." style="width:210px">
+<select class="input-sm" name="sort" aria-label="Sıralama">
 <option value="clicks"<?= $e($sort === 'clicks' ? ' selected' : '') ?>>En Çok Tıklanan</option>
 <option value="newest"<?= $e($sort === 'newest' ? ' selected' : '') ?>>En Yeni</option>
 <option value="slug"<?= $e($sort === 'slug' ? ' selected' : '') ?>>Alfabetik (Slug)</option>

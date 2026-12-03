@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Core\Content;
 
 /**
- * Encapsulates the resolved access level, cache scope, and decision rationale (SEC-03).
+ * Encapsulates the resolved access level, cache scope, and decision rationale.
  */
 final class ContentAccessDecision
 {

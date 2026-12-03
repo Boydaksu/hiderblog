@@ -244,7 +244,7 @@ final class App
             $this->registerErrorHandling();
         }
 
-        // Fail-closed master key check in installed production environments (SEC-12)
+        // Fail-closed master key check in installed production environments
         /** @var SecretVault $vault */
         $vault = $this->make(SecretVault::class);
         $vault->assertProductionReady();

@@ -729,7 +729,7 @@ final class Cron
     // ========================================================================
 
     /**
-     * Computes explicit scheduler health & zero-traffic SLA warnings (PERF-01).
+     * Computes explicit scheduler health & zero-traffic SLA warnings.
      *
      * @return array{
      *     status: string,

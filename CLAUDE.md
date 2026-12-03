@@ -73,7 +73,7 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Dış HTTP isteği yalnızca `SafeHttpClient` ile. Riskli özellikler `SafetyFlags` ile kapalı başlar.
 - E-posta yalnızca `TransactionalMailer` ile; `safety.allow_outbound_dispatches` kapalıyken hiçbir e-posta gitmez. Durum `TransactionalMailer::deliveryStatus()` ile okunur (doctor + panel uyarısı buna bakar).
 - Commit öncesi `php tools/test_runner.php` yeşil olmalı. Commit mesajları Türkçe, kısa.
-- Kod yorumlarındaki `ST95`, `R01.xx`, `SEC-xx` etiketleri eski bir sürecin izleridir; dosyaya dokunurken sadeleştirilebilir.
+- Eski süreç etiketleri (`ST95`, `SEC-xx`) koddan temizlendi; yenisini ekleme. `rXX_YY` test adları ve `--only=r01.01` anahtarları ile SafetyFlags JSON'undaki `owner_phase`/`requirements` (geriye uyum) kalıyor.
 
 ## Admin
 - Yeni ya da değiştirilen admin ekranları şablonla yazılır: `$this->view->page($başlık, 'klasör/ad', $veri, $user, ['activeNav' => …])`, şablon `core/Admin/views/klasör/ad.php` (`$e` kaçış, `$view->template('partials/date', …)`).

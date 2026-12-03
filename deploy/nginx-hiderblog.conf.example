@@ -1,5 +1,5 @@
 # ==============================================================================
-# HiderBlog Nginx Production Configuration Example (ST95 R01.06 / SEC-06, SEC-10)
+# HiderBlog Nginx Production Configuration Example
 # Point root exclusively to /path/to/hiderblog/public (or cPanel sibling layout).
 # ==============================================================================
 

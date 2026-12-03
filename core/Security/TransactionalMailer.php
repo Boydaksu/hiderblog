@@ -12,7 +12,7 @@ use Throwable;
 
 /**
  * Lightweight zero-dependency Transactional Mailer in Core for security/recovery
- * notifications without coupling Core to optional modules (SEC-09).
+ * notifications without coupling Core to optional modules.
  * When configured, automatically delegates live delivery to the active SMTP/Resend/SES transport.
  */
 final class TransactionalMailer

@@ -270,7 +270,7 @@ final class BackupManager
     }
 
     /**
-     * Creates an AEAD-encrypted backup envelope (.hbenc) protected by SecretVault (SEC-12).
+     * Creates an AEAD-encrypted backup envelope (.hbenc) protected by SecretVault.
      *
      * @return array{encrypted_path: string, bytes: int, source_info: BackupInfo}
      */

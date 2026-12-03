@@ -21,10 +21,10 @@ declare(strict_types=1);
 <?php if ($problems !== []): ?><span class="badge badge-err">Sorun var</span><?php elseif ($pendingCount > 0): ?><span class="badge badge-warn"><?= $pendingCount ?> bekleyen</span><?php else: ?><span class="badge badge-ok">Güncel</span><?php endif ?>
 </div>
 <?php foreach ($problems as $p): ?><div class="alert alert-err" role="alert"><?= $e($p) ?></div><?php endforeach ?>
-<dl class="stack-sm" style="margin:0;font-size:.9rem">
-<div><dt class="text-muted">Uygulanmış</dt><dd style="margin:0"><code><?= $e($applied) ?></code></dd></div>
-<div><dt class="text-muted">Bekleyen</dt><dd style="margin:0"><code><?= $e($pending) ?></code></dd></div>
+<dl class="stack-sm m-0 text-sm">
+<div><dt class="text-muted">Uygulanmış</dt><dd class="m-0"><code><?= $e($applied) ?></code></dd></div>
+<div><dt class="text-muted">Bekleyen</dt><dd class="m-0"><code><?= $e($pending) ?></code></dd></div>
 </dl>
-<p style="margin:0;color:var(--fg-muted);font-size:.85rem">Yeni sürüm yükledikten sonra çalıştırın. Site güncelleme süresince bakım moduna alınır ve önce veritabanı yedeği oluşturulur. CLI karşılığı: <code>php migrate.php</code></p>
+<p class="hint">Yeni sürüm yükledikten sonra çalıştırın. Site güncelleme süresince bakım moduna alınır ve önce veritabanı yedeği oluşturulur. CLI karşılığı: <code>php migrate.php</code></p>
 <?php if ($canMigrate): ?><form method="post" action="<?= $e($baseUrl . '/migrate') ?>"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button type="submit" class="btn btn-primary">Yedek al ve güncelle</button></form><?php endif ?>
 </section>

@@ -21,7 +21,7 @@ declare(strict_types=1);
  */
 ?>
 <?= $stepupBanner ?? '' ?>
-<?php if ($newToken !== ''): ?><div class="alert alert-ok alert-stack" role="alert"><strong>Yeni Bearer Token Oluşturuldu (Yalnızca Bir Kez Gösterilir — Güvenle Kopyalayın!):</strong><pre style="margin:0;padding:.6rem .8rem;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-size:.86rem;user-select:all"><code><?= $e($newToken) ?></code></pre></div><?php endif ?>
+<?php if ($newToken !== ''): ?><div class="alert alert-ok alert-stack" role="alert"><strong>Yeni Bearer Token Oluşturuldu (Yalnızca Bir Kez Gösterilir — Güvenle Kopyalayın!):</strong><pre class="code-block"><code><?= $e($newToken) ?></code></pre></div><?php endif ?>
 <section class="stats-grid">
 <div class="stat-card">
 <span class="stat-label">API Durumu</span>
@@ -103,6 +103,6 @@ declare(strict_types=1);
 
 <section class="card stack-md">
 <div class="card-header"><h2 class="card-title">Hızlı Uç Nokta Referansı (<code>/api/v1/</code>)</h2></div>
-<pre style="margin:0;padding:.85rem;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-size:.82rem;overflow-x:auto"><code><?= $e($curlExample) ?></code></pre>
+<pre class="code-block"><code><?= $e($curlExample) ?></code></pre>
 <div class="sub-path"><code>GET /api/v1/health</code> &bull; <code>GET /api/v1/posts</code> &bull; <code>GET /api/v1/posts/by-slug/{lang}/{slug}</code> &bull; <code>POST/PUT/DELETE /api/v1/posts</code> &bull; <code>GET/POST /api/v1/taxonomies</code> &bull; <code>GET/POST /api/v1/posts/{id}/comments</code> &bull; <code>GET /api/v1/stats</code></div>
 </section>

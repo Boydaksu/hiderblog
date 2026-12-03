@@ -9,7 +9,7 @@ use RuntimeException;
 
 /**
  * Thrown when a temporarily restricted high-risk capability is invoked while
- * its ST95 stabilization safety gate is fail-closed.
+ * its safety gate is fail-closed.
  */
 final class SafetyDisabledException extends RuntimeException
 {

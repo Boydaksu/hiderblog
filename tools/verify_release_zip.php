@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Release ZIP Verifier (ST95 R00.01 / SEC-05).
+ * Release ZIP Verifier.
  *
  * Unpacks a built release ZIP into an isolated temporary directory and verifies:
  *  1. Strict allowlist / exclude-pattern compliance (zero runtime/secret/dev files)

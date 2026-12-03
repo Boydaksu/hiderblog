@@ -163,7 +163,7 @@ final class SeoController
             return $this->seo->handleFallback($request);
         }
 
-        // SEC-03: Unified ContentAccessPolicy evaluation across all Markdown endpoints
+        // Unified ContentAccessPolicy evaluation across all Markdown endpoints
         $policy = $this->accessPolicy ?? ($this->app?->has(ContentAccessPolicy::class) ? $this->app->make(ContentAccessPolicy::class) : null);
         $decision = $policy?->resolve(null, $post, ContentRepresentation::MARKDOWN, [
             'request' => $request,
@@ -191,7 +191,7 @@ final class SeoController
         $mdRes = Response::markdown($markdownContent)
             ->withHeader('Vary', 'Accept');
 
-        // SEC-03: Any locked or personalized markdown response MUST NOT be cached publicly or in LiteSpeed
+        // Any locked or personalized markdown response MUST NOT be cached publicly or in LiteSpeed
         if ($this->locker->isPostLocked($post) || ($decision !== null && $decision->cacheScope->isPrivateNoStore())) {
             return $mdRes->withNoCache();
         }

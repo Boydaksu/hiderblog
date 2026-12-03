@@ -36,7 +36,7 @@ $statusLabels = [
 </div>
 </div>
 
-<p class="help" style="margin:0">Yazı veya sayfaların içine <code>:::contact-form</code> ya da <code>[contact-form]</code> ekleyerek ön yüz iletişim formunu gömebilirsiniz.</p>
+<p class="help m-0">Yazı veya sayfaların içine <code>:::contact-form</code> ya da <code>[contact-form]</code> ekleyerek ön yüz iletişim formunu gömebilirsiniz.</p>
 
 <form method="get" action="<?= $e($baseUrl) ?>" class="filter-bar" role="search">
 <?php if ($activeStatus !== ''): ?><input type="hidden" name="status" value="<?= $e($activeStatus) ?>"><?php endif; ?>
@@ -73,7 +73,7 @@ $meta = $statusLabels[$st] ?? ['label' => $st, 'badge' => 'badge-neutral'];
 <div class="row-actions">
 <form method="post" action="<?= $e($baseUrl . '/' . $id . '/status') ?>" class="inline-form">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-<select name="status" aria-label="Durum değiştir" style="width:auto;padding:.25rem .45rem;font-size:.82rem">
+<select class="input-sm" name="status" aria-label="Durum değiştir">
 <?php foreach ($statusLabels as $key => $info): ?>
 <option value="<?= $e($key) ?>"<?= $st === $key ? ' selected' : '' ?>><?= $e($info['label']) ?></option>
 <?php endforeach; ?>

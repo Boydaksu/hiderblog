@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Generates and verifies build/asset-manifest.json and build/sbom.json (ST95 R00.02 / PUB-01).
+ * Generates and verifies build/asset-manifest.json and build/sbom.json.
  *
  * Usage:
  *   php tools/generate_sbom_and_assets.php [--verify] [--json]
@@ -46,7 +46,7 @@ $assetManifest = [
     'schema_version' => 1,
     'generated_at_utc' => gmdate('c'),
     'generator' => 'tools/generate_sbom_and_assets.php',
-    'budgets_baseline_note' => 'Numerical budgets defined in ADR-0002 from R00.02 baseline measurements.',
+    'budgets_baseline_note' => 'Numerical budgets defined in ADR-0002 from the baseline measurements.',
     'assets' => $assets,
 ];
 

@@ -87,7 +87,7 @@ declare(strict_types=1);
 </div>
 </div>
 
-<hr style="border:none;border-top:1px solid var(--border);margin:.25rem 0">
+<hr>
 
 <form method="post" action="<?= $e($baseUrl . '/test') ?>" class="stack-sm">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -100,7 +100,7 @@ declare(strict_types=1);
 </div>
 </form>
 
-<hr style="border:none;border-top:1px solid var(--border);margin:.25rem 0">
+<hr>
 
 <form method="post" action="<?= $e($baseUrl . '/subscribers') ?>" class="stack-sm">
 <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">

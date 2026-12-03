@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Unified ST95 Test Runner (R00.02 / PUB-01).
+ * Unified Test Runner.
  *
  * Runs:
  *  1. Full PHP syntax lint across all repository PHP files
@@ -182,7 +182,7 @@ if ($only === 'all' || $only === 'r00.03') {
     ];
 }
 
-// 5. R01.01 Content Sanitization & Output Escaping Suite (SEC-01)
+// 5. R01.01 Content Sanitization & Output Escaping Suite
 if ($only === 'all' || $only === 'r01.01') {
     $r11 = $runProcess([PHP_BINARY, 'tests/r01_01_acceptance_test.php']);
     $r11Json = json_decode($r11['stdout'], true);
@@ -198,7 +198,7 @@ if ($only === 'all' || $only === 'r01.01') {
     ];
 }
 
-// 6. R01.02 Centralized Authorization & Publication Workflow Suite (SEC-02)
+// 6. R01.02 Centralized Authorization & Publication Workflow Suite
 if ($only === 'all' || $only === 'r01.02') {
     $r12 = $runProcess([PHP_BINARY, 'tests/r01_02_acceptance_test.php']);
     $r12Json = json_decode($r12['stdout'], true);
@@ -214,7 +214,7 @@ if ($only === 'all' || $only === 'r01.02') {
     ];
 }
 
-// 7. R01.03 Single Content Access Policy & Cache Boundaries Suite (SEC-03, SEC-14)
+// 7. R01.03 Single Content Access Policy & Cache Boundaries Suite
 if ($only === 'all' || $only === 'r01.03') {
     $r13 = $runProcess([PHP_BINARY, 'tests/r01_03_acceptance_test.php']);
     $r13Json = json_decode($r13['stdout'], true);
@@ -230,7 +230,7 @@ if ($only === 'all' || $only === 'r01.03') {
     ];
 }
 
-// 8. R01.04 Safe Outbound HTTP Client & SSRF Protection Suite (SEC-04)
+// 8. R01.04 Safe Outbound HTTP Client & SSRF Protection Suite
 if ($only === 'all' || $only === 'r01.04') {
     $r14 = $runProcess([PHP_BINARY, 'tests/r01_04_acceptance_test.php']);
     $r14Json = json_decode($r14['stdout'], true);
@@ -246,7 +246,7 @@ if ($only === 'all' || $only === 'r01.04') {
     ];
 }
 
-// 9. R01.05 Session, 2FA, Recovery & SecretVault Suite (SEC-09, SEC-12)
+// 9. R01.05 Session, 2FA, Recovery & SecretVault Suite
 if ($only === 'all' || $only === 'r01.05') {
     $r15 = $runProcess([PHP_BINARY, 'tests/r01_05_acceptance_test.php']);
     $r15Json = json_decode($r15['stdout'], true);
@@ -262,7 +262,7 @@ if ($only === 'all' || $only === 'r01.05') {
     ];
 }
 
-// 10. R01.06 Public Root, Installer Hardening & Security Headers/CSP Suite (SEC-06, SEC-10)
+// 10. R01.06 Public Root, Installer Hardening & Security Headers/CSP Suite
 if ($only === 'all' || $only === 'r01.06') {
     $r16 = $runProcess([PHP_BINARY, 'tests/r01_06_acceptance_test.php']);
     $r16Json = json_decode($r16['stdout'], true);
@@ -278,7 +278,7 @@ if ($only === 'all' || $only === 'r01.06') {
     ];
 }
 
-// 11. R01.07 Panic Shield & Audit Security Suite (SEC-15, DATA-09)
+// 11. R01.07 Panic Shield & Audit Security Suite
 if ($only === 'all' || $only === 'r01.07') {
     $r17 = $runProcess([PHP_BINARY, 'tests/r01_07_acceptance_test.php']);
     $r17Json = json_decode($r17['stdout'], true);
@@ -294,7 +294,7 @@ if ($only === 'all' || $only === 'r01.07') {
     ];
 }
 
-// 12. R01.08 Static Cache & Cron P0 Security Suite (SEC-07, PERF-01)
+// 12. R01.08 Static Cache & Cron P0 Security Suite
 if ($only === 'all' || $only === 'r01.08') {
     $r18 = $runProcess([PHP_BINARY, 'tests/r01_08_acceptance_test.php']);
     $r18Json = json_decode($r18['stdout'], true);

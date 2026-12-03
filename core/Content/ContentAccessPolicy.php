@@ -15,7 +15,7 @@ use Core\Security\AuthorizationPolicy;
 use Core\Security\SafetyFlags;
 
 /**
- * Unified Content Access Policy across all representations (SEC-03, SEC-14):
+ * Unified Content Access Policy across all representations:
  *  - HTML (front presentation & gate cards)
  *  - Markdown (AI bot endpoints & Accept: text/markdown)
  *  - RSS / JSON Feeds (public feed summaries)

@@ -32,7 +32,7 @@ $dateTemplate = static fn(string $raw): string => $raw === ''
 <th>Rol</th>
 <th>2FA</th>
 <th>Son Giriş</th>
-<th style="text-align:right">İşlemler</th>
+<th class="text-right">İşlemler</th>
 </tr>
 </thead>
 <tbody>
@@ -65,7 +65,7 @@ $dateTemplate = static fn(string $raw): string => $raw === ''
 <?php endif; ?>
 </td>
 <td data-label="Son Giriş"><?= $dateTemplate((string) ($u['last_login_at'] ?? '')) ?></td>
-<td data-label="İşlemler" style="text-align:right;white-space:nowrap">
+<td class="text-right nowrap" data-label="İşlemler">
 <a href="<?= $e($adminBase . '/users/' . $uid . '/edit') ?>" class="btn btn-ghost btn-sm">Düzenle</a>
 <?php if ($uid !== $currentUser->id): ?>
 <form method="post" action="<?= $e($adminBase . '/users/' . $uid . '/delete') ?>" style="display:inline" data-confirm="Bu kullanıcıyı silmek ve yazılarını hesabınıza aktarmak istediğinize emin misiniz?">

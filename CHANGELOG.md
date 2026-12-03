@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayımlanmamış
+
+- **Güvenlik kısıtı mesajları anlaşılır:** kapalı bir özellik kullanılınca çıkan mesaj artık eski iş numaraları yerine neyin kapalı olduğunu ve hangi `config.php` ayarıyla açılacağını söylüyor (ör. "Açmak için config.php içinde safety.allow_outbound_dispatches => true"). Eskimiş "… eklenene kadar kapalı" açıklamaları güncel durumla değiştirildi. JSON yanıtındaki `owner_phase`/`requirements` alanları geriye uyum için aynen duruyor.
+- `config.example.php` güvenlik ayarlarının yorumları Türkçe ve ne işe yaradıklarını anlatıyor; kod yorumlarındaki eski süreç etiketleri (`ST95`, `SEC-xx`) temizlendi.
+- Admin şablonlarında satır içi stil 120 → 84 (kod kutuları `code-block`, küçük giriş kutuları `input-sm`, `hr` ve hizalama sınıfları).
+
 ## 2.4.0 (2026-12-03)
 
 Admin paneli yenilemesi: telefonda kullanılabilir listeler, sade Türkçe ve tutarlı görünüm; kod tarafında admin HTML'i şablonlarda ve `App::boot()` bölündü.

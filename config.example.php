@@ -44,32 +44,32 @@ return [
         'public_mirror' => false, // Statik disk aynası kapalı: önbellek PHP CachePolicy üzerinden sunulur
     ],
     'safety' => [
-        'allow_unsigned_updates' => false,       // ST95 R00.03: re-enable in R02.04 (SEC-08) after Ed25519 manifest signing
-        'allow_locked_private_exports' => false, // ST95 R00.03: re-enable in R01.03 (SEC-03) after unified ContentAccessPolicy
-        'allow_raw_html_preview' => false,       // ST95 R01.01 (SEC-01): verified safe with HtmlSanitizer; set true to enable raw HTML admin preview
-        'allow_outbound_http' => false,          // ST95 R00.03: re-enable in R01.04 (SEC-04) after SafeHttpClient SSRF protection
-        'allow_unverified_plugins' => false,     // ST95 R01.07 (SEC-15): stays false (trusted-PHP model) until R07 signed plugin contract
+        'allow_unsigned_updates' => false,       // true: imzasız tek tık çekirdek güncellemesi (önerilmez)
+        'allow_locked_private_exports' => false, // true: kilitli içerikler için Markdown/API çıktısı
+        'allow_raw_html_preview' => false,       // true: panelde ham HTML önizlemesi (HtmlSanitizer'dan geçer)
+        'allow_outbound_http' => false,          // true: dış HTTP istekleri (bağlantı taraması, uzak medya); SafeHttpClient ile
+        'allow_unverified_plugins' => false,     // true: üçüncü parti eklentiler çalışır (sitenin PHP süreci içinde; yalnızca güvendiğiniz kod)
         'allow_outbound_dispatches' => false,    // true yapılmadıkça HİÇBİR e-posta gitmez (şifre sıfırlama, bülten, iletişim bildirimi); canlıda açın
     ],
     'security' => [
         'admin_path' => 'yonetim-x9k2',
         'app_key' => '',
-        'app_key_id' => 'k1',                   // ST95 R01.05 (SEC-12): active SecretVault master key ID
-        'previous_app_keys' => [],              // ST95 R01.05 (SEC-12): map of legacy ['k0' => '...'] keys during rotation
+        'app_key_id' => 'k1',                   // etkin ana anahtarın kimliği (anahtar değiştirirken artırın)
+        'previous_app_keys' => [],              // eski anahtarlar ['k0' => '...']: değiştirme sırasında eski şifreli verileri açmak için
         'trusted_proxies' => [],
-        'allowed_hosts' => [],                  // ST95 R01.06 (SEC-10): trusted Host allowlist (e.g. ['example.com', '*.example.com'])
+        'allowed_hosts' => [],                  // izin verilen alan adları, ör. ['example.com', '*.example.com']
         'force_https' => false,
-        'force_https_admin' => null,            // ST95 R01.06 (SEC-10): null enforces HTTPS for non-loopback production admin routes
-        'csp_mode' => 'enforce',                // ST95 R01.06 (SEC-10): 'enforce' | 'report-only' | 'off'
+        'force_https_admin' => null,            // null: canlıda panel her zaman HTTPS ister (localhost hariç)
+        'csp_mode' => 'enforce',                // 'enforce' | 'report-only' | 'off'
         'csp_report_uri' => '',
         'csp' => null,
         'x_frame_options' => 'SAMEORIGIN',
-        'hsts_enabled' => null,                 // ST95 R01.06 (SEC-10): null follows force_https; set bool explicitly
+        'hsts_enabled' => null,                 // null: force_https ile aynı; true/false ile ayrıca belirleyebilirsiniz
         'hsts_max_age' => 31536000,
-        'hsts_include_subdomains' => false,     // ST95 R01.06 (SEC-10): opt-in explicitly before adding includeSubDomains
-        'allow_private_outbound' => false,      // ST95 R01.04 (SEC-04): true allows admin-configured private network endpoints
-        'plugin_boot_timeout_ms' => 2000,       // ST95 R01.07 (SEC-15): slow/stalled plugin boot budget before Panic Shield quarantine
-        'audit_sink_path' => '',                // ST95 R01.07 (DATA-09): optional external append-only JSONL audit sink path
+        'hsts_include_subdomains' => false,     // true: tüm alt alan adları da HTTPS ise
+        'allow_private_outbound' => false,      // true: dış isteklerin özel ağ adreslerine gitmesine izin verir
+        'plugin_boot_timeout_ms' => 2000,       // bu süreyi aşan eklenti karantinaya alınır (ms)
+        'audit_sink_path' => '',                // isteğe bağlı: denetim kayıtlarının ayrıca yazılacağı JSONL dosyası
     ],
     'session' => [
         'name' => 'hb_session',

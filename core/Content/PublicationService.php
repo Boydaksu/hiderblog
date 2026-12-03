@@ -29,7 +29,7 @@ class PublicationException extends \RuntimeException
 }
 
 /**
- * Editorial Workflow & Publication State Machine Service (SEC-02).
+ * Editorial Workflow & Publication State Machine Service.
  * Contract: PublicationService::transition(actor, id, expectedVersion, target)
  */
 final class PublicationService

@@ -502,7 +502,7 @@ final class ContentRenderer
     }
 
     /**
-     * Sanitizes raw HTML using the centralized strict HTML5 allowlist sanitizer (ST95 SEC-01).
+     * Sanitizes raw HTML using the centralized strict HTML5 allowlist sanitizer.
      */
     public function sanitizeHtml(string $html): string
     {

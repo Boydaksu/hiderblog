@@ -6,7 +6,7 @@ Options -Indexes -MultiViews
 AddDefaultCharset UTF-8
 
 # ----------------------------------------------------------------------------
-# 1. Hassas Dosya ve Gizli Dizin Koruması (ST95 SEC-06)
+# 1. Hassas Dosya ve Gizli Dizin Koruması
 # ----------------------------------------------------------------------------
 <FilesMatch "(^\.|^(?:config(?:\.example)?|cron)\.php$|\.(?:sql|log|bak|env|ini|sh|dist|lock|hbenc|key|pem|sqlite|sqlite3|sqlite-wal|sqlite-shm|db|swp)$)">
     <IfModule mod_authz_core.c>
@@ -39,12 +39,12 @@ AddDefaultCharset UTF-8
     RewriteCond %{REQUEST_URI} !^/\.well-known/
     RewriteRule (^|/)\. - [F,L]
 
-    # Üst/özel dizinlere, eski statik public/cache aynasına veya uploads betiklerine erişimi kapat (SEC-06, SEC-07)
+    # Üst/özel dizinlere, eski statik public/cache aynasına veya uploads betiklerine erişimi kapat
     RewriteRule ^(?:core|storage|modules|plugins|themes|cache|build|tools|tests|deploy)(?:/|$) - [F,L,NC]
     RewriteRule ^(?:config(?:\.example)?\.php|cron\.php)$ - [F,L,NC]
     RewriteRule ^uploads/.*\.(?:php[0-9]?|pht|phtml|phps|phar|cgi|pl|py|rb|sh|asp|aspx|jsp|shtml|user\.ini)$ - [F,L,NC]
 
-    # Not (ST95 SEC-07): Apache/LiteSpeed disk-bypass static mirror varsayılan olarak kapalıdır;
+    # Not: Apache/LiteSpeed disk-bypass static mirror varsayılan olarak kapalıdır;
     # tüm sayfa önbelleği CachePolicy, Maintenance, Auth, Paywall ve SecurityHeadersPolicy denetimi için PHP üzerinden servis edilir.
 
     # Mevcut dosya veya dizin değilse Front Controller'a yönlendir

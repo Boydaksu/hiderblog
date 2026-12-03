@@ -597,7 +597,7 @@ PHP;
     $assert('admin_login_csrf_acquired', $adminCsrf !== '');
 
     $adminUpdatesPage = $httpCall('GET', '/yonetim-test/updates', [], null, $adminCookies);
-    $assert('admin_updates_page_200_with_banner', $adminUpdatesPage['status'] === 200 && str_contains($adminUpdatesPage['body'], 'R02.04'));
+    $assert('admin_updates_page_200_with_banner', $adminUpdatesPage['status'] === 200 && str_contains($adminUpdatesPage['body'], 'imzasız tek tık çekirdek güncellemesi'));
 
     // Extract fresh form CSRF from updates page just in case
     if (preg_match('/name="_csrf"\s+value="([^"]+)"/', $adminUpdatesPage['body'], $um) === 1) {
@@ -621,7 +621,7 @@ PHP;
         http_build_query(['_csrf' => $adminCsrf]),
         $adminCookies,
     );
-    $assert('admin_updater_apply_503_html', $adminApplyHtml['status'] === 503 && str_contains($adminApplyHtml['body'], 'R02.04'));
+    $assert('admin_updater_apply_503_html', $adminApplyHtml['status'] === 503 && str_contains($adminApplyHtml['body'], 'safety.allow_unsigned_updates'));
 
     $adminCheckJson = $httpCall(
         'POST',

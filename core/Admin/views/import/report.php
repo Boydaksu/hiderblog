@@ -26,7 +26,7 @@ declare(strict_types=1);
 </div>
 
 <?php if ($total === 0): ?>
-<p style="margin:0">Henüz WordPress'ten aktarılmış içerik yok.</p>
+<p class="m-0">Henüz WordPress'ten aktarılmış içerik yok.</p>
 <?php else: ?>
 <p style="margin:0;font-size:1.05rem">
 <?php if ($problemCount === 0): ?>

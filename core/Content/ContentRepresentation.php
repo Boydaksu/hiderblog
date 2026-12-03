@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Core\Content;
 
 /**
- * Representation formats evaluated by ContentAccessPolicy (SEC-03).
+ * Representation formats evaluated by ContentAccessPolicy.
  */
 enum ContentRepresentation: string
 {

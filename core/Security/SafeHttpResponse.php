@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Core\Security;
 
 /**
- * Bounded HTTP response returned by SafeHttpClient::request() (SEC-04).
+ * Bounded HTTP response returned by SafeHttpClient::request().
  */
 final readonly class SafeHttpResponse
 {

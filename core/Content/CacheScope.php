@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Core\Content;
 
 /**
- * Cache boundary scopes determined by ContentAccessPolicy (SEC-03).
+ * Cache boundary scopes determined by ContentAccessPolicy.
  */
 enum CacheScope: string
 {

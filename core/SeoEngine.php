@@ -478,7 +478,7 @@ final class SeoEngine
     }
 
     /**
-     * Formats a post/page as pure, noise-free Markdown for AI crawlers and LLM consumers (SEC-03).
+     * Formats a post/page as pure, noise-free Markdown for AI crawlers and LLM consumers.
      *
      * @param array<string, mixed> $post
      */
@@ -498,7 +498,7 @@ final class SeoEngine
             $bodyMd = $filteredBody;
         }
 
-        // SEC-03: Determine whether full content and TL;DR are accessible
+        // Determine whether full content and TL;DR are accessible
         $isLocked = ((int) ($post['is_locked'] ?? 0)) === 1;
         $canViewFull = $decision !== null ? $decision->hasAccess : !$isLocked;
 
@@ -522,7 +522,7 @@ final class SeoEngine
             '# ' . $title,
         ];
 
-        // SEC-03: TL;DR summary is strictly withheld for unauthorized locked representations
+        // TL;DR summary is strictly withheld for unauthorized locked representations
         $tldr = trim((string) ($post['tldr_summary'] ?? ''));
         if ($tldr !== '' && $canViewFull) {
             $lines[] = '';

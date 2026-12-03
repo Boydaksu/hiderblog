@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * CLI Secret & Runtime Artifact Scanner (ST95 R00.01 / SEC-05).
+ * CLI Secret & Runtime Artifact Scanner.
  *
  * Usage:
  *   php tools/secret_scan.php [--target=<dir_or_zip>] [--mode=source|release] [--json]

@@ -47,7 +47,7 @@ class AuthorizationException extends \RuntimeException
 }
 
 /**
- * Centralized Role-Based Access Control and Ownership Policy (SEC-02).
+ * Centralized Role-Based Access Control and Ownership Policy.
  * Contract: AuthorizationPolicy::decide(actor, action, resource, context) -> AuthorizationResult
  */
 final class AuthorizationPolicy
