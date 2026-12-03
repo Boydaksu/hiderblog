@@ -275,6 +275,8 @@ try {
         $a = '/' . $adminPath;
         $shots = array_merge($shots, $run([
             'admin-dashboard' => $a,
+            // Sidebar with the "Kitle" group open (mobile: drawer opened first).
+            'admin-nav' => $a . '/posts|#mobile-menu-btn|[aria-controls="rail-kitle"]',
             'admin-posts' => $a . '/posts',
             'admin-editor' => $a . '/posts/' . ($firstId ?? 1) . '/edit',
             'admin-media' => $a . '/media',

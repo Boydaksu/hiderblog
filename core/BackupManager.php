@@ -442,6 +442,19 @@ final class BackupManager
         return $items;
     }
 
+    /** Unix time of the newest backup file, or null when there is none (no archive is opened). */
+    public function latestBackupTime(): ?int
+    {
+        $latest = null;
+        foreach (glob($this->backupsDir . '/hiderblog-backup-*.zip*') ?: [] as $abs) {
+            if (preg_match(self::FILENAME_PATTERN, basename($abs)) === 1 && is_file($abs)) {
+                $latest = max($latest ?? 0, (int) filemtime($abs));
+            }
+        }
+
+        return $latest;
+    }
+
     /**
      * Resolves a backup filename safely inside storage/backups/, rejecting any traversal attempt.
      */

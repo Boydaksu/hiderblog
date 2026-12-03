@@ -11,7 +11,8 @@ declare(strict_types=1);
  * @var string $siteName
  * @var string $adminBase
  * @var string $csrfToken
- * @var string $navHtml
+ * @var list<array{id: string, label: string, icon: string, current: bool, items: list<array{label: string, href: string, section: string, active: bool, disabled: bool, badge: string}>}> $navGroups
+ * @var string $currentGroup label of the group the open page belongs to ('' if none)
  * @var list<string> $scripts versioned script URLs
  * @var string $themeInitScript
  * @var string $panicBannerHtml
@@ -37,34 +38,52 @@ use Core\App;
 </head>
 <body>
 <div class="admin-shell">
-<aside class="admin-sidebar" id="admin-sidebar" aria-label="Yönetim Menüsü">
-<div class="sidebar-brand">
-<a href="<?= $e($adminBase) ?>" class="brand-link">
+<aside class="admin-sidebar" id="admin-sidebar" aria-label="Yönetim menüsü">
+<a href="<?= $e($adminBase) ?>" class="rail-brand" title="<?= $e($siteName) ?> · Kontrol Paneli">
 <span class="brand-mark">H</span>
-<span><?= $e($siteName) ?></span>
+<span class="rail-brand-name"><?= $e($siteName) ?></span>
 </a>
+<nav class="rail-nav" aria-label="Bölümler">
+<?php foreach ($navGroups as $group): ?>
+<div class="rail-group<?= $group['current'] ? ' is-current' : '' ?>" data-rail-group>
+<button type="button" class="rail-btn" aria-expanded="false" aria-controls="rail-<?= $e($group['id']) ?>">
+<?= $view->template('partials/icon', ['name' => $group['icon']]) ?>
+<span class="rail-label"><?= $e($group['label']) ?></span>
+</button>
+<div class="rail-panel" id="rail-<?= $e($group['id']) ?>">
+<div class="rail-panel-title"><?= $e($group['label']) ?></div>
+<?php $lastSection = ''; ?>
+<?php foreach ($group['items'] as $item): ?>
+<?php if ($item['section'] !== '' && $item['section'] !== $lastSection): $lastSection = $item['section']; ?>
+<div class="nav-section"><?= $e($item['section']) ?></div>
+<?php endif ?>
+<a href="<?= $e($item['href']) ?>" class="nav-item<?= $item['active'] ? ' active' : '' ?><?= $item['disabled'] ? ' disabled' : '' ?>"<?= $item['active'] ? ' aria-current="page"' : '' ?>><span class="nav-label"><?= $e($item['label']) ?></span><?php if ($item['badge'] !== ''): ?><span class="badge badge-neutral"><?= $e($item['badge']) ?></span><?php endif ?></a>
+<?php endforeach ?>
 </div>
-<nav class="sidebar-nav"><?= $navHtml ?></nav>
-<div class="sidebar-footer">
-<span>v<?= $e(App::VERSION) ?></span>
-<span>PHP <?= $e(PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION) ?></span>
 </div>
+<?php endforeach ?>
+</nav>
+<div class="rail-foot" title="HiderBlog <?= $e(App::VERSION) ?> · PHP <?= $e(PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION) ?>">v<?= $e(App::VERSION) ?></div>
 </aside>
 <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
 
 <div class="admin-main-wrap">
 <header class="admin-topbar">
 <div class="topbar-left">
-<button type="button" id="mobile-menu-btn" class="btn btn-ghost btn-icon mobile-menu-btn" aria-label="Menüyü aç/kapat" aria-controls="admin-sidebar" aria-expanded="false">&#9776;</button>
+<button type="button" id="mobile-menu-btn" class="btn btn-ghost btn-icon mobile-menu-btn" aria-label="Menüyü aç/kapat" aria-controls="admin-sidebar" aria-expanded="false"><?= $view->template('partials/icon', ['name' => 'menu']) ?></button>
+<div class="topbar-heading">
+<?php if ($currentGroup !== ''): ?><span class="topbar-kicker"><?= $e($currentGroup) ?></span><?php endif ?>
 <h1 class="topbar-title"><?= $e($title) ?></h1>
 </div>
-<div class="topbar-right">
-<button type="button" class="btn btn-ghost cmdk-trigger" id="cmdk-trigger" aria-haspopup="dialog" aria-controls="cmdk-dialog" title="Komut Paleti (Ctrl+K)">
-<span>Hızlı Ara / Komutlar</span>
+</div>
+<button type="button" class="cmdk-trigger" id="cmdk-trigger" aria-haspopup="dialog" aria-controls="cmdk-dialog" title="Ara, git, komut çalıştır (Ctrl+K)">
+<?= $view->template('partials/icon', ['name' => 'search']) ?>
+<span>Ara, git, komut çalıştır…</span>
 <kbd class="cmdk-kbd" id="cmdk-shortcut-hint">Ctrl+K</kbd>
 </button>
-<a href="/" target="_blank" rel="noopener" class="btn btn-ghost topbar-optional">Siteyi Gör</a>
-<button type="button" class="btn btn-ghost btn-sm" data-theme-toggle aria-pressed="false">Karanlık</button>
+<div class="topbar-right">
+<a href="/" target="_blank" rel="noopener" class="btn btn-ghost btn-icon topbar-optional" title="Siteyi yeni sekmede aç" aria-label="Siteyi gör"><?= $view->template('partials/icon', ['name' => 'external']) ?></a>
+<button type="button" class="btn btn-ghost btn-sm" data-theme-toggle aria-pressed="true">Aydınlık</button>
 <a href="<?= $e($adminBase . '/profile') ?>" class="user-pill topbar-compact" title="Profilim ve hesap güvenliği">
 <span class="user-avatar" aria-hidden="true"><?= $e($user->initials()) ?></span>
 <span class="user-meta">
@@ -74,7 +93,7 @@ use Core\App;
 </a>
 <form method="post" action="<?= $e($adminBase . '/logout') ?>">
 <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
-<button type="submit" class="btn btn-danger-ghost">Çıkış</button>
+<button type="submit" class="btn btn-ghost btn-icon btn-logout" title="Çıkış yap" aria-label="Çıkış yap"><?= $view->template('partials/icon', ['name' => 'logout']) ?></button>
 </form>
 </div>
 </header>

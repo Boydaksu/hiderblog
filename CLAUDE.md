@@ -84,7 +84,9 @@ Framework'süz PHP 8.4+ blog motoru. Hedef: **tek site, paylaşımlı hosting** 
 - Bütün admin ekranları `core/Admin/views/<ekran>/` altında; controller'larda HTML string'i ya da heredoc yok (`tests/admin/no_inline_html_test.php` denetler). Controller düz veri (dizi/değer) hazırlar, işaretlemeyi şablon üretir. Şablonda sınıf adı kullanma (controller'ın `use` satırları şablona geçmez); enum seçeneklerini controller'da `değer => etiket` dizisine çevir.
 - Ekrana özel script: `render(..., ['scripts' => ['/assets/x.js']])` (layout sürümlü ve `defer` ekler); satır içi `<script>` gerekiyorsa şablonda `<script<?= $view->nonceAttr() ?>>`.
 - Çıktıyı değiştirmemesi gereken admin refactor'larında önce/sonra `tools/admin_snapshot.php` ile karşılaştır (59 ekran, örnek veriyle).
+- Panel varsayılan koyu (`:root` token'ları koyu, `[data-theme="light"]` açık). Menü beş gruplu ikon şeridi: `AdminView::buildMenuItems()` her öğeye `group` (panel/icerik/kitle/site/sistem) ve isteğe bağlı alt başlık `section` verir; ikonlar `partials/icon`.
 - Görünüm olarak yeniden tasarlanan ekranlar: layout, dashboard, posts/index, posts/form. Diğerleri birebir taşındı, tasarımları eski.
+- `tools/ui/capture.php` sayfa adresine `|seçici` eklenirse yüklemeden sonra o öğeye tıklar (ör. menü açık görüntü: `admin-nav`).
 
 ## Bilinen açıklar (sıradaki aşamalar)
 - Admin ekranlarının çoğunun görsel tasarımı eski (yapı şablonda, tasarım yenilenmedi).

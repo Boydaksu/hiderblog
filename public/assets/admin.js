@@ -6,10 +6,7 @@
 
     const getPreferredTheme = () => {
         const stored = localStorage.getItem(THEME_KEY);
-        if (stored === 'light' || stored === 'dark') {
-            return stored;
-        }
-        return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        return stored === 'light' ? 'light' : 'dark';
     };
 
     const applyTheme = (theme) => {
@@ -54,9 +51,35 @@
         backdrop.addEventListener('click', () => setSidebarOpen(false));
     }
 
+    // Icon strip: each group opens its panel on hover (CSS) or click/tap (here)
+    const railGroups = Array.from(document.querySelectorAll('[data-rail-group]'));
+    const setRailOpen = (group, open) => {
+        group.classList.toggle('open', open);
+        const btn = group.querySelector('.rail-btn');
+        if (btn) {
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+    };
+    railGroups.forEach((group) => {
+        const btn = group.querySelector('.rail-btn');
+        if (!btn) {
+            return;
+        }
+        btn.addEventListener('click', () => {
+            const open = !group.classList.contains('open');
+            railGroups.forEach((other) => setRailOpen(other, other === group && open));
+        });
+    });
+    document.addEventListener('click', (event) => {
+        if (!event.target.closest('[data-rail-group]')) {
+            railGroups.forEach((group) => setRailOpen(group, false));
+        }
+    });
+
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
             setSidebarOpen(false);
+            railGroups.forEach((group) => setRailOpen(group, false));
         }
     });
 

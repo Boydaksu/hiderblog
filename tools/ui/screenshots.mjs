@@ -33,7 +33,9 @@ const cookies = many('cookie').map((c) => {
 });
 const pages = many('page').map((p) => {
     const [name, ...rest] = p.split('=');
-    return { name, path: rest.join('=') };
+    // "name=/path|selector|selector": after loading, click each selector that is visible (e.g. open a menu).
+    const [path, ...clicks] = rest.join('=').split('|');
+    return { name, path, clicks };
 });
 const viewports = [
     { name: 'desktop', width: 1440, height: 900, mobile: false, scale: 1 },
@@ -117,13 +119,27 @@ const report = [];
 for (const vp of viewports) {
     await send('Emulation.setDeviceMetricsOverride', { width: vp.width, height: vp.height, deviceScaleFactor: vp.scale, mobile: vp.mobile });
     await send('Emulation.setTouchEmulationEnabled', { enabled: vp.mobile });
+    let themeScript = null;
     for (const scheme of schemes) {
         await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+        // The admin panel ignores the OS scheme (dark unless the user picked light): set its stored choice too.
+        if (themeScript) {
+            await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: themeScript });
+        }
+        ({ identifier: themeScript } = await send('Page.addScriptToEvaluateOnNewDocument', {
+            source: `try { localStorage.setItem('hb_admin_theme', ${JSON.stringify(scheme)}); } catch (e) {}`,
+        }));
         for (const page of pages) {
             const loaded = waitLoad();
             await send('Page.navigate', { url: base + page.path });
             await loaded;
             await sleep(250);
+            for (const sel of page.clicks) {
+                await send('Runtime.evaluate', {
+                    expression: `(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (el && el.offsetParent !== null) el.click(); })()`,
+                });
+                await sleep(250);
+            }
             const { result } = await send('Runtime.evaluate', {
                 returnByValue: true,
                 expression: `(() => {

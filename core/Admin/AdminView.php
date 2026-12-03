@@ -158,36 +158,12 @@ final class AdminView
         /** @var list<array{id: string, section?: string, label: string, href: string, badge?: string, disabled?: bool}> $filteredMenu */
         $filteredMenu = Event::apply('admin.menu', $menuItems, $user);
 
-        $navHtml = '';
-        $lastSection = null;
-        foreach ($filteredMenu as $item) {
-            $section = $item['section'] ?? null;
-            if ($section !== null && $section !== $lastSection) {
-                $navHtml .= '<div class="nav-section">' . $e($section) . '</div>';
-                $lastSection = $section;
+        $navGroups = $this->groupMenu($filteredMenu, $activeNav);
+        $currentGroup = '';
+        foreach ($navGroups as $group) {
+            if ($group['current']) {
+                $currentGroup = $group['label'];
             }
-
-            $classes = ['nav-item'];
-            if ($item['id'] === $activeNav) {
-                $classes[] = 'active';
-            }
-            if (!empty($item['disabled'])) {
-                $classes[] = 'disabled';
-            }
-
-            $badgeHtml = isset($item['badge']) && $item['badge'] !== ''
-                ? '<span class="badge badge-neutral">' . $e((string) $item['badge']) . '</span>'
-                : '';
-
-            $ariaCurrent = $item['id'] === $activeNav ? ' aria-current="page"' : '';
-            $navHtml .= sprintf(
-                '<a href="%s" class="%s"%s><span class="nav-label">%s</span>%s</a>',
-                $e($item['href']),
-                implode(' ', $classes),
-                $ariaCurrent,
-                $e($item['label']),
-                $badgeHtml,
-            );
         }
 
         $flashHtml = $this->renderFlashBanners();
@@ -201,7 +177,8 @@ final class AdminView
             'siteName' => $siteName,
             'adminBase' => $adminBase,
             'csrfToken' => $csrfToken,
-            'navHtml' => $navHtml,
+            'navGroups' => $navGroups,
+            'currentGroup' => $currentGroup,
             'scripts' => $scripts,
             'themeInitScript' => $themeInitScript,
             'panicBannerHtml' => $panicBannerHtml,
@@ -487,48 +464,121 @@ HTML;
 
         return Response::html($html)->withNoCache();
     }
+    /** Sidebar groups (icon strip): id => [label, icon]. */
+    private const NAV_GROUPS = [
+        'panel' => ['Panel', 'grid'],
+        'icerik' => ['İçerik', 'doc'],
+        'kitle' => ['Kitle', 'users'],
+        'site' => ['Site', 'globe'],
+        'sistem' => ['Sistem', 'server'],
+    ];
+
+    /** Group for menu items (e.g. from plugins) that do not name one. */
+    private const SECTION_GROUPS = [
+        'Genel' => 'panel',
+        'İçerik' => 'icerik',
+        'Gelir' => 'kitle',
+        'Büyüme' => 'kitle',
+        'Etkileşim' => 'kitle',
+        'Site' => 'site',
+        'Bakım' => 'sistem',
+        'Güvenlik' => 'sistem',
+    ];
+
+    /**
+     * Turns the flat menu into the five sidebar groups; empty groups are dropped.
+     *
+     * @param list<array<string, mixed>> $menu
+     * @return list<array{id: string, label: string, icon: string, current: bool, items: list<array{label: string, href: string, section: string, active: bool, disabled: bool, badge: string}>}>
+     */
+    private function groupMenu(array $menu, string $activeNav): array
+    {
+        $groups = [];
+        foreach (self::NAV_GROUPS as $id => [$label, $icon]) {
+            $groups[$id] = ['id' => $id, 'label' => $label, 'icon' => $icon, 'current' => false, 'items' => []];
+        }
+
+        foreach ($menu as $item) {
+            if (!is_array($item) || !isset($item['id'], $item['label'], $item['href'])) {
+                continue;
+            }
+            $section = (string) ($item['section'] ?? '');
+            $groupId = (string) ($item['group'] ?? (self::SECTION_GROUPS[$section] ?? 'site'));
+            if (!isset($groups[$groupId])) {
+                $groupId = 'site';
+            }
+            $active = (string) $item['id'] === $activeNav;
+            if ($active) {
+                $groups[$groupId]['current'] = true;
+            }
+            $groups[$groupId]['items'][] = [
+                'label' => (string) $item['label'],
+                'href' => (string) $item['href'],
+                'section' => isset($item['group']) ? $section : '',
+                'active' => $active,
+                'disabled' => !empty($item['disabled']),
+                'badge' => (string) ($item['badge'] ?? ''),
+            ];
+        }
+
+        $rank = array_flip(['', 'Etkileşim', 'Büyüme', 'Gelir', 'Bakım', 'Güvenlik']);
+        foreach ($groups as &$group) {
+            usort($group['items'], static fn(array $a, array $b): int => ($rank[$a['section']] ?? 99) <=> ($rank[$b['section']] ?? 99));
+        }
+        unset($group);
+
+        return array_values(array_filter($groups, static fn(array $g): bool => $g['items'] !== []));
+    }
+
     private function buildMenuItems(string $adminBase, User $user): array
     {
         $items = [
             [
                 'id' => 'dashboard',
-                'section' => 'Genel',
+                'group' => 'panel',
+                'section' => '',
                 'label' => 'Kontrol Paneli',
                 'href' => $adminBase,
             ],
             [
                 'id' => 'profile',
-                'section' => 'Genel',
+                'group' => 'panel',
+                'section' => '',
                 'label' => 'Profilim',
                 'href' => $adminBase . '/profile',
             ],
             [
                 'id' => 'posts',
-                'section' => 'İçerik',
+                'group' => 'icerik',
+                'section' => '',
                 'label' => 'Yazılar',
                 'href' => $adminBase . '/posts',
             ],
             [
                 'id' => 'pages',
-                'section' => 'İçerik',
+                'group' => 'icerik',
+                'section' => '',
                 'label' => 'Sayfalar',
                 'href' => $adminBase . '/pages',
             ],
             [
                 'id' => 'calendar',
-                'section' => 'İçerik',
+                'group' => 'panel',
+                'section' => '',
                 'label' => 'Yayın Takvimi',
                 'href' => $adminBase . '/calendar',
             ],
             [
                 'id' => 'taxonomies',
-                'section' => 'İçerik',
+                'group' => 'icerik',
+                'section' => '',
                 'label' => 'Kategoriler & Etiketler',
                 'href' => $adminBase . '/taxonomies',
             ],
             [
                 'id' => 'media',
-                'section' => 'İçerik',
+                'group' => 'icerik',
+                'section' => '',
                 'label' => 'Medya',
                 'href' => $adminBase . '/media',
             ],
@@ -537,25 +587,29 @@ HTML;
         if ($user->role->canPublish()) {
             $items[] = [
                 'id' => 'series',
-                'section' => 'İçerik',
+                'group' => 'icerik',
+                'section' => '',
                 'label' => 'Yazı Serileri',
                 'href' => $adminBase . '/series',
             ];
             $items[] = [
                 'id' => 'menus',
-                'section' => 'İçerik',
+                'group' => 'site',
+                'section' => '',
                 'label' => 'Menü',
                 'href' => $adminBase . '/menus',
             ];
             $items[] = [
                 'id' => 'comments',
-                'section' => 'İçerik',
+                'group' => 'kitle',
+                'section' => 'Etkileşim',
                 'label' => 'Yorumlar',
                 'href' => $adminBase . '/comments',
             ];
             $items[] = [
                 'id' => 'contact',
-                'section' => 'İçerik',
+                'group' => 'kitle',
+                'section' => 'Etkileşim',
                 'label' => 'İletişim mesajları',
                 'href' => $adminBase . '/contact',
             ];
@@ -564,6 +618,7 @@ HTML;
         if ($user->role->canManageSettings()) {
             $items[] = [
                 'id' => 'ads',
+                'group' => 'kitle',
                 'section' => 'Gelir',
                 'label' => 'Reklamlar',
                 'href' => $adminBase . '/ads',
@@ -573,6 +628,7 @@ HTML;
         if ($user->role->canPublish()) {
             $items[] = [
                 'id' => 'affiliate',
+                'group' => 'kitle',
                 'section' => 'Gelir',
                 'label' => 'Affiliate linkleri',
                 'href' => $adminBase . '/affiliate',
@@ -582,6 +638,7 @@ HTML;
         if ($user->role->canManageSettings()) {
             $items[] = [
                 'id' => 'paywall',
+                'group' => 'kitle',
                 'section' => 'Gelir',
                 'label' => 'İçerik Kilidi (Paywall)',
                 'href' => $adminBase . '/paywall',
@@ -590,6 +647,7 @@ HTML;
 
         $items[] = [
             'id' => 'analytics',
+            'group' => 'kitle',
             'section' => 'Büyüme',
             'label' => 'İstatistikler',
             'href' => $adminBase . '/analytics',
@@ -598,18 +656,21 @@ HTML;
         if ($user->role->canPublish()) {
             $items[] = [
                 'id' => 'newsletter',
-                'section' => 'Büyüme',
+                'group' => 'kitle',
+                'section' => 'Etkileşim',
                 'label' => 'E-bülten',
                 'href' => $adminBase . '/newsletter',
             ];
             $items[] = [
                 'id' => 'decay',
+                'group' => 'kitle',
                 'section' => 'Büyüme',
                 'label' => 'İçerik tazeliği',
                 'href' => $adminBase . '/content-decay',
             ];
             $items[] = [
                 'id' => 'seo',
+                'group' => 'kitle',
                 'section' => 'Büyüme',
                 'label' => 'SEO ve yönlendirmeler',
                 'href' => $adminBase . '/seo',
@@ -619,96 +680,112 @@ HTML;
         if ($user->role->canManageSettings()) {
             $items[] = [
                 'id' => 'settings',
-                'section' => 'Site',
+                'group' => 'site',
+                'section' => '',
                 'label' => 'Genel ayarlar',
                 'href' => $adminBase . '/settings',
             ];
             $items[] = [
                 'id' => 'ai',
-                'section' => 'Site',
+                'group' => 'site',
+                'section' => '',
                 'label' => 'AI Asistanı (BYOK)',
                 'href' => $adminBase . '/ai',
             ];
             $items[] = [
                 'id' => 'themes',
-                'section' => 'Site',
+                'group' => 'site',
+                'section' => '',
                 'label' => 'Temalar',
                 'href' => $adminBase . '/themes',
             ];
             $items[] = [
                 'id' => 'plugins',
-                'section' => 'Site',
+                'group' => 'site',
+                'section' => '',
                 'label' => 'Eklentiler',
                 'href' => $adminBase . '/plugins',
             ];
             $items[] = [
                 'id' => 'import',
+                'group' => 'sistem',
                 'section' => 'Bakım',
                 'label' => 'WordPress\'ten aktar',
                 'href' => $adminBase . '/import',
             ];
             $items[] = [
                 'id' => 'backups',
+                'group' => 'sistem',
                 'section' => 'Bakım',
                 'label' => 'Yedekler',
                 'href' => $adminBase . '/backups',
             ];
             $items[] = [
                 'id' => 'database',
+                'group' => 'sistem',
                 'section' => 'Bakım',
                 'label' => 'Veritabanı',
                 'href' => $adminBase . '/database',
             ];
             $items[] = [
                 'id' => 'cron',
+                'group' => 'sistem',
                 'section' => 'Bakım',
                 'label' => 'Zamanlanmış görevler',
                 'href' => $adminBase . '/cron',
             ];
             $items[] = [
                 'id' => 'api',
+                'group' => 'sistem',
                 'section' => 'Bakım',
                 'label' => 'Headless REST API',
                 'href' => $adminBase . '/api-tokens',
             ];
             $items[] = [
                 'id' => 'webhooks',
+                'group' => 'sistem',
                 'section' => 'Bakım',
                 'label' => 'Webhook & Otopilot',
                 'href' => $adminBase . '/webhooks',
             ];
             $items[] = [
                 'id' => 'updates',
+                'group' => 'sistem',
                 'section' => 'Bakım',
                 'label' => 'Güncellemeler',
                 'href' => $adminBase . '/updates',
             ];
             $items[] = [
                 'id' => 'maintenance',
-                'section' => 'Bakım',
+                'group' => 'site',
+                'section' => '',
                 'label' => 'Bakım modu',
                 'href' => $adminBase . '/maintenance',
             ];
             $items[] = [
                 'id' => 'users',
+                'group' => 'sistem',
                 'section' => 'Güvenlik',
                 'label' => 'Kullanıcılar',
                 'href' => $adminBase . '/users',
             ];
             $items[] = [
                 'id' => 'security',
+                'group' => 'sistem',
                 'section' => 'Güvenlik',
                 'label' => 'Güvenlik ayarları',
                 'href' => $adminBase . '/security',
             ];
             $items[] = [
                 'id' => 'audit',
+                'group' => 'sistem',
                 'section' => 'Güvenlik',
                 'label' => 'Denetim günlüğü',
                 'href' => $adminBase . '/audit-logs',
             ];
             $items[] = [
                 'id' => 'logs',
+                'group' => 'sistem',
                 'section' => 'Güvenlik',
                 'label' => 'Hata günlükleri',
                 'href' => $adminBase . '/logs',
@@ -822,12 +899,12 @@ HTML;
     }
 
     /**
-     * Inline pre-paint theme script to prevent light/dark flash of unstyled content (FOUC).
+     * Inline pre-paint theme script: the panel is dark unless the user picked light (no flash on load).
      */
     private static function themeInitScript(string $cspNonce = ''): string
     {
         $nonceAttr = $cspNonce !== '' ? ' nonce="' . Response::escape($cspNonce) . '"' : '';
 
-        return '<script' . $nonceAttr . '>(function(){try{var t=localStorage.getItem("hb_admin_theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>';
+        return '<script' . $nonceAttr . '>(function(){var t="dark";try{var s=localStorage.getItem("hb_admin_theme");if(s==="light"){t=s;}}catch(e){}document.documentElement.setAttribute("data-theme",t);})();</script>';
     }
 }

@@ -6,8 +6,10 @@ namespace Core\Controllers\Admin;
 
 use Core\Admin\AdminView;
 use Core\Auth;
+use Core\BackupManager;
 use Core\Cache;
 use Core\Config;
+use Core\Cron;
 use Core\Content\ContentDecayRadar;
 use Core\Database;
 use Core\Database\SchemaUpdater;
@@ -24,10 +26,12 @@ use Core\Response;
 use Core\Security;
 use Core\Security\AuthorizationPolicy;
 use Core\Security\TransactionalMailer;
+use Core\SeoEngine;
 use Core\Session;
+use Modules\Analytics\AnalyticsEngine;
 
 /**
- * Renders the core Admin Dashboard with live content metrics, system health, and audit activity.
+ * The panel's home ("üs"): greeting, system status lights, today's traffic, what is waiting, recent work.
  */
 final class DashboardController
 {
@@ -47,6 +51,10 @@ final class DashboardController
         private readonly ?ModuleRegistry $modules = null,
         private readonly ?SchemaUpdater $schema = null,
         private readonly ?TransactionalMailer $mailer = null,
+        private readonly ?Cron $cron = null,
+        private readonly ?BackupManager $backups = null,
+        private readonly ?SeoEngine $seo = null,
+        private readonly ?AnalyticsEngine $analytics = null,
     ) {}
 
     public function purgeCache(Request $request): Response
@@ -136,6 +144,7 @@ final class DashboardController
         ], $myDrafts);
 
         $isAdmin = $this->authz->can($user, 'settings.manage');
+        $canModerate = $this->authz->can($user, 'content.manage_others');
         $system = null;
         if ($isAdmin) {
             $dbInfo = strtoupper($this->db->driver->value) . ' ' . $this->db->serverVersion();
@@ -153,6 +162,8 @@ final class DashboardController
             ];
         }
 
+        $now = new \DateTimeImmutable('now', new \DateTimeZone($this->config->timezone));
+
         // Dashboard alerts; the template turns each kind into its message.
         $alerts = [];
         $integrity = $this->security->verifyIntegrity(autoInitIfMissing: true);
@@ -168,6 +179,7 @@ final class DashboardController
             }
         }
 
+        $mail = null;
         if ($this->mailer !== null && $isAdmin) {
             $mail = $this->mailer->deliveryStatus();
             if ($mail['state'] === 'off' || $mail['state'] === 'none') {
@@ -178,9 +190,14 @@ final class DashboardController
         $decayOn = $this->modules?->enabled('decay') ?? true;
         $decaySummary = $decayOn ? $this->decay->scan(['limit' => 5])['summary'] : ['critical_count' => 0, 'high_count' => 0];
         $urgentDecay = $decaySummary['critical_count'] + $decaySummary['high_count'];
-        if ($urgentDecay > 0 && $this->authz->can($user, 'content.manage_others')) {
+        if ($urgentDecay > 0 && $canModerate) {
             $alerts[] = ['kind' => 'decay', 'count' => $urgentDecay];
         }
+
+        $integrityOk = $integrity['status'] !== 'alert';
+        $status = $this->statusLights($isAdmin, $integrityOk, $user->totpEnabled, $mail);
+        $queue = $this->queue($user->id, $canModerate, $pendingComments);
+        $today = $this->todayTraffic();
 
         $rawWidgets = Event::apply('admin.dashboard.widgets', [], $user);
         $widgets = [];
@@ -210,11 +227,215 @@ final class DashboardController
             ],
             'recent' => $recent,
             'drafts' => $drafts,
-            'audits' => $isAdmin ? $recentAudits : [],
             'isAdmin' => $isAdmin,
-            'canModerate' => $this->authz->can($user, 'content.manage_others'),
+            'canModerate' => $canModerate,
             'totpEnabled' => $user->totpEnabled,
             'system' => $system,
+            'greeting' => self::greeting((int) $now->format('G')),
+            'firstName' => explode(' ', trim($user->displayName !== '' ? $user->displayName : $user->username))[0],
+            'dateLabel' => self::turkishDate($now),
+            'status' => $status,
+            'queue' => $queue,
+            'today' => $today,
         ], $user, ['activeNav' => 'dashboard']);
+    }
+
+    /**
+     * Status lights across the top: state ok|warn|err, short value, link to fix it.
+     *
+     * @param array{state: string, detail: string}|null $mail
+     * @return list<array{label: string, value: string, state: string, href: string, title: string}>
+     */
+    private function statusLights(bool $isAdmin, bool $integrityOk, bool $totp, ?array $mail): array
+    {
+        $base = $this->config->adminPath;
+        $lights = [];
+
+        $hidden = false;
+        try {
+            $hidden = $this->seo?->isHiddenFromSearch ?? false;
+        } catch (\Throwable) {
+        }
+        $lights[] = match (true) {
+            $this->maintenance->isEnabled => ['label' => 'Site', 'value' => 'Bakımda', 'state' => 'warn', 'href' => $base . '/maintenance', 'title' => 'Ziyaretçiler bakım sayfasını görüyor.'],
+            $hidden => ['label' => 'Site', 'value' => 'Aramadan gizli', 'state' => 'warn', 'href' => $base . '/seo', 'title' => 'Arama motorları siteyi indekslemiyor.'],
+            default => ['label' => 'Site', 'value' => 'Yayında', 'state' => 'ok', 'href' => '/', 'title' => 'Site ziyaretçilere açık.'],
+        };
+
+        if (!$isAdmin) {
+            return $lights;
+        }
+
+        if ($this->cron !== null) {
+            $health = $this->cron->healthStatus();
+            $lights[] = $health['status'] === 'healthy'
+                ? ['label' => 'Cron', 'value' => 'Çalışıyor', 'state' => 'ok', 'href' => $base . '/cron', 'title' => 'Zamanlanmış görevler düzenli çalışıyor.']
+                : ['label' => 'Cron', 'value' => $health['overdue_scheduled_posts'] > 0 ? 'Gecikmiş yazı var' : 'Ziyarete bağlı', 'state' => 'warn', 'href' => $base . '/cron', 'title' => implode(' ', $health['warnings'])];
+        }
+
+        if ($this->backups !== null) {
+            $last = $this->backups->latestBackupTime();
+            $age = $last === null ? null : time() - $last;
+            $lights[] = match (true) {
+                $age === null => ['label' => 'Yedek', 'value' => 'Hiç yok', 'state' => 'err', 'href' => $base . '/backups', 'title' => 'Henüz yedek alınmamış.'],
+                $age > 7 * 86400 => ['label' => 'Yedek', 'value' => self::ago($age), 'state' => 'warn', 'href' => $base . '/backups', 'title' => 'Son yedek bir haftadan eski.'],
+                default => ['label' => 'Yedek', 'value' => self::ago($age), 'state' => 'ok', 'href' => $base . '/backups', 'title' => 'Son yedek yakın tarihli.'],
+            };
+        }
+
+        if ($mail !== null) {
+            $sending = $mail['state'] === 'driver' || $mail['state'] === 'php_mail';
+            $lights[] = [
+                'label' => 'E-posta',
+                'value' => $mail['state'] === 'driver' ? 'Gidiyor' : ($mail['state'] === 'php_mail' ? 'PHP mail()' : 'Kapalı'),
+                'state' => $mail['state'] === 'driver' ? 'ok' : ($sending ? 'warn' : 'err'),
+                'href' => $base . '/newsletter',
+                'title' => $mail['detail'],
+            ];
+        }
+
+        $lights[] = match (true) {
+            !$integrityOk => ['label' => 'Güvenlik', 'value' => 'Dosya değişmiş', 'state' => 'err', 'href' => $base . '/security', 'title' => 'core/ dizininde beklenmeyen değişiklik var.'],
+            !$totp => ['label' => 'Güvenlik', 'value' => '2FA kapalı', 'state' => 'warn', 'href' => $base . '/security', 'title' => 'Hesabınızda iki adımlı doğrulama açık değil.'],
+            default => ['label' => 'Güvenlik', 'value' => 'Sağlam', 'state' => 'ok', 'href' => $base . '/audit-logs', 'title' => 'Dosyalar doğrulandı, 2FA açık.'],
+        };
+
+        return $lights;
+    }
+
+    /**
+     * What is waiting for this user; rows with nothing waiting are left out.
+     *
+     * @return list<array{icon: string, label: string, count: int, href: string, note: string}>
+     */
+    private function queue(int $userId, bool $canModerate, int $pendingComments): array
+    {
+        $base = $this->config->adminPath;
+        $rows = [];
+
+        if ($canModerate && $pendingComments > 0) {
+            $rows[] = ['icon' => 'chat', 'label' => 'Onay bekleyen yorum', 'count' => $pendingComments, 'href' => $base . '/comments?status=pending', 'note' => ''];
+        }
+
+        if ($canModerate) {
+            $review = $this->db->table('posts')->where('status', PostStatus::PENDING_REVIEW->value)->count();
+            if ($review > 0) {
+                $rows[] = ['icon' => 'doc', 'label' => 'İncelemede bekleyen yazı', 'count' => $review, 'href' => $base . '/posts?status=pending_review', 'note' => ''];
+            }
+        }
+
+        if ($canModerate && ($this->modules?->enabled('contact') ?? true)) {
+            try {
+                $messages = $this->db->table('contact_messages')->where('status', 'new')->count();
+            } catch (\Throwable) {
+                $messages = 0;
+            }
+            if ($messages > 0) {
+                $rows[] = ['icon' => 'inbox', 'label' => 'Okunmamış mesaj', 'count' => $messages, 'href' => $base . '/contact', 'note' => ''];
+            }
+        }
+
+        $scheduled = $this->db->table('posts')
+            ->select('published_at')
+            ->where('status', PostStatus::SCHEDULED->value)
+            ->orderBy('published_at', 'ASC')
+            ->get();
+        if ($scheduled !== []) {
+            $next = strtotime((string) ($scheduled[0]['published_at'] ?? '') . ' UTC');
+            $note = $next !== false
+                ? 'Sıradaki: ' . (new \DateTimeImmutable('@' . $next))->setTimezone(new \DateTimeZone($this->config->timezone))->format('d.m H:i')
+                : '';
+            $rows[] = ['icon' => 'clock', 'label' => 'Zamanlanmış yazı', 'count' => count($scheduled), 'href' => $base . '/calendar', 'note' => $note];
+        }
+
+        $drafts = $this->db->table('posts')->where('author_id', $userId)->where('status', PostStatus::DRAFT->value)->count();
+        if ($drafts > 0) {
+            $rows[] = ['icon' => 'pen', 'label' => 'Taslağın', 'count' => $drafts, 'href' => $base . '/posts?status=draft', 'note' => ''];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Today's views and visitors with a 7-day sparkline; null when analytics is off.
+     *
+     * @return array{views: int, visitors: int, delta: ?int, week: int, points: string, area: string}|null
+     */
+    private function todayTraffic(): ?array
+    {
+        if ($this->analytics === null || !($this->modules?->enabled('analytics') ?? true)) {
+            return null;
+        }
+        try {
+            $series = $this->analytics->dailySeries(7);
+        } catch (\Throwable) {
+            return null;
+        }
+        $views = array_map(static fn(array $d): int => (int) $d['views'], $series);
+        $todayRow = $series[count($series) - 1] ?? ['views' => 0, 'unique_visitors' => 0];
+        $yesterday = $views[count($views) - 2] ?? 0;
+        [$points, $area] = self::sparkline($views, 240, 56);
+
+        return [
+            'views' => (int) $todayRow['views'],
+            'visitors' => (int) $todayRow['unique_visitors'],
+            'delta' => $yesterday > 0 ? (int) round(((int) $todayRow['views'] - $yesterday) * 100 / $yesterday) : null,
+            'week' => array_sum($views),
+            'points' => $points,
+            'area' => $area,
+        ];
+    }
+
+    /**
+     * SVG polyline points for a sparkline (and the closed area under it).
+     *
+     * @param list<int> $values
+     * @return array{0: string, 1: string}
+     */
+    public static function sparkline(array $values, int $width, int $height): array
+    {
+        $n = count($values);
+        if ($n === 0) {
+            return ['', ''];
+        }
+        $max = max(1, max($values));
+        $step = $n > 1 ? $width / ($n - 1) : 0;
+        $pts = [];
+        foreach ($values as $i => $v) {
+            $x = round($i * $step, 1);
+            $y = round($height - 4 - ($v / $max) * ($height - 8), 1);
+            $pts[] = $x . ',' . $y;
+        }
+        $line = implode(' ', $pts);
+
+        return [$line, '0,' . $height . ' ' . $line . ' ' . round(($n - 1) * $step, 1) . ',' . $height];
+    }
+
+    public static function greeting(int $hour): string
+    {
+        return match (true) {
+            $hour >= 5 && $hour < 12 => 'Günaydın',
+            $hour >= 12 && $hour < 18 => 'İyi günler',
+            $hour >= 18 && $hour < 23 => 'İyi akşamlar',
+            default => 'İyi geceler',
+        };
+    }
+
+    public static function turkishDate(\DateTimeImmutable $d): string
+    {
+        $months = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+        $days = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+
+        return $d->format('j') . ' ' . $months[(int) $d->format('n') - 1] . ' ' . $d->format('Y') . ', ' . $days[(int) $d->format('w')];
+    }
+
+    /** "3 saat önce", "2 gün önce" for an age in seconds. */
+    public static function ago(int $seconds): string
+    {
+        return match (true) {
+            $seconds < 3600 => max(1, intdiv($seconds, 60)) . ' dk önce',
+            $seconds < 86400 => intdiv($seconds, 3600) . ' saat önce',
+            default => intdiv($seconds, 86400) . ' gün önce',
+        };
     }
 }
