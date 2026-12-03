@@ -7,6 +7,7 @@ namespace Core\Seo;
 use Core\Content\ContentRenderer;
 use Core\Database;
 use Core\Event;
+use Core\Support\UtcDate;
 
 /**
  * Schema.org JSON-LD @graph builder extracted from SeoEngine.
@@ -44,12 +45,19 @@ final class JsonLdBuilder
         $graph = [];
 
         // 1. Organization
-        $graph[] = [
+        $orgNode = [
             '@type' => 'Organization',
             '@id' => $orgId,
             'name' => $siteName,
             'url' => $base . '/',
         ];
+        if (!empty($options['logo_url'])) {
+            $orgNode['logo'] = [
+                '@type' => 'ImageObject',
+                'url' => $this->absoluteUrl($base, (string) $options['logo_url']),
+            ];
+        }
+        $graph[] = $orgNode;
 
         // 2. WebSite
         $graph[] = [
@@ -99,6 +107,9 @@ final class JsonLdBuilder
             '@id' => $authorId,
             'name' => (string) ($authorRow['display_name'] ?? ($post['author_name'] ?? $siteName)),
         ];
+        if (!empty($authorRow['author_slug'])) {
+            $personNode['url'] = $base . '/' . rawurlencode($lang) . '/author/' . rawurlencode((string) $authorRow['author_slug']);
+        }
         if (!empty($authorRow['bio'])) {
             $personNode['description'] = (string) $authorRow['bio'];
         }
@@ -111,7 +122,8 @@ final class JsonLdBuilder
         }
         $graph[] = $personNode;
 
-        // 5. Primary Content Node (Article / NewsArticle / FAQPage / HowTo)
+        // 5. WebPage + Primary Content Node (WebPage for static pages; WebPage + Article/NewsArticle/FAQPage/HowTo for posts)
+        $isPage = ($post['type'] ?? 'post') === 'page';
         $schemaType = (string) ($post['schema_type'] ?? 'Article');
         $headline = !empty($post['seo_title']) ? (string) $post['seo_title'] : (string) ($post['title'] ?? '');
         $description = !empty($post['seo_description'])
@@ -123,34 +135,58 @@ final class JsonLdBuilder
 
         $publishedIso = $this->toIso8601($post['published_at'] ?? ($post['created_at'] ?? null));
         $modifiedIso = $this->toIso8601($post['updated_at'] ?? ($post['published_at'] ?? null));
+        $effectiveImage = !empty($options['image_url'])
+            ? $this->absoluteUrl($base, (string) $options['image_url'])
+            : (!empty($options['default_image_url']) ? $this->absoluteUrl($base, (string) $options['default_image_url']) : null);
 
-        $articleType = in_array($schemaType, ['Article', 'NewsArticle'], true) ? $schemaType : 'Article';
-        $articleNode = [
-            '@type' => $articleType,
-            '@id' => $canonical . '#article',
-            'isPartOf' => ['@id' => $webSiteId],
-            'mainEntityOfPage' => ['@id' => $canonical],
-            'headline' => $headline,
+        $webPageNode = [
+            '@type' => 'WebPage',
+            '@id' => $canonical,
+            'url' => $canonical,
+            'name' => $headline,
             'inLanguage' => $lang,
-            'author' => ['@id' => $authorId],
-            'publisher' => ['@id' => $orgId],
+            'isPartOf' => ['@id' => $webSiteId],
+            'breadcrumb' => ['@id' => $breadcrumbId],
             'datePublished' => $publishedIso,
             'dateModified' => $modifiedIso,
         ];
-
         if ($description !== '') {
-            $articleNode['description'] = $description;
+            $webPageNode['description'] = $description;
         }
-        if (!empty($post['tldr_summary'])) {
-            $articleNode['abstract'] = (string) $post['tldr_summary'];
+        if ($effectiveImage !== null) {
+            $webPageNode['primaryImageOfPage'] = ['@type' => 'ImageObject', 'url' => $effectiveImage];
         }
-        if (isset($options['word_count']) && $options['word_count'] > 0) {
-            $articleNode['wordCount'] = $options['word_count'];
+        $graph[] = $webPageNode;
+
+        if (!$isPage) {
+            $articleType = in_array($schemaType, ['Article', 'NewsArticle'], true) ? $schemaType : 'Article';
+            $articleNode = [
+                '@type' => $articleType,
+                '@id' => $canonical . '#article',
+                'isPartOf' => ['@id' => $webSiteId],
+                'mainEntityOfPage' => ['@id' => $canonical],
+                'headline' => $headline,
+                'inLanguage' => $lang,
+                'author' => ['@id' => $authorId],
+                'publisher' => ['@id' => $orgId],
+                'datePublished' => $publishedIso,
+                'dateModified' => $modifiedIso,
+            ];
+
+            if ($description !== '') {
+                $articleNode['description'] = $description;
+            }
+            if (!empty($post['tldr_summary'])) {
+                $articleNode['abstract'] = (string) $post['tldr_summary'];
+            }
+            if (isset($options['word_count']) && $options['word_count'] > 0) {
+                $articleNode['wordCount'] = $options['word_count'];
+            }
+            if ($effectiveImage !== null) {
+                $articleNode['image'] = $effectiveImage;
+            }
+            $graph[] = $articleNode;
         }
-        if (!empty($options['image_url'])) {
-            $articleNode['image'] = $this->absoluteUrl($base, (string) $options['image_url']);
-        }
-        $graph[] = $articleNode;
 
         // Add specialized FAQPage or HowTo node when selected (or when FAQ blocks exist)
         $faqEntities = $this->extractFaqEntities($post);
@@ -217,10 +253,17 @@ final class JsonLdBuilder
             return null;
         }
 
-        return $this->db->table('users')
-            ->select('id', 'display_name', 'bio', 'avatar_url', 'social_links')
-            ->where('id', $authorId)
-            ->first();
+        try {
+            return $this->db->table('users')
+                ->select('id', 'display_name', 'author_slug', 'bio', 'avatar_url', 'social_links')
+                ->where('id', $authorId)
+                ->first();
+        } catch (\Throwable) {
+            return $this->db->table('users')
+                ->select('id', 'display_name', 'bio', 'avatar_url', 'social_links')
+                ->where('id', $authorId)
+                ->first();
+        }
     }
 
     /**
@@ -365,13 +408,6 @@ final class JsonLdBuilder
 
     private function toIso8601(mixed $dateStr): string
     {
-        if (is_string($dateStr) && trim($dateStr) !== '') {
-            $ts = strtotime($dateStr);
-            if ($ts !== false) {
-                return gmdate('c', $ts);
-            }
-        }
-
-        return gmdate('c');
+        return UtcDate::toIso8601($dateStr);
     }
 }

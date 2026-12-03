@@ -10,8 +10,8 @@ declare(strict_types=1);
  * @var callable $e
  */
 $raw = (string) ($date ?? '');
-$ts = $raw !== '' ? strtotime($raw) : false;
-if ($ts === false) {
+$ts = \Core\Support\UtcDate::parseTimestamp($raw);
+if ($ts === null) {
     return;
 }
 $monthsTr = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];

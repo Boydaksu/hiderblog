@@ -114,12 +114,9 @@ final class SpeculationRules
      */
     public function excludedPathPatterns(): array
     {
-        $adminBase = '/' . trim($this->config->adminPath, '/');
         $affiliatePrefix = $this->resolveAffiliatePrefix();
 
         $patterns = [
-            $adminBase,
-            $adminBase . '/*',
             '/' . $affiliatePrefix . '/*',
             '/_hb/*',
             '/api/*',

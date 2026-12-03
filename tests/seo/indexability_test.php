@@ -214,13 +214,41 @@ try {
     $seo->updateSettings(['seo_hide_from_search' => '1']);
     $app->make(Core\Cache::class)->purgeAll();
     $hiddenRobots = $get('/robots.txt')->body;
-    $hiddenPostHtml = $get('/tr/seo-yazi-1')->body;
+    $hiddenPostRes = $get('/tr/seo-yazi-1');
+    $hiddenPostHtml = $hiddenPostRes->body;
+    $hiddenLlms = $get('/llms.txt');
+    $hiddenFeed = $get('/tr/feed.xml');
     $assert('hidden_site_robots_disallow_all', str_contains($hiddenRobots, "Disallow: /\n") && !str_contains($hiddenRobots, 'Sitemap:'), $hiddenRobots);
     $assert('hidden_site_pages_noindex', str_contains($hiddenPostHtml, '<meta name="robots" content="noindex, nofollow">'));
+    $assert('hidden_site_x_robots_header', strtolower((string) $hiddenPostRes->header('X-Robots-Tag')) === 'noindex, nofollow');
+    $assert('hidden_site_llms_404', $hiddenLlms->statusCode === 404 && strtolower((string) $hiddenLlms->header('X-Robots-Tag')) === 'noindex, nofollow');
+    $assert('hidden_site_feed_empty', !str_contains($hiddenFeed->body, '<item>') && strtolower((string) $hiddenFeed->header('X-Robots-Tag')) === 'noindex, nofollow');
     $assert('hidden_site_sitemap_empty', !str_contains($seo->generatePostsSitemap('post', 1), '<loc>'));
+    $docHidden = (new Core\Support\HealthCheck($app))->run();
+    $seoWarn = array_values(array_filter($docHidden['checks'], static fn(array $c): bool => $c['id'] === 'seo_hidden' && $c['level'] === 'warn'));
+    $assert('health_check_warns_when_hidden', $seoWarn !== []);
     $seo->updateSettings(['seo_hide_from_search' => '0']);
     $app->make(Core\Cache::class)->purgeAll();
     $assert('visible_again_after_launch', !str_contains($get('/tr/seo-yazi-1')->body, 'name="robots"') && str_contains($get('/robots.txt')->body, 'Sitemap:'));
+
+    // UTC date conversion stays UTC even under Europe/Istanbul timezone.
+    $prevTz = date_default_timezone_get();
+    date_default_timezone_set('Europe/Istanbul');
+    $utcIso = Core\Support\UtcDate::toIso8601('2026-05-01 12:00:00');
+    date_default_timezone_set($prevTz);
+    $assert('utc_date_ignores_local_timezone', $utcIso === '2026-05-01T12:00:00+00:00', $utcIso);
+
+    // Static page emits website og:type and WebPage JSON-LD (not Article).
+    $posts->create(['type' => 'page', 'status' => 'published', 'lang' => 'tr', 'slug' => 'hakkimda-sayfa', 'title' => 'Hakkımda', 'excerpt' => 'Sayfa özeti', 'content' => '<p>İçerik</p>', 'content_format' => 'html'], $adminId);
+    $pageHtml = $get('/tr/hakkimda-sayfa')->body;
+    $assert('static_page_og_website_and_webpage_ld', str_contains($pageHtml, '<meta property="og:type" content="website">') && !str_contains($pageHtml, 'article:published_time') && in_array('WebPage', $ld($pageHtml), true) && !in_array('Article', $ld($pageHtml), true));
+
+    // Out-of-range sitemap returns 404.
+    $assert('out_of_range_sitemap_returns_404', $get('/sitemap-posts-99.xml')->statusCode === 404);
+
+    // Speculation rules do not expose adminPath.
+    $specPatterns = $app->make(Core\Performance\SpeculationRules::class)->excludedPathPatterns();
+    $assert('speculation_does_not_leak_admin_path', !in_array('/' . trim($app->config->adminPath, '/'), $specPatterns, true));
 } finally {
     Core\Event::clear();
     $rmDir($tmpRoot);

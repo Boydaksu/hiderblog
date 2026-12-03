@@ -16,6 +16,7 @@ use Core\Security\SafetyFlags;
 use Core\Seo\IndexabilityPolicy;
 use Core\Seo\JsonLdBuilder;
 use Core\Seo\SitemapGenerator;
+use Core\Support\UtcDate;
 use InvalidArgumentException;
 use Throwable;
 
@@ -106,7 +107,7 @@ final class SeoEngine
      */
     public function buildJsonLdGraph(array $post, array $options = []): array
     {
-        return $this->jsonLdBuilder->buildGraph($post, $this->siteUrl, $this->siteName, $options);
+        return $this->jsonLdBuilder->buildGraph($post, $this->siteUrl, $this->siteName, $this->enrichJsonLdOptions($options));
     }
 
     /**
@@ -117,7 +118,28 @@ final class SeoEngine
      */
     public function renderJsonLdScript(array $post, array $options = []): string
     {
-        return $this->jsonLdBuilder->renderScript($post, $this->siteUrl, $this->siteName, $options);
+        return $this->jsonLdBuilder->renderScript($post, $this->siteUrl, $this->siteName, $this->enrichJsonLdOptions($options));
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     */
+    private function enrichJsonLdOptions(array $options): array
+    {
+        $defaultOg = trim($this->setting('default_og_image', ''));
+        $logo = trim($this->setting('theme_logo_url', ''));
+        if ($logo === '') {
+            $logo = $defaultOg;
+        }
+        if ($logo !== '' && empty($options['logo_url'])) {
+            $options['logo_url'] = $this->absoluteUrl($logo);
+        }
+        if ($defaultOg !== '' && empty($options['default_image_url'])) {
+            $options['default_image_url'] = $this->absoluteUrl($defaultOg);
+        }
+
+        return $options;
     }
 
     /**
@@ -140,13 +162,14 @@ final class SeoEngine
         }
         $decision = $this->indexability()->forPost($post);
         $canonical = $decision['canonical'];
+        $robots = $this->isHiddenFromSearch ? IndexabilityPolicy::HIDDEN : $decision['robots'];
 
         $tags = [
             '<title>' . $e($title) . '</title>',
             '<link rel="canonical" href="' . $e($canonical) . '">',
         ];
-        if ($decision['robots'] !== IndexabilityPolicy::INDEX) {
-            $tags[] = '<meta name="robots" content="' . $e($decision['robots']) . '">';
+        if ($robots !== IndexabilityPolicy::INDEX) {
+            $tags[] = '<meta name="robots" content="' . $e($robots) . '">';
         }
 
         if ($description !== '') {
@@ -172,18 +195,21 @@ final class SeoEngine
         }
 
         // OpenGraph & Twitter cards
-        $tags[] = '<meta property="og:type" content="article">';
+        $isPage = ($post['type'] ?? 'post') === 'page';
+        $tags[] = '<meta property="og:type" content="' . ($isPage ? 'website' : 'article') . '">';
         $tags[] = '<meta property="og:site_name" content="' . $e($this->siteName) . '">';
         $tags[] = '<meta property="og:locale" content="' . $e(self::ogLocale($lang)) . '">';
-        if (!empty($post['published_at'])) {
-            $tags[] = '<meta property="article:published_time" content="' . $e($this->toIso8601($post['published_at'])) . '">';
-        }
-        if (!empty($post['updated_at'])) {
-            $tags[] = '<meta property="article:modified_time" content="' . $e($this->toIso8601($post['updated_at'])) . '">';
-        }
-        foreach ((is_array($post['taxonomies'] ?? null) ? $post['taxonomies'] : []) as $tax) {
-            $prop = ($tax['type'] ?? '') === 'tag' ? 'article:tag' : 'article:section';
-            $tags[] = '<meta property="' . $prop . '" content="' . $e((string) ($tax['name'] ?? '')) . '">';
+        if (!$isPage) {
+            if (!empty($post['published_at'])) {
+                $tags[] = '<meta property="article:published_time" content="' . $e($this->toIso8601($post['published_at'])) . '">';
+            }
+            if (!empty($post['updated_at'])) {
+                $tags[] = '<meta property="article:modified_time" content="' . $e($this->toIso8601($post['updated_at'])) . '">';
+            }
+            foreach ((is_array($post['taxonomies'] ?? null) ? $post['taxonomies'] : []) as $tax) {
+                $prop = ($tax['type'] ?? '') === 'tag' ? 'article:tag' : 'article:section';
+                $tags[] = '<meta property="' . $prop . '" content="' . $e((string) ($tax['name'] ?? '')) . '">';
+            }
         }
         $tags[] = '<meta property="og:title" content="' . $e($title) . '">';
         $tags[] = '<meta property="og:url" content="' . $e($canonical) . '">';
@@ -240,7 +266,9 @@ final class SeoEngine
         $title = $page['title'];
         $canonical = $page['canonical'];
         $description = trim((string) ($page['description'] ?? ''));
-        $robots = (string) ($page['robots'] ?? IndexabilityPolicy::INDEX);
+        $robots = $this->isHiddenFromSearch
+            ? IndexabilityPolicy::HIDDEN
+            : (string) ($page['robots'] ?? IndexabilityPolicy::INDEX);
         $kind = $page['kind'];
 
         $tags = ['<title>' . $e($title) . '</title>'];
@@ -307,8 +335,16 @@ final class SeoEngine
                 'query-input' => 'required name=search_term_string',
             ];
         }
+        $orgNode = ['@type' => 'Organization', '@id' => $orgId, 'name' => $this->siteName, 'url' => $this->siteUrl . '/'];
+        $logoUrl = trim($this->setting('theme_logo_url', ''));
+        if ($logoUrl === '') {
+            $logoUrl = trim($this->setting('default_og_image', ''));
+        }
+        if ($logoUrl !== '') {
+            $orgNode['logo'] = ['@type' => 'ImageObject', 'url' => $this->absoluteUrl($logoUrl)];
+        }
         $graph = [
-            ['@type' => 'Organization', '@id' => $orgId, 'name' => $this->siteName, 'url' => $this->siteUrl . '/'],
+            $orgNode,
             $webSite,
         ];
 
@@ -390,6 +426,10 @@ final class SeoEngine
      */
     public function generateLlmsTxt(int $maxPosts = 50): string
     {
+        if ($this->isHiddenFromSearch) {
+            return '';
+        }
+
         $siteUrl = $this->siteUrl;
         $siteName = $this->siteName;
         $siteDesc = $this->setting('site_description', $siteName . ' — Yayın ve bilgi platformu.');
@@ -430,10 +470,14 @@ final class SeoEngine
         }
 
         // Latest Published Posts
-        $posts = $this->db->table('posts')
+        $postsQuery = $this->db->table('posts')
             ->select('lang', 'slug', 'title', 'tldr_summary', 'excerpt', 'published_at')
             ->where('type', 'post')
-            ->where('status', PostStatus::PUBLISHED->value)
+            ->where('status', PostStatus::PUBLISHED->value);
+        if ($this->hasNoindexColumn()) {
+            $postsQuery->where('robots_noindex', 0);
+        }
+        $posts = $postsQuery
             ->orderBy('published_at', 'DESC')
             ->orderBy('id', 'DESC')
             ->limit(max(1, $maxPosts))
@@ -459,10 +503,14 @@ final class SeoEngine
         }
 
         // Published Pages
-        $pages = $this->db->table('posts')
+        $pagesQuery = $this->db->table('posts')
             ->select('lang', 'slug', 'title')
             ->where('type', 'page')
-            ->where('status', PostStatus::PUBLISHED->value)
+            ->where('status', PostStatus::PUBLISHED->value);
+        if ($this->hasNoindexColumn()) {
+            $pagesQuery->where('robots_noindex', 0);
+        }
+        $pages = $pagesQuery
             ->orderBy('title', 'ASC')
             ->limit(20)
             ->get();
@@ -577,6 +625,15 @@ final class SeoEngine
         return $this->isHiddenFromSearch ? self::EMPTY_URLSET : $this->sitemapGenerator->generatePosts($this->siteUrl, $type, $page);
     }
 
+    public function hasPostsSitemapPage(string $type = 'post', int $page = 1): bool
+    {
+        if ($this->isHiddenFromSearch) {
+            return $page === 1;
+        }
+
+        return $this->sitemapGenerator->hasPage($type, $page);
+    }
+
     public function generateTaxonomiesSitemap(): string
     {
         return $this->isHiddenFromSearch ? self::EMPTY_URLSET : $this->sitemapGenerator->generateTaxonomies($this->siteUrl);
@@ -602,6 +659,11 @@ final class SeoEngine
             'Allow: /',
             'Disallow: /storage/',
             'Disallow: /core/',
+            'Disallow: /_hb/',
+            'Disallow: /newsletter/',
+            'Disallow: /comments',
+            'Disallow: /*/ara',
+            'Disallow: /*/search',
             '',
             'Sitemap: ' . $siteUrl . '/sitemap.xml',
         ];
@@ -1140,6 +1202,9 @@ final class SeoEngine
             if (($post['status'] ?? '') !== PostStatus::PUBLISHED->value) {
                 return;
             }
+            if ($this->isHiddenFromSearch || !$this->indexability()->forPost($post)['in_sitemap']) {
+                return;
+            }
             $lang = (string) ($post['lang'] ?? $this->config->defaultLocale);
             $slug = (string) ($post['slug'] ?? '');
             if ($slug === '') {
@@ -1230,16 +1295,25 @@ final class SeoEngine
         return $this->siteUrl . '/' . ltrim($pathOrUrl, '/');
     }
 
-    private function toIso8601(mixed $dateStr): string
+    private ?bool $noindexColumn = null;
+
+    private function hasNoindexColumn(): bool
     {
-        if (is_string($dateStr) && trim($dateStr) !== '') {
-            $ts = strtotime($dateStr);
-            if ($ts !== false) {
-                return gmdate('c', $ts);
+        if ($this->noindexColumn === null) {
+            try {
+                $this->db->fetchAll('SELECT robots_noindex FROM posts WHERE 1 = 0');
+                $this->noindexColumn = true;
+            } catch (Throwable) {
+                $this->noindexColumn = false;
             }
         }
 
-        return gmdate('c');
+        return $this->noindexColumn;
+    }
+
+    private function toIso8601(mixed $dateStr): string
+    {
+        return UtcDate::toIso8601($dateStr);
     }
 
     private function xmlEscape(string $value): string

@@ -626,6 +626,10 @@ final class PostRepository
             ->where('p.type', 'post')
             ->where('p.status', PostStatus::PUBLISHED->value);
 
+        if ($this->hasColumn('robots_noindex')) {
+            $qb->where('p.robots_noindex', 0);
+        }
+
         if ($lang !== null && trim($lang) !== '') {
             $qb->where('p.lang', $this->normalizeLang($lang));
         }

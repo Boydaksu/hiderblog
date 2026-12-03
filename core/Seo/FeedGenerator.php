@@ -13,6 +13,7 @@ use Core\Enums\PostStatus;
 use Core\Media\OgImageGenerator;
 use Core\Security\SafetyFlags;
 use Core\SeoEngine;
+use Core\Support\UtcDate;
 use Throwable;
 
 /**
@@ -117,13 +118,13 @@ final class FeedGenerator
 
         $itemsData = $this->fetchPublishedPosts($cleanLang, $limit);
         $lastBuild = $itemsData !== []
-            ? gmdate(DATE_RSS, strtotime($itemsData[0]['iso_modified']) ?: time())
+            ? UtcDate::toRfc2822($itemsData[0]['iso_modified'])
             : gmdate(DATE_RSS);
 
         $itemsXml = '';
         foreach ($itemsData as $entry) {
             $post = $entry['post'];
-            $pubRss = gmdate(DATE_RSS, strtotime($entry['iso_published']) ?: time());
+            $pubRss = UtcDate::toRfc2822($entry['iso_published']);
             $catXml = '';
             foreach ($entry['tags'] as $tagName) {
                 $catXml .= '<category>' . self::xmlEscape($tagName) . '</category>';
@@ -131,11 +132,13 @@ final class FeedGenerator
 
             $cdataHtml = str_replace(']]>', ']]]]><![CDATA[>', $entry['html']);
             $summary = $entry['summary'] !== '' ? $entry['summary'] : mb_substr($entry['text'], 0, 260);
+            $creator = trim((string) ($post['author_name'] ?? ''));
 
             $itemsXml .= "<item>\n"
                 . '  <title>' . self::xmlEscape((string) ($post['title'] ?? '')) . "</title>\n"
                 . '  <link>' . self::xmlEscape($entry['url']) . "</link>\n"
                 . '  <guid isPermaLink="true">' . self::xmlEscape($entry['url']) . "</guid>\n"
+                . ($creator !== '' ? '  <dc:creator>' . self::xmlEscape($creator) . "</dc:creator>\n" : '')
                 . '  <pubDate>' . self::xmlEscape($pubRss) . "</pubDate>\n"
                 . '  <description>' . self::xmlEscape($summary) . "</description>\n"
                 . ($catXml !== '' ? '  ' . $catXml . "\n" : '')
@@ -144,7 +147,7 @@ final class FeedGenerator
         }
 
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-            . "<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\">\n"
+            . "<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">\n"
             . "<channel>\n"
             . '  <title>' . self::xmlEscape($title) . "</title>\n"
             . '  <link>' . self::xmlEscape($homeUrl) . "</link>\n"
@@ -155,6 +158,27 @@ final class FeedGenerator
             . $itemsXml
             . "</channel>\n"
             . "</rss>\n";
+    }
+
+    /**
+     * Minimal empty JSON Feed 1.1 envelope used when the site is hidden from search engines.
+     */
+    public function renderEmptyJsonFeed(): string
+    {
+        return json_encode([
+            'version' => 'https://jsonfeed.org/version/1.1',
+            'title' => $this->seo->siteName,
+            'items' => [],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
+    }
+
+    /**
+     * Minimal empty RSS 2.0 envelope used when the site is hidden from search engines.
+     */
+    public function renderEmptyRssXml(): string
+    {
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            . '<rss version="2.0"><channel><title>' . self::xmlEscape($this->seo->siteName) . "</title></channel></rss>\n";
     }
 
     /**
@@ -174,6 +198,7 @@ final class FeedGenerator
     {
         $items = $this->posts->listForFeed($lang, max(1, min(50, $limit)));
         $siteUrl = $this->seo->siteUrl;
+        $mediaPaths = $this->loadMediaPaths(array_map(static fn(array $p): int => (int) ($p['featured_image_id'] ?? 0), $items));
         $out = [];
 
         foreach ($items as $post) {
@@ -205,23 +230,17 @@ final class FeedGenerator
                     (string) ($post['content_format'] ?? 'markdown'),
                     ['apply_filters' => false, 'min_toc_headings' => 999],
                 );
-                $html = $this->locker->stripMarker($rendered->html);
+                $html = self::absolutizeHtmlUrls($this->locker->stripMarker($rendered->html), $siteUrl);
                 $text = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
             }
 
             $image = '';
             $fid = (int) ($post['featured_image_id'] ?? 0);
-            if ($fid > 0) {
-                try {
-                    $mPath = $this->db->table('media')->where('id', $fid)->value('path');
-                    if (is_string($mPath) && $mPath !== '') {
-                        $image = (str_starts_with($mPath, 'http://') || str_starts_with($mPath, 'https://'))
-                            ? $mPath
-                            : $siteUrl . '/' . ltrim($mPath, '/');
-                    }
-                } catch (Throwable) {
-                    // Ignore.
-                }
+            if ($fid > 0 && isset($mediaPaths[$fid])) {
+                $mPath = $mediaPaths[$fid];
+                $image = (str_starts_with($mPath, 'http://') || str_starts_with($mPath, 'https://'))
+                    ? $mPath
+                    : $siteUrl . '/' . ltrim($mPath, '/');
             }
             if ($image === '' && $this->og->shouldUseForPost($fid > 0)) {
                 $image = $siteUrl . $this->og->urlForPost($post);
@@ -253,11 +272,51 @@ final class FeedGenerator
         return $out;
     }
 
+    /**
+     * @param list<int> $ids
+     * @return array<int, string>
+     */
+    private function loadMediaPaths(array $ids): array
+    {
+        $unique = array_values(array_unique(array_filter($ids, static fn(int $id): bool => $id > 0)));
+        if ($unique === []) {
+            return [];
+        }
+
+        $out = [];
+        try {
+            foreach (array_chunk($unique, 450) as $chunk) {
+                foreach ($this->db->table('media')->select('id', 'path')->whereIn('id', $chunk)->get() as $row) {
+                    $path = (string) ($row['path'] ?? '');
+                    if ($path !== '') {
+                        $out[(int) $row['id']] = $path;
+                    }
+                }
+            }
+        } catch (Throwable) {
+            return [];
+        }
+
+        return $out;
+    }
+
+    private static function absolutizeHtmlUrls(string $html, string $siteUrl): string
+    {
+        $base = rtrim($siteUrl, '/');
+        if ($base === '' || $html === '') {
+            return $html;
+        }
+
+        return preg_replace_callback(
+            '#\b(src|href)=(["\'])/(?!/)([^"\']*)\2#i',
+            static fn(array $m): string => $m[1] . '=' . $m[2] . $base . '/' . $m[3] . $m[2],
+            $html,
+        ) ?? $html;
+    }
+
     private static function toIso(string $date): string
     {
-        $ts = $date !== '' ? strtotime($date) : false;
-
-        return $ts !== false ? gmdate('c', $ts) : gmdate('c');
+        return UtcDate::toIso8601($date);
     }
 
     private static function xmlEscape(string $value): string

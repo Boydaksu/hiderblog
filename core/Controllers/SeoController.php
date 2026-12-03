@@ -58,8 +58,9 @@ final class SeoController
 
     public function llmsTxt(Request $request): Response
     {
-        if (!$this->seo->isLlmsTxtEnabled) {
-            return Response::error(HttpStatus::NOT_FOUND, 'llms.txt devre dışı.', $request->wantsJson);
+        if (!$this->seo->isLlmsTxtEnabled || $this->seo->isHiddenFromSearch) {
+            return Response::error(HttpStatus::NOT_FOUND, 'llms.txt devre dışı.', $request->wantsJson)
+                ->withHeader('X-Robots-Tag', 'noindex, nofollow');
         }
 
         return Response::markdown($this->seo->generateLlmsTxt())
@@ -71,6 +72,16 @@ final class SeoController
     {
         $lang = $request->routeParam('lang') ?? $request->queryParam('lang');
         $cleanLang = is_string($lang) && trim($lang) !== '' ? strtolower(trim($lang)) : null;
+
+        if ($this->seo->isHiddenFromSearch) {
+            return (new Response(
+                $this->feeds->renderEmptyJsonFeed(),
+                HttpStatus::OK,
+                ['Content-Type' => 'application/feed+json; charset=UTF-8'],
+            ))
+                ->withHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->withNoCache();
+        }
 
         return (new Response(
             $this->feeds->renderJsonFeed($cleanLang),
@@ -85,6 +96,16 @@ final class SeoController
     {
         $lang = $request->routeParam('lang') ?? $request->queryParam('lang');
         $cleanLang = is_string($lang) && trim($lang) !== '' ? strtolower(trim($lang)) : null;
+
+        if ($this->seo->isHiddenFromSearch) {
+            return (new Response(
+                $this->feeds->renderEmptyRssXml(),
+                HttpStatus::OK,
+                ['Content-Type' => 'application/rss+xml; charset=UTF-8'],
+            ))
+                ->withHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->withNoCache();
+        }
 
         return (new Response(
             $this->feeds->renderRssXml($cleanLang),
@@ -115,6 +136,9 @@ final class SeoController
     public function sitemapPosts(Request $request): Response
     {
         $page = max(1, (int) $request->routeParam('page', 1));
+        if (!$this->seo->hasPostsSitemapPage('post', $page)) {
+            return Response::error(HttpStatus::NOT_FOUND, 'Site haritası sayfası bulunamadı.');
+        }
 
         return Response::xml($this->seo->generatePostsSitemap('post', $page))
             ->withCacheControl(1800)
@@ -124,6 +148,9 @@ final class SeoController
     public function sitemapPages(Request $request): Response
     {
         $page = max(1, (int) $request->routeParam('page', 1));
+        if (!$this->seo->hasPostsSitemapPage('page', $page)) {
+            return Response::error(HttpStatus::NOT_FOUND, 'Site haritası sayfası bulunamadı.');
+        }
 
         return Response::xml($this->seo->generatePostsSitemap('page', $page))
             ->withCacheControl(1800)

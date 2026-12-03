@@ -126,6 +126,13 @@ final class FrontController
         }
         $canonical = $index['canonical'];
         $bio = trim($author['bio']);
+        $authorAvatarAbs = $author['avatar_url'] !== ''
+            ? (str_starts_with($author['avatar_url'], '/') ? $this->seo->siteUrl . $author['avatar_url'] : $author['avatar_url'])
+            : null;
+        $authorSameAs = array_values(array_filter(
+            $author['social_links'],
+            static fn(mixed $v): bool => is_string($v) && $v !== '',
+        ));
         $headTags = $this->seo->renderArchiveHeadTags([
             'title' => $author['display_name'] . $index['title_suffix'] . ' | ' . $this->seo->siteName,
             'description' => $bio !== '' ? $bio : ($lang === 'en'
@@ -144,8 +151,8 @@ final class FrontController
             'person' => array_filter([
                 'name' => $author['display_name'],
                 'description' => $bio !== '' ? mb_substr($bio, 0, 300) : null,
-                'image' => $author['avatar_url'] !== '' ? $author['avatar_url'] : null,
-                'sameAs' => $author['social_links'] !== [] ? array_values($author['social_links']) : null,
+                'image' => $authorAvatarAbs,
+                'sameAs' => $authorSameAs !== [] ? $authorSameAs : null,
                 'url' => $canonical,
             ]),
         ]);
@@ -317,6 +324,9 @@ final class FrontController
         if ($useDynamicOg) {
             $headOptions['og_image_width'] = OgImageGenerator::WIDTH;
             $headOptions['og_image_height'] = OgImageGenerator::HEIGHT;
+        } elseif ($featuredMedia !== null && $featuredMedia->width > 0 && $featuredMedia->height > 0) {
+            $headOptions['og_image_width'] = $featuredMedia->width;
+            $headOptions['og_image_height'] = $featuredMedia->height;
         }
         $headTags = $this->seo->renderHeadTags($post, $headOptions);
 
@@ -449,7 +459,8 @@ final class FrontController
         $siteName = $this->seo->siteName;
         $seriesTitle = (string) $series['title'];
         $seriesDesc = trim((string) ($series['description'] ?? ''));
-        $canonical = $this->seo->siteUrl . '/' . $lang . '/series/' . (string) $series['slug'];
+        $index = $this->seo->indexability()->forArchive('/' . $lang . '/series/' . (string) $series['slug'], 1, 1, count($chapters), $lang);
+        $canonical = $index['canonical'];
 
         $headTags = $this->seo->renderArchiveHeadTags([
             'title' => $seriesTitle . ' | ' . $siteName,
@@ -457,6 +468,7 @@ final class FrontController
                 ? sprintf('A %d-part series on %s: %s.', count($chapters), $siteName, $this->titleList($chapters))
                 : sprintf('%s sitesinde %d bölümlük seri: %s.', $siteName, count($chapters), $this->titleList($chapters))),
             'canonical' => $canonical,
+            'robots' => $index['robots'],
             'lang' => $lang,
             'kind' => 'collection',
             'breadcrumbs' => [

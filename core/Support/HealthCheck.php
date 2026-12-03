@@ -11,7 +11,9 @@ use Core\Database;
 use Core\Database\Migrator;
 use Core\Enums\DatabaseDriver;
 use Core\Installer;
+use Core\Security\MaintenanceMode;
 use Core\Security\TransactionalMailer;
+use Core\SeoEngine;
 use Throwable;
 
 /**
@@ -138,6 +140,33 @@ final class HealthCheck
             $this->add('mail', 'E-posta gönderimi', $mail['state'] === 'driver' ? self::OK : self::WARN, $mail['detail']);
         } catch (Throwable $e) {
             $this->add('mail', 'E-posta gönderimi', self::WARN, $e->getMessage());
+        }
+
+        // --- pre-launch traps: hidden from search engines / maintenance mode
+        try {
+            if ($this->app->isInstalled && $this->app->has(Database::class)) {
+                /** @var SeoEngine $seo */
+                $seo = $this->app->make(SeoEngine::class);
+                if ($seo->isHiddenFromSearch) {
+                    $this->add('seo_hidden', 'Arama motoru görünürlüğü', self::WARN, 'Site arama motorlarından gizli (seo_hide_from_search = 1); canlıya almadan kapatın.');
+                } else {
+                    $this->add('seo_hidden', 'Arama motoru görünürlüğü', self::OK, 'indekslenmeye açık');
+                }
+            }
+        } catch (Throwable $e) {
+            $this->add('seo_hidden', 'Arama motoru görünürlüğü', self::WARN, $e->getMessage());
+        }
+
+        try {
+            /** @var MaintenanceMode $maintenance */
+            $maintenance = $this->app->make(MaintenanceMode::class);
+            if ($maintenance->isEnabled) {
+                $this->add('maintenance', 'Bakım modu', self::WARN, 'Bakım modu aktif; ziyaretçiler 503 alıyor.');
+            } else {
+                $this->add('maintenance', 'Bakım modu', self::OK, 'kapalı');
+            }
+        } catch (Throwable $e) {
+            $this->add('maintenance', 'Bakım modu', self::WARN, $e->getMessage());
         }
 
         $fails = count(array_filter($this->checks, static fn(array $c): bool => $c['level'] === self::FAIL));

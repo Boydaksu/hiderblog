@@ -560,6 +560,25 @@ final class App
         $finalized = $headersPolicy->apply($response, $request)
             ->withHeader('X-Correlation-ID', $request->correlationId);
 
+        if (
+            $this->isInstalled
+            && $this->has(Database::class)
+            && !$headersPolicy->isAdminOrInstallerPath($request->path)
+            && !str_starts_with($request->path, '/assets/')
+            && !str_starts_with($request->path, '/theme-assets/')
+            && !$finalized->hasHeader('X-Robots-Tag')
+        ) {
+            try {
+                /** @var SeoEngine $seo */
+                $seo = $this->make(SeoEngine::class);
+                if ($seo->isHiddenFromSearch) {
+                    $finalized = $finalized->withHeader('X-Robots-Tag', 'noindex, nofollow');
+                }
+            } catch (Throwable) {
+                // Database or settings table may not be initialized yet (e.g. during install/recovery).
+            }
+        }
+
         if ($this->isDebug) {
             $finalized = $finalized->withHeader('X-Response-Time', sprintf('%.3fms', $this->uptimeMs));
         }
