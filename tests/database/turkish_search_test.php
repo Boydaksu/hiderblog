@@ -8,6 +8,7 @@ declare(strict_types=1);
  */
 
 use Core\Content\PostRepository;
+use Core\Content\SearchEngine;
 use Core\Content\TaxonomyRepository;
 use Core\Database;
 use Core\Database\Migrator;
@@ -64,6 +65,33 @@ try {
     $repo = new PostRepository($db, new TaxonomyRepository($db));
     $list = $repo->list(['type' => 'post', 'search' => 'istanbul']);
     $assert('admin_post_list_search', $list['total'] === 1, (string) $list['total']);
+
+    // Front search without FTS5 (MariaDB, or SQLite built without it): an old post beyond the
+    // newest 500 is still found, and a locked post never matches on its body.
+    $db->execute('DROP TABLE IF EXISTS posts_fts');
+    $insert = static function (string $slug, string $title, string $content, string $date, int $locked = 0) use ($db): void {
+        $db->insert('posts', [
+            'author_id' => 1, 'type' => 'post', 'status' => 'published', 'lang' => 'tr',
+            'slug' => $slug, 'title' => $title, 'content' => $content, 'content_format' => 'markdown',
+            'is_locked' => $locked, 'published_at' => $date, 'created_at' => $date, 'updated_at' => $date,
+        ]);
+    };
+    $insert('eski-yazi', 'Eski günlerden', 'Boğaziçi ve IŞIKLI sokaklar.', '2001-01-01 00:00:00');
+    $insert('kilitli', 'Üyelere özel', 'Gizli Boğaziçi notu.', '2002-01-01 00:00:00', 1);
+    $db->beginTransaction();
+    for ($i = 0; $i < 600; $i++) {
+        $insert('dolgu-' . $i, 'Dolgu yazısı ' . $i, 'Sıradan içerik.', sprintf('2020-01-01 %02d:%02d:00', intdiv($i, 60) % 24, $i % 60));
+    }
+    $db->commit();
+
+    $engine = new SearchEngine($db);
+    $assert('fallback_used_without_fts', !$engine->isFtsAvailable());
+    $res = $engine->search('bogazici', 'tr');
+    $slugs = array_map(static fn(array $r): string => (string) $r['slug'], $res['items']);
+    $assert('fallback_finds_post_older_than_500', $slugs === ['eski-yazi'], implode(',', $slugs));
+    $res = $engine->search('ışıklı', 'tr');
+    $assert('fallback_folds_dotless_i', array_map(static fn(array $r): string => (string) $r['slug'], $res['items']) === ['eski-yazi']);
+    $assert('fallback_title_match_still_ranked', $engine->search('dolgu 599', 'tr')['total'] >= 1);
 } catch (Throwable $e) {
     $assert('no_exception', false, $e::class . ': ' . $e->getMessage());
 } finally {

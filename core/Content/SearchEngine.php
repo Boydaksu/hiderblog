@@ -21,6 +21,9 @@ final class SearchEngine
 {
     private const array TR_MAP = TurkishFold::MAP;
 
+    /** Upper bound on rows the fallback scores in PHP after the SQL token filter. */
+    private const int FALLBACK_CANDIDATES = 2000;
+
     private ?bool $ftsAvailable = null;
 
     public function __construct(private readonly Database $db)
@@ -261,13 +264,16 @@ final class SearchEngine
      */
     private function searchFallback(string $rawQuery, array $tokens, string $lang, int $page, int $perPage): array
     {
+        // SQL narrows the candidates (every token must appear somewhere); the PHP loop below
+        // decides the real match with Turkish folding and never matches a locked post's body.
+        [$tokenSql, $tokenParams] = $this->candidateFilter($tokens);
         $rows = $this->db->fetchAll(
             "SELECT id, lang, slug, title, excerpt, tldr_summary, content, featured_image_id, published_at, type, is_locked, lock_type
              FROM posts
-             WHERE status = ? AND lang = ? AND type IN ('post', 'page')
+             WHERE status = ? AND lang = ? AND type IN ('post', 'page'){$tokenSql}
              ORDER BY published_at DESC, id DESC
-             LIMIT 500",
-            [PostStatus::PUBLISHED->value, $lang]
+             LIMIT " . self::FALLBACK_CANDIDATES,
+            [PostStatus::PUBLISHED->value, $lang, ...$tokenParams]
         );
 
         $scored = [];
@@ -318,6 +324,35 @@ final class SearchEngine
             'current_page' => $currentPage,
             'last_page' => $lastPage,
         ];
+    }
+
+    /**
+     * One "(title LIKE ? OR excerpt LIKE ? OR tldr_summary LIKE ? OR content LIKE ?)" group per token.
+     * SQLite folds with hb_fold(). MySQL/MariaDB folds case and accents through the
+     * utf8mb4_unicode_ci collation; "i" becomes the one-character wildcard "_" there so that
+     * İ/ı/I/i all pass whatever the collation thinks of the dotless ı.
+     *
+     * @param list<string> $tokens
+     * @return array{0: string, 1: list<string>}
+     */
+    private function candidateFilter(array $tokens): array
+    {
+        $sqlite = $this->db->driver === DatabaseDriver::SQLITE;
+        $columns = ['title', "COALESCE(excerpt, '')", "COALESCE(tldr_summary, '')", "COALESCE(content, '')"];
+        $sql = '';
+        $params = [];
+        foreach ($tokens as $tok) {
+            // Tokens hold only letters and digits (normalizeTurkish), so no LIKE escaping is needed.
+            $pattern = '%' . ($sqlite ? $tok : str_replace('i', '_', $tok)) . '%';
+            $parts = [];
+            foreach ($columns as $col) {
+                $parts[] = ($sqlite ? 'hb_fold(' . $col . ')' : $col) . ' LIKE ?';
+                $params[] = $pattern;
+            }
+            $sql .= ' AND (' . implode(' OR ', $parts) . ')';
+        }
+
+        return [$sql, $params];
     }
 
     /**
