@@ -267,6 +267,10 @@ final class InstallProfile
             '/config.php',
             '/config.example.php',
             '/cron.php',
+            '/backup.php',
+            '/migrate.php',
+            '/doctor.php',
+            '/user.php',
         ];
 
         foreach ($blockedPrefixes as $prefix) {
@@ -301,10 +305,13 @@ final class InstallProfile
         }
 
         /** @var list<string> $trustedProxies */
-        $trustedProxies = array_values(array_filter(
-            $config->array('security.trusted_proxies', []),
-            static fn(mixed $item): bool => is_string($item) && $item !== '',
-        ));
+        $trustedProxies = array_values(array_unique(array_filter(
+            array_merge(
+                $config->array('security.trusted_proxies', []),
+                self::readEnvTrustedProxies(),
+            ),
+            static fn(mixed $item): bool => is_string($item) && trim($item) !== '',
+        )));
 
         $request = Request::capture($trustedProxies);
         $policy = new SecurityHeadersPolicy($config);
@@ -373,5 +380,25 @@ final class InstallProfile
         $serverVal = $_SERVER['HIDERBLOG_INSTALL_TOKEN'] ?? null;
 
         return is_string($serverVal) && trim($serverVal) !== '' ? trim($serverVal) : null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function readEnvTrustedProxies(): array
+    {
+        $val = getenv('HIDERBLOG_TRUSTED_PROXIES');
+        if (!is_string($val) || trim($val) === '') {
+            $val = $_SERVER['HIDERBLOG_TRUSTED_PROXIES'] ?? '';
+        }
+
+        if (!is_string($val) || trim($val) === '') {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_map('trim', explode(',', $val)),
+            static fn(string $item): bool => $item !== '',
+        ));
     }
 }

@@ -314,11 +314,15 @@ final class App
             }
 
             if ($this->config->bool('security.force_https', false) && !$request->isSecure) {
-                $httpsUrl = 'https://' . $request->host . $request->uri;
-                return $this->finalizeResponse(
-                    Response::redirect($httpsUrl, HttpStatus::MOVED_PERMANENTLY),
-                    $request,
-                );
+                $targetHost = $this->resolveForceHttpsHost($request);
+                if ($targetHost !== null) {
+                    $httpsUrl = 'https://' . $targetHost . $request->uri;
+
+                    return $this->finalizeResponse(
+                        Response::redirect($httpsUrl, HttpStatus::MOVED_PERMANENTLY),
+                        $request,
+                    );
+                }
             }
 
             if ($headersPolicy->requiresHttpsForAdmin($request)) {
@@ -496,6 +500,25 @@ final class App
         }
 
         return $router;
+    }
+
+    private function resolveForceHttpsHost(Request $request): ?string
+    {
+        $configuredHost = strtolower(trim((string) (parse_url($this->config->baseUrl, PHP_URL_HOST) ?? '')));
+        if ($configuredHost !== '') {
+            $configuredPort = parse_url($this->config->baseUrl, PHP_URL_PORT);
+
+            return is_int($configuredPort) && $configuredPort > 0 && $configuredPort !== 443
+                ? $configuredHost . ':' . $configuredPort
+                : $configuredHost;
+        }
+
+        $allowedHosts = array_values(array_filter(
+            $this->config->array('security.allowed_hosts', []),
+            static fn(mixed $item): bool => is_string($item) && trim($item) !== '',
+        ));
+
+        return $allowedHosts !== [] ? $request->host : null;
     }
 
     private function dispatch(Request $request): Response

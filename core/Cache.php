@@ -314,6 +314,10 @@ final class Cache
             return ['cacheable' => false, 'reason' => 'dynamic_or_privileged_path'];
         }
 
+        if (!$this->isHostCacheable($request)) {
+            return ['cacheable' => false, 'reason' => 'unconfigured_host'];
+        }
+
         if ($this->cacheKeyRelativePath($request) === null) {
             return ['cacheable' => false, 'reason' => 'invalid_path_segments'];
         }
@@ -419,10 +423,11 @@ final class Cache
         // Strict Host + Scheme isolation: fail-closed on missing or mismatched host or http/https metadata
         $metaHost = strtolower((string) ($meta['host'] ?? ''));
         $metaScheme = strtolower((string) ($meta['scheme'] ?? ''));
+        $effectiveHost = $this->effectiveCacheHost($request);
         if (
             $metaHost === ''
             || $metaScheme === ''
-            || $metaHost !== strtolower($request->host)
+            || $metaHost !== $effectiveHost
             || $metaScheme !== strtolower($request->scheme)
         ) {
             @unlink($htmlFile);
@@ -448,7 +453,7 @@ final class Cache
         if ($etag !== '' && $ifNoneMatch !== '' && trim($ifNoneMatch, '"W/ ') === trim($etag, '"W/ ')) {
             $res304 = (new Response('', HttpStatus::NOT_MODIFIED))
                 ->withETag($etag)
-                ->withCacheControl($ttlRemaining)
+                ->withHeader('Cache-Control', 'public, max-age=0, s-maxage=' . $ttlRemaining . ', must-revalidate')
                 ->withHeader('X-Cache', 'HIT');
 
             if ($metaVary !== '') {
@@ -511,6 +516,10 @@ final class Cache
         $etag = substr(hash('sha256', $response->body), 0, 24);
         $allTags = $this->extractTags($response, $tags, $request->path);
 
+        if ((self::pageNumber($request) ?? 1) > 1 && !self::isArchiveTagged($allTags)) {
+            return false;
+        }
+
         $htmlFile = $this->pagesDir . '/' . $rel;
         $metaFile = $htmlFile . '.meta.json';
         $this->ensureDir(dirname($htmlFile));
@@ -521,7 +530,7 @@ final class Cache
         $meta = [
             'path' => $request->path,
             'rel' => $rel,
-            'host' => strtolower($request->host),
+            'host' => $this->effectiveCacheHost($request),
             'scheme' => strtolower($request->scheme),
             'etag' => $etag,
             'build' => $this->themeFingerprint(),
@@ -845,21 +854,23 @@ final class Cache
 
             if ($this->isResponseCacheable($request, $response)) {
                 $tags = $this->extractTags($response, [], $request->path);
-                $etag = substr(hash('sha256', $response->body), 0, 24);
+                if ((self::pageNumber($request) ?? 1) === 1 || self::isArchiveTagged($tags)) {
+                    $etag = substr(hash('sha256', $response->body), 0, 24);
 
-                $response = $response
-                    ->withHeader('X-Cache', 'MISS')
-                    ->withETag($etag);
+                    $response = $response
+                        ->withHeader('X-Cache', 'MISS')
+                        ->withETag($etag);
 
-                if (!$response->hasHeader('Cache-Control')) {
-                    $response = $response->withCacheControl($this->defaultPageTtl);
+                    if (!$response->hasHeader('Cache-Control')) {
+                        $response = $response->withCacheControl($this->defaultPageTtl);
+                    }
+
+                    if ($this->isLiteSpeedEnabled && !$response->hasHeader('X-LiteSpeed-Cache-Control')) {
+                        $response = $response->withLiteSpeedCache($this->liteSpeedTtl, $tags);
+                    }
+
+                    $this->storePage($request, $response, $tags);
                 }
-
-                if ($this->isLiteSpeedEnabled && !$response->hasHeader('X-LiteSpeed-Cache-Control')) {
-                    $response = $response->withLiteSpeedCache($this->liteSpeedTtl, $tags);
-                }
-
-                $this->storePage($request, $response, $tags);
             }
 
             return $this->applyPendingPurgeHeaders($response);
@@ -926,6 +937,9 @@ final class Cache
                     return null;
                 }
                 $page = (int) $value;
+                if ($page > 100) {
+                    return null;
+                }
                 continue;
             }
             if (str_starts_with($key, 'utm_') || in_array($key, self::TRACKING_PARAMS, true)) {
@@ -950,9 +964,80 @@ final class Cache
             $rel = substr($rel, 0, -strlen('index.html')) . 'page-' . $page . '.html';
         }
 
-        $partition = substr(hash('sha256', strtolower($request->host) . '|' . strtolower($request->scheme)), 0, 16);
+        $partition = substr(hash('sha256', $this->effectiveCacheHost($request) . '|' . strtolower($request->scheme)), 0, 16);
 
         return '_hosts/' . $partition . '/' . $rel;
+    }
+
+    /**
+     * @param list<string> $tags
+     */
+    private static function isArchiveTagged(array $tags): bool
+    {
+        foreach ($tags as $tag) {
+            if (
+                $tag === 'home'
+                || $tag === 'taxonomies'
+                || $tag === 'series'
+                || str_starts_with($tag, 'archive:')
+                || str_starts_with($tag, 'author:')
+                || str_starts_with($tag, 'series:')
+                || str_starts_with($tag, 'category:')
+                || str_starts_with($tag, 'tag:')
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function configuredBaseHost(): string
+    {
+        return strtolower(trim((string) (parse_url($this->config->baseUrl, PHP_URL_HOST) ?? ''), '[]'));
+    }
+
+    private function hasAllowedHosts(): bool
+    {
+        foreach ($this->config->array('security.allowed_hosts', []) as $item) {
+            if (is_string($item) && trim($item) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isHostCacheable(Request $request): bool
+    {
+        if ($this->hasAllowedHosts()) {
+            return true;
+        }
+
+        $baseHost = $this->configuredBaseHost();
+        if ($baseHost === '') {
+            return true;
+        }
+
+        $reqHost = strtolower($request->hostWithoutPort());
+        if ($reqHost === $baseHost) {
+            return true;
+        }
+
+        $loopback = ['127.0.0.1', 'localhost', '::1'];
+
+        return in_array($baseHost, $loopback, true) && in_array($reqHost, $loopback, true);
+    }
+
+    private function effectiveCacheHost(Request $request): string
+    {
+        if ($this->hasAllowedHosts()) {
+            return strtolower($request->host);
+        }
+
+        $baseHost = $this->configuredBaseHost();
+
+        return $baseHost !== '' ? $baseHost : strtolower($request->host);
     }
 
     /**

@@ -287,6 +287,11 @@ final class Installer
             || (!str_starts_with($siteUrl, 'http://') && !str_starts_with($siteUrl, 'https://'))
         ) {
             $errors['site_url'] = 'Geçerli bir site adresi girin (örn. https://alanadiniz.com).';
+        } else {
+            $urlPath = trim((string) (parse_url($siteUrl, PHP_URL_PATH) ?? ''), '/');
+            if ($urlPath !== '') {
+                $errors['site_url'] = 'Alt klasör kurulumu (ör. /blog) desteklenmez; kök alan adı veya alt alan adı (ör. https://blog.alanadiniz.com) kullanın.';
+            }
         }
 
         $timezone = trim((string) ($input['timezone'] ?? 'Europe/Istanbul'));
@@ -323,9 +328,9 @@ final class Installer
             if (!extension_loaded('pdo_sqlite')) {
                 $errors['db_driver'] = 'Sunucuda pdo_sqlite eklentisi yüklü değil.';
             }
-            $sqlitePath = trim((string) ($input['sqlite_path'] ?? 'storage/database.sqlite'));
-            if ($sqlitePath === '' || str_contains($sqlitePath, '..') || str_contains($sqlitePath, "\0")) {
-                $errors['sqlite_path'] = 'Geçerli ve güvenli bir SQLite dosya yolu girin.';
+            $sqliteErr = self::validateSqlitePath((string) ($input['sqlite_path'] ?? 'storage/database.sqlite'));
+            if ($sqliteErr !== null) {
+                $errors['sqlite_path'] = $sqliteErr;
             }
         }
 
@@ -373,6 +378,14 @@ final class Installer
         $cleanupProbeFiles = [];
 
         try {
+            $driver = DatabaseDriver::fromString((string) ($input['db_driver'] ?? 'mysql'));
+            if ($driver === DatabaseDriver::SQLITE) {
+                $sqliteErr = self::validateSqlitePath((string) ($input['sqlite_path'] ?? 'storage/database.sqlite'));
+                if ($sqliteErr !== null) {
+                    return ['ok' => false, 'error' => $sqliteErr];
+                }
+            }
+
             $dbConfig = $this->extractDbConfig($input);
             $driverEnum = DatabaseDriver::fromString((string) ($dbConfig['driver'] ?? 'sqlite'));
 
@@ -617,7 +630,7 @@ final class Installer
                 'app_key_id' => 'k1',
                 'previous_app_keys' => [],
                 'trusted_proxies' => [],
-                'allowed_hosts' => [],
+                'allowed_hosts' => self::deriveAllowedHosts($siteUrl),
                 'force_https' => str_starts_with($siteUrl, 'https://'),
                 'force_https_admin' => str_starts_with($siteUrl, 'https://'),
                 'csp_mode' => 'enforce',
@@ -902,6 +915,57 @@ final class Installer
         @chmod($secretFile, 0600);
 
         return $secret;
+    }
+
+    /**
+     * Ensures SQLite DB stays strictly inside storage/ as a relative .sqlite/.sqlite3 file.
+     */
+    private static function validateSqlitePath(string $rawPath): ?string
+    {
+        $normalized = str_replace('\\', '/', trim($rawPath));
+        if (
+            $normalized === ''
+            || str_starts_with($normalized, '/')
+            || preg_match('#^[a-zA-Z]:/#', $normalized) === 1
+            || str_contains($normalized, "\0")
+            || str_contains($normalized, '..')
+            || str_starts_with($normalized, 'file:')
+            || !str_starts_with($normalized, 'storage/')
+            || preg_match('/\.(?:sqlite|sqlite3)$/i', $normalized) !== 1
+        ) {
+            return 'SQLite yolu storage/ klasörü içinde göreli ve .sqlite/.sqlite3 uzantılı olmalıdır (örn. storage/database.sqlite).';
+        }
+
+        return null;
+    }
+
+    /**
+     * Derives initial allowed_hosts from the installed site URL.
+     *
+     * @return list<string>
+     */
+    private static function deriveAllowedHosts(string $siteUrl): array
+    {
+        $host = strtolower(trim((string) (parse_url($siteUrl, PHP_URL_HOST) ?? ''), '[]'));
+        if ($host === '') {
+            return [];
+        }
+
+        if (in_array($host, ['127.0.0.1', 'localhost', '::1'], true)) {
+            return ['127.0.0.1', 'localhost', '[::1]'];
+        }
+
+        $hosts = [$host];
+        $bare = str_starts_with($host, 'www.') ? substr($host, 4) : $host;
+        if ($bare !== '' && str_contains($bare, '.')) {
+            if (!str_starts_with($host, 'www.') && substr_count($bare, '.') === 1) {
+                $hosts[] = 'www.' . $bare;
+            } elseif (str_starts_with($host, 'www.')) {
+                $hosts[] = $bare;
+            }
+        }
+
+        return array_values(array_unique($hosts));
     }
 
     /**

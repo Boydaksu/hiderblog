@@ -219,7 +219,7 @@ try {
 
     // HTTP /install.php request against installed site must return 403
     $installedApp = new App($instRoot, Config::fromFile($instRoot), registerErrorHandlers: false);
-    $reinstallHttpRes = $installedApp->handle(new Request(HttpMethod::GET, '/install.php', server: ['HTTPS' => 'on']));
+    $reinstallHttpRes = $installedApp->handle(new Request(HttpMethod::GET, '/install.php', headers: ['host' => 'blog.example.test'], server: ['HTTPS' => 'on']));
     $assert(
         'sec06_http_install_php_returns_403_once_installed',
         $reinstallHttpRes->statusCode === 403,

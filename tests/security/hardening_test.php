@@ -94,6 +94,71 @@ $assert('beacon_rate_limited', str_contains($src('core/Controllers/EngagementCon
 $assert('analytics_daily_path_cap', str_contains($src('modules/analytics/AnalyticsEngine.php'), 'dailyPathLimitReached'));
 $assert('log404_capped', str_contains($src('core/SeoEngine.php'), 'make404Room'));
 
+// Phase 1 launch blockers
+$assert('root_htaccess_allows_well_known', str_contains($src('.htaccess'), '\\.well-known/'));
+$rootInstallSrc = $src('install.php');
+$assert('root_install_php_fail_closed_503', str_contains($rootInstallSrc, 'http_response_code(503)') && !str_contains($rootInstallSrc, 'handleHttpEntrypoint'));
+$assert(
+    'sensitive_cli_scripts_blocked',
+    Core\Security\InstallProfile::isSensitiveProbePath('/backup.php')
+        && Core\Security\InstallProfile::isSensitiveProbePath('/migrate.php')
+        && Core\Security\InstallProfile::isSensitiveProbePath('/doctor.php')
+        && Core\Security\InstallProfile::isSensitiveProbePath('/user.php'),
+);
+
+$tmpInst = rtrim(str_replace('\\', '/', sys_get_temp_dir()), '/') . '/hb_inst_val_' . bin2hex(random_bytes(4));
+@mkdir($tmpInst . '/storage', 0775, true);
+$instCheck = new Core\Installer($tmpInst, $tmpInst . '/public');
+$subErrs = $instCheck->validateInput([
+    'site_name' => 'Test',
+    'site_url' => 'https://example.com/blog',
+    'timezone' => 'Europe/Istanbul',
+    'locale' => 'tr',
+    'db_driver' => 'sqlite',
+    'sqlite_path' => 'public/leak.txt',
+    'admin_path' => 'yonetim-ab12',
+    'admin_username' => 'adminuser',
+    'admin_email' => 'a@example.com',
+    'admin_display_name' => 'Admin',
+    'admin_password' => 'StrongPassphrase!2026',
+    'admin_password_confirm' => 'StrongPassphrase!2026',
+]);
+$probeBadDb = $instCheck->testDatabase(['db_driver' => 'sqlite', 'sqlite_path' => '../escape.sqlite']);
+$assert(
+    'installer_rejects_subdir_and_unsafe_sqlite_path',
+    isset($subErrs['site_url'], $subErrs['sqlite_path']) && ($probeBadDb['ok'] ?? true) === false,
+    json_encode([$subErrs, $probeBadDb]),
+);
+$forceHttpsApp = new Core\App($tmpInst, new Core\Config($tmpInst, [
+    'app' => ['url' => 'https://site.example', 'env' => 'production'],
+    'security' => ['app_key' => str_repeat('b', 64), 'allowed_hosts' => [], 'force_https' => true],
+], true), registerErrorHandlers: false);
+$redirRes = $forceHttpsApp->handle(new Core\Request(Core\Enums\HttpMethod::GET, '/tr', headers: ['host' => 'evil.attacker'], server: ['HTTPS' => 'off']));
+$assert(
+    'force_https_uses_configured_host_not_request_host',
+    $redirRes->statusCode === 301 && $redirRes->header('Location') === 'https://site.example/tr',
+    (string) ($redirRes->header('Location') ?? ''),
+);
+@rmdir($tmpInst . '/storage');
+@rmdir($tmpInst);
+
+$parsedSocial = Core\Auth\UserRepository::parseSocialLinks("GitHub | https://github.com/hider\nhttps://example.com/@ali");
+$pubAuthorMethod = new ReflectionMethod(Core\Content\AuthorRepository::class, 'publicView');
+$pubAuthor = $pubAuthorMethod->invoke(null, [
+    'id' => 1,
+    'author_slug' => 'ali',
+    'display_name' => 'Ali',
+    'bio' => '',
+    'avatar_url' => '',
+    'social_links' => $parsedSocial,
+]);
+$assert(
+    'author_social_links_roundtrip',
+    ($pubAuthor['social_links']['GitHub'] ?? '') === 'https://github.com/hider'
+        && ($pubAuthor['social_links']['example.com'] ?? '') === 'https://example.com/@ali',
+    json_encode($pubAuthor['social_links']),
+);
+
 $passed = count(array_filter($checks, static fn(array $c): bool => $c['ok']));
 $failed = count($checks) - $passed;
 echo json_encode([

@@ -118,9 +118,18 @@ final class AuthorRepository
         $links = [];
         $decoded = json_decode((string) ($row['social_links'] ?? ''), true);
         if (is_array($decoded)) {
-            foreach ($decoded as $name => $url) {
-                if (is_string($url) && preg_match('#^https?://#i', $url) === 1) {
-                    $links[(string) $name] = $url;
+            foreach ($decoded as $name => $item) {
+                if (is_array($item)) {
+                    $url = isset($item['url']) && is_string($item['url']) ? trim($item['url']) : '';
+                    if ($url !== '' && preg_match('#^https?://#i', $url) === 1) {
+                        $label = trim((string) ($item['label'] ?? ''));
+                        if ($label === '') {
+                            $label = (string) (parse_url($url, PHP_URL_HOST) ?? 'Bağlantı');
+                        }
+                        $links[$label] = $url;
+                    }
+                } elseif (is_string($item) && preg_match('#^https?://#i', $item) === 1) {
+                    $links[(string) $name] = $item;
                 }
             }
         }

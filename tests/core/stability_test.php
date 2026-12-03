@@ -88,11 +88,17 @@ try {
     $assert('utm_request_cacheable', $cache->evaluateRequestPolicy($req('/yazi?utm_source=x&fbclid=1'))['cacheable']);
     $assert('other_query_not_cacheable', !$cache->evaluateRequestPolicy($req('/ara?q=php'))['cacheable']);
     $assert('bad_page_not_cacheable', !$cache->evaluateRequestPolicy($req('/?page=abc'))['cacheable']);
+    $assert('huge_page_number_not_cacheable', !$cache->evaluateRequestPolicy($req('/?page=5000'))['cacheable']);
     $cache->storePage($req('/kategori/php'), $html('<p>sayfa 1</p>'), ['archive:tr']);
     $cache->storePage($req('/kategori/php?page=2'), $html('<p>sayfa 2</p>'), ['archive:tr']);
+    $assert('single_post_page2_not_stored', !$cache->storePage($req('/tr/tekil-yazi?page=2'), $html('<p>tekil</p>'), ['post:1', 'lang:tr']));
     $p1 = $cache->servePage($req('/kategori/php?utm_campaign=x'));
     $p2 = $cache->servePage($req('/kategori/php?page=2'));
     $assert('pages_cached_separately', $p1 !== null && str_contains($p1->body, 'sayfa 1') && $p2 !== null && str_contains($p2->body, 'sayfa 2'));
+    $etag1 = $p1 !== null ? (string) ($p1->header('ETag') ?? '') : '';
+    $req304 = Request::create(HttpMethod::GET, '/kategori/php', headers: ['Accept' => 'text/html', 'If-None-Match' => $etag1], server: ['HTTP_HOST' => 'blog.test']);
+    $res304 = $etag1 !== '' ? $cache->servePage($req304) : null;
+    $assert('cache_304_keeps_max_age_zero', $res304 !== null && $res304->statusCode === 304 && str_contains((string) ($res304->header('Cache-Control') ?? ''), 'max-age=0'));
     $cache->batchPurges(static function () use ($cache): void {
         $cache->purgeTags(['archive:tr']);
         $cache->purgeTags(['post:1']);
