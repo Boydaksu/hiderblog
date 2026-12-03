@@ -890,6 +890,10 @@ final class Cache
             $this->purgeForPost($post);
         }, priority: 10);
 
+        Event::listen('post.status_changed', function (array $post): void {
+            $this->purgeForPost($post);
+        }, priority: 10);
+
         Event::listen('taxonomy.after_save', function (): void {
             $this->purgeTags(['home', 'taxonomies', 'sitemap', 'llms']);
         }, priority: 10);

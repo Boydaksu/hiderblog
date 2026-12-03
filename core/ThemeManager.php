@@ -434,7 +434,7 @@ final class ThemeManager
             ? $data['lang']
             : $this->config->defaultLocale;
         $chain = $this->resolutionChain();
-        $translator = Translator::forLocale($lang, $chain[0] ?? ($this->themesDir . '/default'));
+        $translator = Translator::forLocale($lang, $chain !== [] ? $chain : ($this->themesDir . '/default'));
         $t = static fn(string $key, array $params = [], ?string $fallback = null): string => $translator->get($key, $params, $fallback);
         $theme = $this;
 

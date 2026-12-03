@@ -28,6 +28,7 @@ $path = rtrim(str_replace('\\', '/', sys_get_temp_dir()), '/') . '/hb_trsearch_'
 try {
     $assert('fold_basic', TurkishFold::fold('İSTANBUL Işık ŞEHİR çöğü') === 'istanbul isik sehir cogu');
     $assert('pattern_escapes_wildcards', TurkishFold::containsPattern('%5_!') === '%!%5!_!!%');
+    $assert('mariadb_pattern_folds_turkish_i', TurkishFold::containsPattern('İstanbul', false) === '%_stanbul%' && TurkishFold::containsPattern('Işık_50%', false) === '%_ş_k!_50!%%');
 
     $db = new Database(['driver' => 'sqlite', 'sqlite_path' => $path]);
     (new Migrator($db, $repoRoot . '/core/Database/migrations'))->migrate();
@@ -92,6 +93,17 @@ try {
     $res = $engine->search('ışıklı', 'tr');
     $assert('fallback_folds_dotless_i', array_map(static fn(array $r): string => (string) $r['slug'], $res['items']) === ['eski-yazi']);
     $assert('fallback_title_match_still_ranked', $engine->search('dolgu 599', 'tr')['total'] >= 1);
+
+    // QueryBuilder::exists() compiles JOIN clauses before WHERE conditions.
+    $tax = new TaxonomyRepository($db);
+    $catId = $tax->create(['type' => 'category', 'lang' => 'tr', 'name' => 'Join Test', 'slug' => 'join-test']);
+    $firstPostId = (int) $db->fetchColumn('SELECT id FROM posts LIMIT 1');
+    $db->insert('post_taxonomies', ['post_id' => $firstPostId, 'taxonomy_id' => $catId]);
+    $joinExists = $db->table('posts', 'p')
+        ->join('post_taxonomies', 'p.id', '=', 'pt.post_id', 'INNER', 'pt')
+        ->where('pt.taxonomy_id', $catId)
+        ->exists();
+    $assert('query_builder_exists_includes_joins', $joinExists);
 } catch (Throwable $e) {
     $assert('no_exception', false, $e::class . ': ' . $e->getMessage());
 } finally {

@@ -15,7 +15,7 @@ declare(strict_types=1);
 <span>&copy; <?= gmdate('Y') ?> <?= $e($siteName ?? 'HiderBlog') ?> &mdash; Child Theme</span>
 <div class="meta-row">
 <a href="/sitemap.xml">Sitemap</a>
-<a href="/llms.txt">llms.txt</a>
+<?php if ($llmsEnabled ?? true): ?><a href="/llms.txt">llms.txt</a><?php endif ?>
 </div>
 </div>
 </footer>

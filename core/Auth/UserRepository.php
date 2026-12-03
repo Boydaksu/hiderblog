@@ -116,9 +116,7 @@ final class UserRepository
         }
 
         $displayName = trim((string) ($data['display_name'] ?? ''));
-        if ($displayName === '') {
-            $displayName = $username;
-        }
+        $displayName = $displayName !== '' ? mb_substr($displayName, 0, 120) : $username;
 
         $role = UserRole::fromString((string) ($data['role'] ?? 'author'));
         $bio = $this->sanitizeBio((string) ($data['bio'] ?? ''));
@@ -339,10 +337,10 @@ final class UserRepository
             return null;
         }
         if (str_starts_with($url, '/') && !str_starts_with($url, '//')) {
-            return mb_substr($url, 0, 500);
+            return mb_substr($url, 0, 255);
         }
         if (self::isSafeHttpUrl($url)) {
-            return mb_substr($url, 0, 500);
+            return mb_substr($url, 0, 255);
         }
 
         throw new \InvalidArgumentException('Avatar URL yalnızca http(s):// veya / ile başlayan yerel yol olabilir.');
@@ -359,8 +357,8 @@ final class UserRepository
     private function validateUsername(string $raw): string
     {
         $username = strtolower(trim($raw));
-        if (!preg_match('/^[a-z0-9][a-z0-9._-]{2,63}$/', $username)) {
-            throw new \InvalidArgumentException('Kullanıcı adı 3-64 karakter olmalı ve yalnızca küçük harf, rakam, ., _, - içerebilir.');
+        if (!preg_match('/^[a-z0-9][a-z0-9._-]{2,59}$/', $username)) {
+            throw new \InvalidArgumentException('Kullanıcı adı 3-60 karakter olmalı ve yalnızca küçük harf, rakam, ., _, - içerebilir.');
         }
 
         return $username;
@@ -369,8 +367,8 @@ final class UserRepository
     private function validateEmail(string $raw): string
     {
         $email = strtolower(trim($raw));
-        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            throw new \InvalidArgumentException('Geçerli bir e-posta adresi girin.');
+        if ($email === '' || mb_strlen($email) > 190 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new \InvalidArgumentException('Geçerli ve en fazla 190 karakterlik bir e-posta adresi girin.');
         }
 
         return $email;

@@ -267,6 +267,15 @@ final class CommentEngine
         $created = $this->db->table('comments')->where('id', $commentId)->first();
         if ($created !== null) {
             Event::dispatch('comment.submitted', $created);
+            if ($status !== 'spam') {
+                Event::dispatch('comment.created', [
+                    'id' => $commentId,
+                    'post_id' => $postId,
+                    'author_name' => $name,
+                    'content' => $content,
+                    'status' => $status,
+                ]);
+            }
         }
 
         return [

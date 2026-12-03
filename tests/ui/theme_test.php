@@ -143,6 +143,19 @@ try {
     $assert('single_rail_reading_progress', str_contains($single, 'data-rail-progress') && str_contains($single, 'data-rail-progress-value'));
     $assert('html_revalidates_in_browser', str_contains((string) $app->handle(new Request(HttpMethod::GET, '/tr/ucuncu-yazi'))->header('Cache-Control'), 'max-age=0, s-maxage='));
     $assert('theme_has_no_inline_scripts', !preg_match('#<script(?![^>]*(application/ld\+json|data-post-id|src=))[^>]*>#', $home . $single), 'only JSON-LD and the analytics beacon may be inline');
+
+    // Child theme translation chain merges parent fallback + child overrides cleanly per locale.
+    $parentT = $tmpRoot . '/parent-theme';
+    $childT = $tmpRoot . '/child-theme';
+    @mkdir($parentT . '/lang', 0775, true);
+    @mkdir($childT . '/lang', 0775, true);
+    file_put_contents($parentT . '/lang/tr.php', "<?php return ['nav.home' => 'Ana Sayfa', 'nav.about' => 'Hakkında'];\n");
+    file_put_contents($parentT . '/lang/en.php', "<?php return ['nav.home' => 'Home', 'nav.about' => 'About'];\n");
+    file_put_contents($childT . '/lang/tr.php', "<?php return ['nav.about' => 'Özel Hakkında'];\n");
+    file_put_contents($childT . '/lang/en.php', "<?php return ['nav.home' => 'Start'];\n");
+    Core\Support\Translator::clearCache();
+    $trEn = Core\Support\Translator::forLocale('en', [$childT, $parentT]);
+    $assert('child_theme_translator_merges_parent_per_locale', $trEn->get('nav.home') === 'Start' && $trEn->get('nav.about') === 'About');
 } finally {
     Core\Event::clear();
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmpRoot, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);

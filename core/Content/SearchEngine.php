@@ -40,11 +40,22 @@ final class SearchEngine
             }
         }, priority: 25);
 
-        Event::listen('post.deleted', function (int $postId): void {
+        Event::listen('post.after_delete', function (array|int $post): void {
             try {
-                $this->removePost($postId);
+                $postId = is_array($post) ? (int) ($post['id'] ?? 0) : $post;
+                if ($postId > 0) {
+                    $this->removePost($postId);
+                }
             } catch (Throwable) {
                 // Ignore if index table does not exist.
+            }
+        }, priority: 25);
+
+        Event::listen('post.status_changed', function (array $post): void {
+            try {
+                $this->syncPost($post);
+            } catch (Throwable) {
+                // Index refresh must never break status transitions.
             }
         }, priority: 25);
     }
@@ -198,6 +209,11 @@ final class SearchEngine
             if ($res !== null) {
                 return $res;
             }
+        } elseif ($this->db->driver === DatabaseDriver::MYSQL) {
+            $res = $this->searchViaMysqlFulltext($tokens, $lang, $page, $perPage);
+            if ($res !== null) {
+                return $res;
+            }
         }
 
         return $this->searchFallback($q, $tokens, $lang, $page, $perPage);
@@ -259,6 +275,50 @@ final class SearchEngine
     }
 
     /**
+     * Uses MariaDB/MySQL FULLTEXT index in boolean mode as a fast candidate filter when
+     * tokens meet standard InnoDB word length (>= 3), then scores/filters locked posts in PHP.
+     *
+     * @param list<string> $tokens
+     * @return array{items: list<array<string, mixed>>, total: int, current_page: int, last_page: int}|null
+     */
+    private function searchViaMysqlFulltext(array $tokens, string $lang, int $page, int $perPage): ?array
+    {
+        foreach ($tokens as $tok) {
+            if (mb_strlen($tok) < 3) {
+                return null;
+            }
+        }
+
+        $booleanTerms = implode(' ', array_map(
+            static fn(string $tok): string => '+' . preg_replace('/[^\p{L}\p{N}_]/u', '', $tok) . '*',
+            $tokens,
+        ));
+        if (trim($booleanTerms) === '') {
+            return null;
+        }
+
+        try {
+            $rows = $this->db->fetchAll(
+                "SELECT id, lang, slug, title, excerpt, tldr_summary, content, featured_image_id, published_at, type, is_locked, lock_type
+                 FROM posts
+                 WHERE status = ? AND lang = ? AND type IN ('post', 'page')
+                   AND MATCH(title, excerpt, content) AGAINST(? IN BOOLEAN MODE)
+                 LIMIT " . self::FALLBACK_CANDIDATES,
+                [PostStatus::PUBLISHED->value, $lang, $booleanTerms],
+            );
+            if ($rows === []) {
+                // Fall back cleanly in case stopwords, Turkish ı folding, or index state hid matches.
+                return null;
+            }
+
+            $result = $this->scoreAndPaginateCandidates($rows, $tokens, $page, $perPage);
+            return $result['total'] > 0 ? $result : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * @param list<string> $tokens
      * @return array{items: list<array<string, mixed>>, total: int, current_page: int, last_page: int}
      */
@@ -276,6 +336,16 @@ final class SearchEngine
             [PostStatus::PUBLISHED->value, $lang, ...$tokenParams]
         );
 
+        return $this->scoreAndPaginateCandidates($rows, $tokens, $page, $perPage);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @param list<string> $tokens
+     * @return array{items: list<array<string, mixed>>, total: int, current_page: int, last_page: int}
+     */
+    private function scoreAndPaginateCandidates(array $rows, array $tokens, int $page, int $perPage): array
+    {
         $scored = [];
         foreach ($rows as $row) {
             $locked = self::isRowLocked($row);

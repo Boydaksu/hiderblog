@@ -21,16 +21,29 @@ final class Translator
     ) {
     }
 
-    public static function forLocale(string $locale, ?string $themeDir = null): self
+    /**
+     * Loads translations for $locale across a theme resolution chain (child overrides parent).
+     *
+     * @param string|list<string>|null $themeDir
+     */
+    public static function forLocale(string $locale, string|array|null $themeDir = null): self
     {
         $clean = preg_replace('/[^a-z]/', '', strtolower(trim($locale))) ?: 'tr';
-        $dir = $themeDir !== null ? rtrim(str_replace('\\', '/', $themeDir), '/') : '';
-        $cacheKey = $dir . '|' . $clean;
+        $dirs = is_array($themeDir)
+            ? array_values(array_filter(array_map(
+                static fn(mixed $d): string => is_string($d) ? rtrim(str_replace('\\', '/', $d), '/') : '',
+                $themeDir,
+            )))
+            : ($themeDir !== null && $themeDir !== '' ? [rtrim(str_replace('\\', '/', $themeDir), '/')] : []);
+        $cacheKey = implode('>', $dirs) . '|' . $clean;
 
         if (!isset(self::$cache[$cacheKey])) {
             $messages = [];
-            if ($dir !== '') {
-                foreach (['tr', $clean] as $loc) {
+            $localesToLoad = $clean === 'tr' ? ['tr'] : ['tr', $clean];
+            // Load parent first so child theme overrides win per key in every locale.
+            $orderedDirs = array_reverse($dirs);
+            foreach ($localesToLoad as $loc) {
+                foreach ($orderedDirs as $dir) {
                     $file = $dir . '/lang/' . $loc . '.php';
                     if (is_file($file)) {
                         $loaded = require $file;

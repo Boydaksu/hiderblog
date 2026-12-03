@@ -20,7 +20,6 @@ use Core\Enums\PostStatus;
 use Core\Event;
 use Core\MaintenanceMode;
 use Core\Modules\ModuleRegistry;
-use Core\Performance\SpeculationRules;
 use Core\Request;
 use Core\Response;
 use Core\Security;
@@ -45,7 +44,6 @@ final class DashboardController
         private readonly Security $security,
         private readonly ContentDecayRadar $decay,
         private readonly SqliteManager $sqlite,
-        private readonly SpeculationRules $speculation,
         private readonly MaintenanceMode $maintenance,
         private readonly AuthorizationPolicy $authz,
         private readonly ?ModuleRegistry $modules = null,
@@ -162,7 +160,8 @@ final class DashboardController
             ];
         }
 
-        $now = new \DateTimeImmutable('now', new \DateTimeZone($this->config->timezone));
+        $tz = self::siteTimezone($this->config->timezone);
+        $now = new \DateTimeImmutable('now', $tz);
 
         // Dashboard alerts; the template turns each kind into its message.
         $alerts = [];
@@ -289,7 +288,7 @@ final class DashboardController
                 'label' => 'E-posta',
                 'value' => $mail['state'] === 'driver' ? 'Gidiyor' : ($mail['state'] === 'php_mail' ? 'PHP mail()' : 'Kapalı'),
                 'state' => $mail['state'] === 'driver' ? 'ok' : ($sending ? 'warn' : 'err'),
-                'href' => $base . '/newsletter',
+                'href' => ($this->modules?->enabled('newsletter') ?? true) ? ($base . '/newsletter') : ($base . '/settings'),
                 'title' => $mail['detail'],
             ];
         }
@@ -343,7 +342,7 @@ final class DashboardController
         if ($scheduled !== []) {
             $next = strtotime((string) ($scheduled[0]['published_at'] ?? '') . ' UTC');
             $note = $next !== false
-                ? 'Sıradaki: ' . (new \DateTimeImmutable('@' . $next))->setTimezone(new \DateTimeZone($this->config->timezone))->format('d.m H:i')
+                ? 'Sıradaki: ' . (new \DateTimeImmutable('@' . $next))->setTimezone(self::siteTimezone($this->config->timezone))->format('d.m H:i')
                 : '';
             $rows[] = ['icon' => 'clock', 'label' => 'Zamanlanmış yazı', 'count' => count($scheduled), 'href' => $base . '/calendar', 'note' => $note];
         }
@@ -437,5 +436,14 @@ final class DashboardController
             $seconds < 86400 => intdiv($seconds, 3600) . ' saat önce',
             default => intdiv($seconds, 86400) . ' gün önce',
         };
+    }
+
+    private static function siteTimezone(string $name): \DateTimeZone
+    {
+        try {
+            return new \DateTimeZone($name !== '' ? $name : 'UTC');
+        } catch (\Throwable) {
+            return new \DateTimeZone('UTC');
+        }
     }
 }

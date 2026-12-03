@@ -199,7 +199,7 @@ final class CalendarAdminController
         try {
             // Only the status changes here; the editorial note is edited in the post form, where
             // PostRepository::update() checks the lock version (no silent overwrite).
-            $updated = $this->publication->transition($user, $id, $target, $ver);
+            $updated = $this->publication->transition($user, $id, $target, $ver, $request->ip);
 
             $this->auth->recordAudit($user->id, 'calendar.transition', 'post', $id, [
                 'status' => $target,

@@ -255,6 +255,40 @@ try {
             && $app->handle(new Request(HttpMethod::GET, '/tr/zamani-gelen'))->statusCode === 200
             && $app->handle(new Request(HttpMethod::GET, '/tr/gelecek'))->statusCode === 404,
     );
+
+    // SearchEngine listens to post.after_delete + post.status_changed; CommentEngine dispatches sanitized comment.created.
+    $search = $app->make(Core\Content\SearchEngine::class);
+    $search->syncPost($posts->findById($due));
+    Core\Event::dispatch('post.after_delete', ['id' => $due]);
+    $ftsRemaining = $search->isFtsAvailable() ? (int) $db->fetchColumn('SELECT COUNT(*) FROM posts_fts WHERE post_id = ?', [$due]) : 0;
+    $assert('search_engine_removes_on_post_after_delete', $ftsRemaining === 0);
+
+    $commentCreatedPayload = null;
+    Core\Event::listen('comment.created', static function (array $payload) use (&$commentCreatedPayload): void {
+        $commentCreatedPayload = $payload;
+    });
+    $comments = $app->make(Core\Content\CommentEngine::class);
+    $t0 = time() - 10;
+    $timer = $comments->createTimerToken($t0);
+    $cRes = $comments->submit(
+        $due,
+        [
+            'author_name' => 'Okur',
+            'author_email' => 'okur@example.test',
+            'content' => 'Güzel yazı, teşekkürler!',
+            '_ts' => $timer['ts'],
+            '_ts_sig' => $timer['sig'],
+        ],
+        '198.51.100.7',
+        now: $t0 + 5,
+    );
+    $assert(
+        'comment_submit_dispatches_sanitized_webhook_event',
+        !empty($cRes['ok']) && is_array($commentCreatedPayload)
+            && ($commentCreatedPayload['author_name'] ?? '') === 'Okur'
+            && !array_key_exists('author_email', $commentCreatedPayload)
+            && !array_key_exists('ip_hash', $commentCreatedPayload),
+    );
 } finally {
     Core\Event::clear();
     $rmDir($tmpRoot);

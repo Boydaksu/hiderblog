@@ -76,6 +76,19 @@ final class FrontController
         }
 
         $query = trim((string) ($request->queryParam('q') ?? ''));
+        if ($query !== '' && $this->app->has(\Core\Security::class)) {
+            $rl = $this->app->make(\Core\Security::class)->consumeWindowLimit('front_search', $request->ip, 45, 60);
+            if (!$rl['allowed']) {
+                return (new Response(
+                    $lang === 'en' ? 'Too many search requests. Please wait a moment.' : 'Çok fazla arama isteği gönderildi. Lütfen kısa süre sonra tekrar deneyin.',
+                    HttpStatus::TOO_MANY_REQUESTS,
+                    ['Content-Type' => 'text/plain; charset=UTF-8'],
+                ))
+                    ->withHeader('Retry-After', (string) max(1, (int) ($rl['retry_after'] ?? 60)))
+                    ->withHeader('X-Robots-Tag', 'noindex, nofollow')
+                    ->withNoCache();
+            }
+        }
         $page = max(1, (int) ($request->queryParam('page') ?? 1));
         $perPage = max(1, min(50, (int) $this->seo->setting('posts_per_page', '12')));
         $listing = $this->posts->searchPublished($query, $lang, $page, $perPage);
@@ -88,7 +101,7 @@ final class FrontController
             'kind' => 'search',
         ]);
 
-        $html = $this->themes->render('templates/search.php', [
+        $html = $this->renderTheme('templates/search.php', [
             'lang' => $lang,
             'locales' => $this->configuredLocales(),
             'siteName' => $this->seo->siteName,
@@ -157,7 +170,7 @@ final class FrontController
             ]),
         ]);
 
-        $html = $this->themes->render('templates/author.php', [
+        $html = $this->renderTheme('templates/author.php', [
             'lang' => $lang,
             'locales' => $this->configuredLocales(),
             'siteName' => $this->seo->siteName,
@@ -376,7 +389,7 @@ final class FrontController
             $reactionsHtml = $reactions->renderWidget($postId, $lang, $canonicalUrl, (string) ($post['title'] ?? ''));
         }
 
-        $html = $this->themes->render($template, [
+        $html = $this->renderTheme($template, [
             'lang' => $lang,
             'locales' => $this->configuredLocales(),
             'langSwitchUrls' => $langSwitchUrls,
@@ -481,7 +494,7 @@ final class FrontController
         $visitorDevice = $this->ads->detectDevice($request);
         $sidebarAdsHtml = $this->sidebarAds($visitorDevice);
 
-        $html = $this->themes->render('templates/series.php', [
+        $html = $this->renderTheme('templates/series.php', [
             'lang' => $lang,
             'locales' => $this->configuredLocales(),
             'siteName' => $siteName,
@@ -572,7 +585,7 @@ final class FrontController
         $visitorDevice = $this->ads->detectDevice($request);
         $sidebarAdsHtml = $this->sidebarAds($visitorDevice);
 
-        $html = $this->themes->render('templates/home.php', [
+        $html = $this->renderTheme('templates/home.php', [
             'lang' => $lang,
             'locales' => $this->configuredLocales(),
             'siteName' => $siteName,
@@ -662,7 +675,7 @@ final class FrontController
         $visitorDevice = $this->ads->detectDevice($request);
         $sidebarAdsHtml = $this->sidebarAds($visitorDevice);
 
-        $html = $this->themes->render('templates/taxonomy.php', [
+        $html = $this->renderTheme('templates/taxonomy.php', [
             'lang' => $lang,
             'locales' => $this->configuredLocales(),
             'siteName' => $siteName,
@@ -837,5 +850,15 @@ final class FrontController
         }
 
         return $this->newsletter->renderSubscribeForm($lang, $returnPath);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function renderTheme(string $template, array $data): string
+    {
+        $data['llmsEnabled'] ??= $this->seo->isLlmsTxtEnabled && !$this->seo->isHiddenFromSearch;
+
+        return $this->themes->render($template, $data);
     }
 }

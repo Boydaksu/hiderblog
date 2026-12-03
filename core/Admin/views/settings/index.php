@@ -6,12 +6,13 @@ declare(strict_types=1);
  * Admin view: Genel Ayarlar & Modül Yöneticisi.
  *
  * @var string $adminBase
+ * @var callable(mixed): string $e
  * @var string $csrf
  * @var array<string, mixed> $settings
  * @var array<string, array{label: string, tier: string, enabled: bool, release_excluded: bool, available: bool, config_locked: bool}> $modules
  */
 
-$e = static fn(string $v): string => \Core\Response::escape($v);
+$e ??= static fn(mixed $v): string => \Core\Response::escape((string) $v);
 ?>
 <div class="grid-2 align-start">
 <section class="card stack">

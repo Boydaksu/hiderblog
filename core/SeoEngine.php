@@ -926,6 +926,7 @@ final class SeoEngine
                     'requestPath' => $request->path,
                     'recentPosts' => $recentPosts,
                     'analyticsBeacon' => '',
+                    'llmsEnabled' => $this->isLlmsTxtEnabled && !$this->isHiddenFromSearch,
                 ]);
 
                 return Response::html($html, HttpStatus::NOT_FOUND)->withNoCache();

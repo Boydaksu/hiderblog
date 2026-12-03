@@ -488,8 +488,25 @@ final class QueryBuilder
     {
         $clone = clone $this;
         $clone->limit(1);
+        $sql = sprintf('SELECT 1 FROM %s', $clone->compileTable());
+
+        foreach ($clone->joins as $join) {
+            $joinTable = $this->db->quoteIdentifier($join['table']);
+            if ($join['alias'] !== null) {
+                $joinTable .= ' AS ' . $this->db->quoteIdentifier($join['alias']);
+            }
+            $sql .= sprintf(
+                ' %s JOIN %s ON %s %s %s',
+                $join['type'],
+                $joinTable,
+                $join['first'],
+                $join['operator'],
+                $join['second'],
+            );
+        }
+
         [$whereSql, $bindings] = $clone->compileWheres();
-        $sql = sprintf('SELECT 1 FROM %s%s LIMIT 1', $clone->compileTable(), $whereSql);
+        $sql .= $whereSql . ' LIMIT 1';
 
         return $this->db->fetchColumn($sql, $bindings, 0) !== false;
     }

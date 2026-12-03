@@ -29,12 +29,21 @@ final class TurkishFold
 
     /**
      * A LIKE pattern for "contains $term", with %, _ and ! escaped (use ESCAPE '!').
+     *
+     * When $fold is false (MySQL/MariaDB utf8mb4_unicode_ci), Turkish I/İ/ı are turned
+     * into LIKE single-character wildcards (_) after escaping literal wildcards so that
+     * dotless ı matches dotted i/İ/I consistently.
      */
     public static function containsPattern(string $term, bool $fold = true): string
     {
-        $t = $fold ? self::fold($term) : $term;
+        if ($fold) {
+            return '%' . self::escapeLike(self::fold($term)) . '%';
+        }
 
-        return '%' . self::escapeLike($t) . '%';
+        $normalized = strtr($term, ['İ' => 'i', 'I' => 'i', 'ı' => 'i']);
+        $escaped = self::escapeLike($normalized);
+
+        return '%' . strtr($escaped, ['i' => '_']) . '%';
     }
 
     /** Escapes %, _ and ! so the text matches itself in a LIKE … ESCAPE '!' pattern. */

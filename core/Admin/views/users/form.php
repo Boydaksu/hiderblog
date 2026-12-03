@@ -11,11 +11,12 @@ declare(strict_types=1);
  * @var array<string, mixed>|null $item
  * @var bool $isEdit
  * @var list<\Core\Enums\UserRole> $roles
+ * @var callable(mixed): string $e
  * @var string $socialText
  * @var string|null $stepupBanner
  */
 
-$e = static fn(string $v): string => \Core\Response::escape($v);
+$e ??= static fn(mixed $v): string => \Core\Response::escape((string) $v);
 $uid = (int) ($item['id'] ?? 0);
 $action = $isEdit ? ($adminBase . '/users/' . $uid) : ($adminBase . '/users');
 $currentRole = (string) ($item['role'] ?? 'author');
@@ -37,18 +38,18 @@ $authorSlug = trim((string) ($item['author_slug'] ?? ''));
 
 <div class="field">
 <label for="u-username">Kullanıcı Adı</label>
-<input id="u-username" name="username" type="text" value="<?= $e((string) ($item['username'] ?? '')) ?>" pattern="[a-z0-9][a-z0-9._-]{2,63}" required>
-<small class="help">Küçük harf, rakam, nokta, alt çizgi ve tire kullanılabilir (min. 3 karakter).</small>
+<input id="u-username" name="username" type="text" value="<?= $e((string) ($item['username'] ?? '')) ?>" maxlength="60" pattern="[a-z0-9][a-z0-9._-]{2,59}" required>
+<small class="help">Küçük harf, rakam, nokta, alt çizgi ve tire kullanılabilir (3–60 karakter).</small>
 </div>
 
 <div class="field">
 <label for="u-email">E-posta Adresi</label>
-<input id="u-email" name="email" type="email" value="<?= $e((string) ($item['email'] ?? '')) ?>" required>
+<input id="u-email" name="email" type="email" value="<?= $e((string) ($item['email'] ?? '')) ?>" maxlength="190" required>
 </div>
 
 <div class="field">
 <label for="u-display-name">Görünen Ad (Yazar Adı)</label>
-<input id="u-display-name" name="display_name" type="text" value="<?= $e((string) ($item['display_name'] ?? '')) ?>" placeholder="Örn. Ahmet Yılmaz">
+<input id="u-display-name" name="display_name" type="text" value="<?= $e((string) ($item['display_name'] ?? '')) ?>" maxlength="120" placeholder="Örn. Ahmet Yılmaz">
 </div>
 
 <div class="field">
@@ -79,7 +80,7 @@ $authorSlug = trim((string) ($item['author_slug'] ?? ''));
 
 <div class="field">
 <label for="u-avatar">Avatar URL</label>
-<input id="u-avatar" name="avatar_url" type="text" value="<?= $e((string) ($item['avatar_url'] ?? '')) ?>" placeholder="https://... veya /uploads/...">
+<input id="u-avatar" name="avatar_url" type="text" value="<?= $e((string) ($item['avatar_url'] ?? '')) ?>" maxlength="255" placeholder="https://... veya /uploads/...">
 </div>
 
 <div class="field">

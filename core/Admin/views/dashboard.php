@@ -67,7 +67,7 @@ declare(strict_types=1);
 <?php if ($today !== null): ?><a href="<?= $e($adminBase . '/analytics') ?>" class="btn btn-ghost btn-sm">İstatistikler</a><?php endif ?>
 </div>
 <?php if ($today === null): ?>
-<div class="empty-state">İstatistik modülü kapalı. Açmak için <a href="<?= $e($adminBase . '/settings') ?>">Genel ayarlar</a>.</div>
+<div class="empty-state">İstatistik modülü kapalı.<?php if ($isAdmin): ?> Açmak için <a href="<?= $e($adminBase . '/settings') ?>">Genel ayarlar</a>.<?php endif ?></div>
 <?php else: ?>
 <div class="today-figures">
 <div>

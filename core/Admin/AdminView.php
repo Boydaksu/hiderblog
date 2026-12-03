@@ -569,13 +569,6 @@ HTML;
                 'href' => $adminBase . '/calendar',
             ],
             [
-                'id' => 'taxonomies',
-                'group' => 'icerik',
-                'section' => '',
-                'label' => 'Kategoriler & Etiketler',
-                'href' => $adminBase . '/taxonomies',
-            ],
-            [
                 'id' => 'media',
                 'group' => 'icerik',
                 'section' => '',
@@ -585,6 +578,13 @@ HTML;
         ];
 
         if ($user->role->canPublish()) {
+            $items[] = [
+                'id' => 'taxonomies',
+                'group' => 'icerik',
+                'section' => '',
+                'label' => 'Kategoriler & Etiketler',
+                'href' => $adminBase . '/taxonomies',
+            ];
             $items[] = [
                 'id' => 'series',
                 'group' => 'icerik',

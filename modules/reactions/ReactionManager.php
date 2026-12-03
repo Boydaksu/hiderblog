@@ -120,8 +120,8 @@ final class ReactionManager
         } else {
             $this->db->execute(
                 'INSERT INTO post_reactions (post_id, reaction, count, updated_at) VALUES (?, ?, 1, ?)
-                 ON DUPLICATE KEY UPDATE count = count + 1, updated_at = VALUES(updated_at)',
-                [$postId, $cleanReaction, $nowSql],
+                 ON DUPLICATE KEY UPDATE count = count + 1, updated_at = ?',
+                [$postId, $cleanReaction, $nowSql, $nowSql],
             );
         }
 

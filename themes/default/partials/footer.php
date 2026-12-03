@@ -20,7 +20,7 @@ $footerLinks = is_array($appCfg['footer_links'] ?? null) ? $appCfg['footer_links
 <a href="<?= $e((string) $fl['href']) ?>"><?= $e((string) $fl['label']) ?></a>
 <?php endforeach; ?>
 <a href="/sitemap.xml">Sitemap</a>
-<a href="/llms.txt">llms.txt</a>
+<?php if ($llmsEnabled ?? true): ?><a href="/llms.txt">llms.txt</a><?php endif ?>
 </div>
 </div>
 </footer>

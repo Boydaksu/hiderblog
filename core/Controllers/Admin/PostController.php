@@ -949,12 +949,15 @@ final class PostController
         }
 
         $aiEnabled = $this->modules?->enabled('ai') ?? true;
+        $codeEmbedsEnabled = $this->modules?->enabled('code_embeds') ?? true;
+        $canPublish = $this->policy->can($user, 'post.publish');
+        $isAdmin = $this->policy->can($user, 'settings.manage');
 
         $adminBase = $this->config->adminPath;
         $previewUrl = $adminBase . '/editor/preview';
         $seoSiteUrl = $this->seo?->siteUrl ?? rtrim($this->config->baseUrl, '/');
         $seoSiteName = $this->seo?->siteName ?? $this->config->appName;
-        $content = $this->view->template('posts/form', compact('adminBase', 'aiEnabled', 'autosaveDraft', 'baseUrl', 'canonicalVal', 'categories', 'contentVal', 'csrf', 'defaultLang', 'editorialNoteVal', 'excerptVal', 'expectedVersion', 'featuredChecked', 'featuredId', 'formAction', 'formatVal', 'hasLock', 'heading', 'isEdit', 'locales', 'lockChoices', 'lockLabel', 'lockTypeVal', 'mediaChoices', 'noindexChecked', 'paywallOn', 'postId', 'previewUrl', 'publishedAtVal', 'revisions', 'schemaDataVal', 'schemaVal', 'segment', 'selectedMedia', 'selectedSeriesId', 'selectedTaxIds', 'seoDescVal', 'seoSiteName', 'seoSiteUrl', 'seoTitleVal', 'seriesChoices', 'seriesOrderVal', 'showTaxonomies', 'slugVal', 'sourcePost', 'statusChoices', 'statusVal', 'tags', 'titleVal', 'tldrVal', 'translations', 'type'));
+        $content = $this->view->template('posts/form', compact('adminBase', 'aiEnabled', 'autosaveDraft', 'baseUrl', 'canPublish', 'canonicalVal', 'categories', 'codeEmbedsEnabled', 'contentVal', 'csrf', 'defaultLang', 'editorialNoteVal', 'excerptVal', 'expectedVersion', 'featuredChecked', 'featuredId', 'formAction', 'formatVal', 'hasLock', 'heading', 'isAdmin', 'isEdit', 'locales', 'lockChoices', 'lockLabel', 'lockTypeVal', 'mediaChoices', 'noindexChecked', 'paywallOn', 'postId', 'previewUrl', 'publishedAtVal', 'revisions', 'schemaDataVal', 'schemaVal', 'segment', 'selectedMedia', 'selectedSeriesId', 'selectedTaxIds', 'seoDescVal', 'seoSiteName', 'seoSiteUrl', 'seoTitleVal', 'seriesChoices', 'seriesOrderVal', 'showTaxonomies', 'slugVal', 'sourcePost', 'statusChoices', 'statusVal', 'tags', 'titleVal', 'tldrVal', 'translations', 'type'));
 
         return $this->view->render($heading, $content, $user, [
             'activeNav' => $segment,

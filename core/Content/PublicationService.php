@@ -253,6 +253,7 @@ final class PublicationService
         int $postId,
         PostStatus|string|null $param3,
         PostStatus|string|null $param4 = null,
+        string $ipAddress = '127.0.0.1',
     ): array {
         $user = $this->resolveActor($actor);
         if ($user === null) {
@@ -321,7 +322,7 @@ final class PublicationService
                     'to' => $to->value,
                     'slug' => $updated['slug'] ?? '',
                 ],
-                '127.0.0.1',
+                $ipAddress !== '' ? $ipAddress : '127.0.0.1',
             );
         }
 
