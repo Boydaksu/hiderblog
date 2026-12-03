@@ -80,9 +80,15 @@ final class DashboardController
             return Response::redirect($this->config->adminPath . '/login', HttpStatus::FOUND);
         }
 
-        $publishedPosts = $this->db->table('posts')->where('type', 'post')->where('status', 'published')->count();
-        $draftPosts = $this->db->table('posts')->where('type', 'post')->where('status', 'draft')->count();
-        $totalPages = $this->db->table('posts')->where('type', 'page')->count();
+        $postCounts = [];
+        foreach ($this->db->fetchAll('SELECT type, status, COUNT(*) AS cnt FROM posts GROUP BY type, status') as $row) {
+            $postCounts[(string) ($row['type'] ?? '')][(string) ($row['status'] ?? '')] = (int) ($row['cnt'] ?? 0);
+        }
+        $publishedPosts = $postCounts['post']['published'] ?? 0;
+        $draftPosts = $postCounts['post']['draft'] ?? 0;
+        $totalPages = array_sum($postCounts['page'] ?? []);
+        $pendingReviewCount = $postCounts['post'][PostStatus::PENDING_REVIEW->value] ?? 0;
+        $scheduledCount = $postCounts['post'][PostStatus::SCHEDULED->value] ?? 0;
         $totalMedia = $this->db->table('media')->count();
         $pendingComments = $this->db->table('comments')->where('status', 'pending')->count();
         $totalTaxonomies = $this->db->table('taxonomies')->count();
@@ -165,7 +171,15 @@ final class DashboardController
 
         // Dashboard alerts; the template turns each kind into its message.
         $alerts = [];
-        $integrity = $this->security->verifyIntegrity(autoInitIfMissing: true);
+        $integrity = $this->cache->remember(
+            'dash:core_integrity',
+            300,
+            fn(): array => $this->security->verifyIntegrity(autoInitIfMissing: true),
+            ['system'],
+        );
+        if (!is_array($integrity)) {
+            $integrity = $this->security->verifyIntegrity(autoInitIfMissing: true);
+        }
         if ($integrity['status'] === 'alert') {
             $changedCount = count($integrity['modified']) + count($integrity['added']) + count($integrity['removed']);
             $alerts[] = ['kind' => 'integrity', 'count' => $changedCount];
@@ -195,7 +209,7 @@ final class DashboardController
 
         $integrityOk = $integrity['status'] !== 'alert';
         $status = $this->statusLights($isAdmin, $integrityOk, $user->totpEnabled, $mail);
-        $queue = $this->queue($user->id, $canModerate, $pendingComments);
+        $queue = $this->queue($user->id, $canModerate, $pendingComments, $pendingReviewCount, $scheduledCount);
         $today = $this->todayTraffic();
 
         $rawWidgets = Event::apply('admin.dashboard.widgets', [], $user);
@@ -307,7 +321,7 @@ final class DashboardController
      *
      * @return list<array{icon: string, label: string, count: int, href: string, note: string}>
      */
-    private function queue(int $userId, bool $canModerate, int $pendingComments): array
+    private function queue(int $userId, bool $canModerate, int $pendingComments, int $pendingReviewCount, int $scheduledCount): array
     {
         $base = $this->config->adminPath;
         $rows = [];
@@ -316,11 +330,8 @@ final class DashboardController
             $rows[] = ['icon' => 'chat', 'label' => 'Onay bekleyen yorum', 'count' => $pendingComments, 'href' => $base . '/comments?status=pending', 'note' => ''];
         }
 
-        if ($canModerate) {
-            $review = $this->db->table('posts')->where('status', PostStatus::PENDING_REVIEW->value)->count();
-            if ($review > 0) {
-                $rows[] = ['icon' => 'doc', 'label' => 'İncelemede bekleyen yazı', 'count' => $review, 'href' => $base . '/posts?status=pending_review', 'note' => ''];
-            }
+        if ($canModerate && $pendingReviewCount > 0) {
+            $rows[] = ['icon' => 'doc', 'label' => 'İncelemede bekleyen yazı', 'count' => $pendingReviewCount, 'href' => $base . '/posts?status=pending_review', 'note' => ''];
         }
 
         if ($canModerate && ($this->modules?->enabled('contact') ?? true)) {
@@ -334,17 +345,18 @@ final class DashboardController
             }
         }
 
-        $scheduled = $this->db->table('posts')
-            ->select('published_at')
-            ->where('status', PostStatus::SCHEDULED->value)
-            ->orderBy('published_at', 'ASC')
-            ->get();
-        if ($scheduled !== []) {
-            $next = strtotime((string) ($scheduled[0]['published_at'] ?? '') . ' UTC');
+        if ($scheduledCount > 0) {
+            $nextScheduled = $this->db->table('posts')
+                ->select('published_at')
+                ->where('status', PostStatus::SCHEDULED->value)
+                ->orderBy('published_at', 'ASC')
+                ->limit(1)
+                ->get();
+            $next = strtotime((string) ($nextScheduled[0]['published_at'] ?? '') . ' UTC');
             $note = $next !== false
                 ? 'Sıradaki: ' . (new \DateTimeImmutable('@' . $next))->setTimezone(self::siteTimezone($this->config->timezone))->format('d.m H:i')
                 : '';
-            $rows[] = ['icon' => 'clock', 'label' => 'Zamanlanmış yazı', 'count' => count($scheduled), 'href' => $base . '/calendar', 'note' => $note];
+            $rows[] = ['icon' => 'clock', 'label' => 'Zamanlanmış yazı', 'count' => $scheduledCount, 'href' => $base . '/calendar', 'note' => $note];
         }
 
         $drafts = $this->db->table('posts')->where('author_id', $userId)->where('status', PostStatus::DRAFT->value)->count();

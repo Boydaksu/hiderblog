@@ -50,6 +50,8 @@ final class SeoEngine
     /** @var array<string, string>|null */
     private ?array $settingsCache = null;
 
+    private bool $suspendIndexNow = false;
+
     public string $siteUrl {
         get => rtrim($this->setting('site_url', $this->config->baseUrl ?: 'http://localhost'), '/');
     }
@@ -973,6 +975,12 @@ final class SeoEngine
     public function log404(string $path, string $referrer = ''): void
     {
         $normalized = mb_substr(self::normalizePath($path), 0, 255);
+        $lower = strtolower($normalized);
+        foreach (['/wp-login.php', '/xmlrpc.php', '/wp-admin', '/wp-content', '/wp-includes', '/.env', '/.git', '/phpmyadmin', '/pma/', '/adminer', '/vendor/phpunit', '/cgi-bin/'] as $probe) {
+            if (str_contains($lower, $probe)) {
+                return;
+            }
+        }
         $cleanRef = trim($referrer) !== '' ? mb_substr(trim($referrer), 0, 255) : null;
         $now = gmdate('Y-m-d H:i:s');
 
@@ -1194,13 +1202,24 @@ final class SeoEngine
         $this->settingsCache = null;
     }
 
+    public function withoutIndexNow(callable $work): mixed
+    {
+        $prev = $this->suspendIndexNow;
+        $this->suspendIndexNow = true;
+        try {
+            return $work();
+        } finally {
+            $this->suspendIndexNow = $prev;
+        }
+    }
+
     /**
      * Registers post.after_save (non-blocking IndexNow ping) and post.slug_changed (auto 301 redirect) hooks.
      */
     public function registerHooks(App $app): void
     {
         Event::listen('post.after_save', function (array $post) use ($app): void {
-            if (($post['status'] ?? '') !== PostStatus::PUBLISHED->value) {
+            if ($this->suspendIndexNow || ($post['status'] ?? '') !== PostStatus::PUBLISHED->value) {
                 return;
             }
             if ($this->isHiddenFromSearch || !$this->indexability()->forPost($post)['in_sitemap']) {
@@ -1237,7 +1256,10 @@ final class SeoEngine
         if ($this->settingsCache === null) {
             $this->settingsCache = [];
             try {
-                $rows = $this->db->table('settings')->select('setting_key', 'setting_value')->get();
+                $rows = $this->db->table('settings')
+                    ->select('setting_key', 'setting_value')
+                    ->where('autoload', 1)
+                    ->get();
                 foreach ($rows as $row) {
                     $this->settingsCache[(string) $row['setting_key']] = (string) ($row['setting_value'] ?? '');
                 }
@@ -1246,7 +1268,20 @@ final class SeoEngine
             }
         }
 
-        return $this->settingsCache[$key] ?? $default;
+        if (!array_key_exists($key, $this->settingsCache)) {
+            try {
+                $val = $this->db->table('settings')
+                    ->where('setting_key', $key)
+                    ->value('setting_value');
+                $this->settingsCache[$key] = is_string($val) ? $val : null;
+            } catch (Throwable) {
+                return $default;
+            }
+        }
+
+        $cached = $this->settingsCache[$key];
+
+        return $cached !== null ? $cached : $default;
     }
 
     /**

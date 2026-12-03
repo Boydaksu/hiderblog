@@ -64,6 +64,7 @@ final class MigrationReport
             );
         }
 
+        $redirectMap = $this->loadRedirectMap();
         $rows = [];
         $summary = array_fill_keys(array_keys(self::STATUSES), 0);
         foreach ($items as $item) {
@@ -76,7 +77,7 @@ final class MigrationReport
                 (string) $item['status'] !== PostStatus::PUBLISHED->value => 'not_published',
                 $oldUrl === '' => 'unknown_source',
                 $oldPath === $newPath => 'same',
-                default => $this->redirectStatus($oldPath, $newPath),
+                default => $this->redirectStatus($oldPath, $newPath, $redirectMap),
             };
             $summary[$status]++;
 
@@ -125,14 +126,39 @@ final class MigrationReport
         return $csv;
     }
 
-    private function redirectStatus(string $oldPath, string $newPath): string
+    /**
+     * @return array<string, string>
+     */
+    private function loadRedirectMap(): array
     {
-        $rule = $this->seo->findRedirect($oldPath);
-        if ($rule === null || trim((string) ($rule['target_url'] ?? '')) === '') {
+        $map = [];
+        try {
+            $rows = $this->db->table('redirects')->select('source_path', 'target_url')->get();
+            foreach ($rows as $row) {
+                $src = (string) ($row['source_path'] ?? '');
+                $dst = trim((string) ($row['target_url'] ?? ''));
+                if ($src !== '' && $dst !== '') {
+                    $map[$src] = $dst;
+                }
+            }
+        } catch (Throwable) {
+            // Optional table guard.
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param array<string, string> $redirectMap
+     */
+    private function redirectStatus(string $oldPath, string $newPath, array $redirectMap): string
+    {
+        $target = $redirectMap[$oldPath] ?? '';
+        if ($target === '') {
             return 'no_redirect';
         }
 
-        return self::path((string) $rule['target_url']) === $newPath ? 'redirect' : 'other_target';
+        return self::path($target) === $newPath ? 'redirect' : 'other_target';
     }
 
     /** Decoded path without the trailing slash ("/t%c3%bcrk%c3%a7e/" → "/türkçe"). */

@@ -393,6 +393,7 @@ final class CoreServices
             $app->make(BackupManager::class),
             $app->make(MaintenanceMode::class),
             $app->make(Migrator::class),
+            $app->make(Cache::class),
         ));
         $app->singleton(SchemaUpdater::class, static fn(App $app): SchemaUpdater => new SchemaUpdater(
             $app->make(Migrator::class),

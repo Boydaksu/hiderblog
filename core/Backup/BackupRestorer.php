@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Core\Backup;
 
 use Core\BackupManager;
+use Core\Cache;
 use Core\Config;
 use Core\Database;
 use Core\Database\Migrator;
@@ -41,6 +42,7 @@ final class BackupRestorer
         private readonly BackupManager $backups,
         private readonly MaintenanceMode $maintenance,
         private readonly Migrator $migrator,
+        private readonly ?Cache $cache = null,
     ) {}
 
     /**
@@ -244,6 +246,7 @@ final class BackupRestorer
             if ($this->maintenance->isEnabled !== $wasInMaintenance) {
                 $this->maintenance->setEnabled($wasInMaintenance);
             }
+            $this->cache?->purgeAll();
         }
     }
 

@@ -58,9 +58,9 @@ final class HttpRoutes
                 'newsletter.unsubscribe',
             );
         }
-        /** @var AffiliateManager $affiliate */
-        $affiliate = $app->make(AffiliateManager::class);
         if ($modules->enabled('affiliate')) {
+            /** @var AffiliateManager $affiliate */
+            $affiliate = $app->make(AffiliateManager::class);
             $affiliatePrefix = $affiliate->prefix;
             $router->get(
                 '/' . $affiliatePrefix . '/{slug:[a-zA-Z0-9\-_]+}',

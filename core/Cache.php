@@ -513,7 +513,8 @@ final class Cache
         }
 
         $effectiveTtl = max(60, $ttl ?? $this->defaultPageTtl);
-        $etag = substr(hash('sha256', $response->body), 0, 24);
+        $existingEtag = trim((string) ($response->header('ETag') ?? ''), "\" \t");
+        $etag = $existingEtag !== '' ? $existingEtag : substr(hash('sha256', $response->body), 0, 24);
         $allTags = $this->extractTags($response, $tags, $request->path);
 
         if ((self::pageNumber($request) ?? 1) > 1 && !self::isArchiveTagged($allTags)) {
@@ -723,6 +724,9 @@ final class Cache
         if (!empty($post['series_id'])) {
             $tags[] = 'series:' . (int) $post['series_id'];
         }
+        if (!empty($post['author_id'])) {
+            $tags[] = 'author:' . (int) $post['author_id'];
+        }
         if ($lang !== '') {
             $tags[] = 'archive:' . $lang;
         }
@@ -732,6 +736,10 @@ final class Cache
 
     public function purgePublicMirror(): int
     {
+        if (!is_dir($this->publicPagesDir)) {
+            return 0;
+        }
+
         return $this->clearDirectoryFiles($this->publicPagesDir, '.html');
     }
 
@@ -894,12 +902,31 @@ final class Cache
             $this->purgeForPost($post);
         }, priority: 10);
 
+        Event::listen('post.reacted', function (array $payload): void {
+            $postId = (int) ($payload['post_id'] ?? 0);
+            if ($postId > 0) {
+                $this->purgeTags(['post:' . $postId]);
+            }
+        }, priority: 10);
+
+        Event::listen('post.translations_changed', function (): void {
+            $this->purgeTags(['posts', 'home', 'sitemap']);
+        }, priority: 10);
+
+        Event::listen('media.after_delete', function (): void {
+            $this->purgeTags(['posts', 'home', 'taxonomies', 'sitemap']);
+        }, priority: 10);
+
+        Event::listen('media.after_update', function (): void {
+            $this->purgeTags(['posts', 'home', 'taxonomies']);
+        }, priority: 10);
+
         Event::listen('taxonomy.after_save', function (): void {
-            $this->purgeTags(['home', 'taxonomies', 'sitemap', 'llms']);
+            $this->purgeTags(['posts', 'home', 'taxonomies', 'sitemap', 'llms']);
         }, priority: 10);
 
         Event::listen('taxonomy.after_delete', function (): void {
-            $this->purgeTags(['home', 'taxonomies', 'sitemap', 'llms']);
+            $this->purgeTags(['posts', 'home', 'taxonomies', 'sitemap', 'llms']);
         }, priority: 10);
 
         Event::listen('series.after_save', function (array $series): void {

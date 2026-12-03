@@ -182,7 +182,7 @@ final class UserAdminController
             }
 
             $this->users->update($id, $payload);
-            $this->cache->purgeTags(['author:' . $id]);
+            $this->cache->purgeTags(['author:' . $id, 'posts', 'sitemap']);
             if ($id === $actor->id) {
                 $this->auth->resetCache();
             }
@@ -225,7 +225,7 @@ final class UserAdminController
         try {
             $this->auth->revokeAllUserSessions($id, $request->ip, 'user.deleted_sessions_revoked');
             $this->users->delete($id, $actor->id);
-            $this->cache->purgeTags(['author:' . $id]);
+            $this->cache->purgeTags(['author:' . $id, 'posts', 'sitemap']);
             $this->auth->recordAudit($actor->id, 'user.deleted', 'user', $id, [
                 'reassigned_posts_to' => $actor->id,
             ], $request->ip);
@@ -312,7 +312,7 @@ final class UserAdminController
                 'social_links' => (string) ($request->input('social_links') ?? ''),
             ]);
 
-            $this->cache->purgeTags(['author:' . $user->id]);
+            $this->cache->purgeTags(['author:' . $user->id, 'posts', 'sitemap']);
             $this->auth->resetCache();
             $this->auth->recordAudit($user->id, 'profile.updated', 'user', $user->id, $emailChanged ? [
                 'email_changed' => true,

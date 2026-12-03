@@ -6,6 +6,7 @@ namespace Core\Controllers\Admin;
 
 use Core\Admin\AdminView;
 use Core\Auth;
+use Core\Cache;
 use Core\Config;
 use Core\Content\CommentEngine;
 use Core\Enums\HttpStatus;
@@ -26,6 +27,7 @@ final class EngagementAdminController
         private readonly AdminView $view,
         private readonly AnalyticsEngine $analytics,
         private readonly CommentEngine $comments,
+        private readonly ?Cache $cache = null,
     ) {}
 
     public function analyticsIndex(Request $request): Response
@@ -138,6 +140,7 @@ final class EngagementAdminController
         }
 
         $this->comments->saveTurnstileSettings($siteKey, $secretKey);
+        $this->cache?->purgeAll();
 
         $user = $this->auth->user();
         $this->auth->recordAudit($user?->id, 'comment.settings', 'settings', null, [

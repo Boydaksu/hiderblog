@@ -227,6 +227,9 @@ final class PostRepository
 
         $created = $this->findById($newId);
         if ($created !== null) {
+            if (($sourcePostId > 0 || $explicitGroupId > 0) && !empty($created['translation_group_id'])) {
+                Event::dispatch('post.translations_changed', ['group_id' => (int) $created['translation_group_id']]);
+            }
             if (($created['status'] ?? '') === PostStatus::PUBLISHED->value) {
                 Event::dispatch('post.published', $created, 'create');
             }

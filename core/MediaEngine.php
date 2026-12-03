@@ -237,6 +237,28 @@ final class MediaEngine
         return $out;
     }
 
+    /**
+     * @param list<string> $paths
+     * @return array<string, MediaItem> keyed by path
+     */
+    public function findByPaths(array $paths): array
+    {
+        $paths = array_values(array_unique(array_filter($paths, static fn(string $p): bool => $p !== '')));
+        if ($paths === []) {
+            return [];
+        }
+
+        $out = [];
+        foreach (array_chunk($paths, 200) as $chunk) {
+            foreach ($this->db->table('media')->whereIn('path', $chunk)->get() as $row) {
+                $item = MediaItem::fromRow($row);
+                $out[$item->path] = $item;
+            }
+        }
+
+        return $out;
+    }
+
     public function findById(int $id): ?MediaItem
     {
         $row = $this->db->table('media')->where('id', $id)->first();
@@ -249,9 +271,15 @@ final class MediaEngine
         $trimmed = trim($altText);
         $value = $trimmed !== '' ? mb_substr($trimmed, 0, 255) : null;
 
-        return $this->db->table('media')
+        $ok = $this->db->table('media')
             ->where('id', $id)
             ->update(['alt_text' => $value]) > 0;
+
+        if ($ok) {
+            Event::dispatch('media.after_update', ['id' => $id, 'alt_text' => $value]);
+        }
+
+        return $ok;
     }
 
     /**

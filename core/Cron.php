@@ -212,7 +212,10 @@ final class Cron
             label: 'Kırık Dış Link Taraması (HTTP HEAD)',
             description: 'Yayınlanmış yazılardaki dış bağlantıları HTTP HEAD ile tarayıp 404/kırık linkleri SEO panelinde listeler.',
             intervalSeconds: 43200,
-            handler: static function () use ($app): array {
+            handler: function () use ($app): array {
+                if ($this->activeTrigger === 'pseudo') {
+                    return ['summary' => 'Pseudo-cron modunda dış link taraması atlandı (gerçek cron/panel kullanın)'];
+                }
                 if (!SafetyFlags::fromConfig($app->config)->outboundHttpAllowed()) {
                     return [
                         'summary' => '[DURAKLATILDI] SSRF koruması nedeniyle otomatik dış link taraması duraklatıldı',
@@ -340,7 +343,10 @@ final class Cron
             label: 'Zamanlanmış Otomatik Yedek & Saklama Politikası',
             description: 'Yapılandırılan aralıklarla yedek (opsiyonel AEAD şifreli) alır ve eski arşivleri saklama politikasına göre temizler.',
             intervalSeconds: 3600,
-            handler: static function () use ($app): array {
+            handler: function () use ($app): array {
+                if ($this->activeTrigger === 'pseudo') {
+                    return ['summary' => 'Pseudo-cron modunda zamanlanmış yedek atlandı (gerçek CLI cron kullanın)'];
+                }
                 /** @var BackupManager $backups */
                 $backups = $app->make(BackupManager::class);
                 $cfg = $backups->scheduleSettings();
@@ -699,11 +705,74 @@ final class Cron
             $cacheRemoved = $this->pruneExpiredCachePages($cache, $nowTs);
         }
 
+        $rateLimitRemoved = $this->pruneExpiredRateLimits($app, $nowTs);
+        $analyticsRemoved = $this->pruneOldAnalyticsDirs($app, gmdate('Y-m-d', $nowTs));
+
         return [
-            'summary' => sprintf('%d oturum, %d süresi dolmuş önbellek temizlendi', $sessionsRemoved, $cacheRemoved),
+            'summary' => sprintf(
+                '%d oturum, %d önbellek, %d oran-sınırı ve %d eski analitik klasörü temizlendi',
+                $sessionsRemoved,
+                $cacheRemoved,
+                $rateLimitRemoved,
+                $analyticsRemoved,
+            ),
             'sessions_removed' => $sessionsRemoved,
             'cache_removed' => $cacheRemoved,
+            'ratelimits_removed' => $rateLimitRemoved,
+            'analytics_dirs_removed' => $analyticsRemoved,
         ];
+    }
+
+    private function pruneExpiredRateLimits(App $app, int $nowTs): int
+    {
+        $dir = $app->storagePath('ratelimit');
+        if (!is_dir($dir)) {
+            return 0;
+        }
+
+        $removed = 0;
+        foreach (glob($dir . '/*.json') ?: [] as $file) {
+            $raw = @file_get_contents($file);
+            $decoded = is_string($raw) ? json_decode($raw, true) : null;
+            $expiresAt = is_array($decoded) ? (int) ($decoded['expires_at'] ?? 0) : 0;
+            $blockedUntil = is_array($decoded) ? (int) ($decoded['blocked_until'] ?? 0) : 0;
+            $deadline = max($expiresAt, $blockedUntil);
+            $mtime = @filemtime($file) ?: 0;
+            if (($deadline > 0 && $deadline <= $nowTs) || ($deadline === 0 && $mtime > 0 && ($nowTs - $mtime) >= 86400)) {
+                if (@unlink($file)) {
+                    $removed++;
+                }
+            }
+        }
+
+        return $removed;
+    }
+
+    private function pruneOldAnalyticsDirs(App $app, string $currentDate): int
+    {
+        $baseDir = $app->storagePath('cache/analytics');
+        if (!is_dir($baseDir)) {
+            return 0;
+        }
+
+        $removed = 0;
+        foreach (@scandir($baseDir) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..' || $entry === $currentDate) {
+                continue;
+            }
+            $dir = $baseDir . '/' . $entry;
+            if (!is_dir($dir)) {
+                continue;
+            }
+            foreach (glob($dir . '/*.u') ?: [] as $f) {
+                @unlink($f);
+            }
+            if (@rmdir($dir)) {
+                $removed++;
+            }
+        }
+
+        return $removed;
     }
 
     private function pruneExpiredCachePages(Cache $cache, int $nowTs): int

@@ -6,6 +6,7 @@ namespace Core\Controllers\Admin;
 
 use Core\Admin\AdminView;
 use Core\Auth;
+use Core\Cache;
 use Core\Config;
 use Core\Enums\HttpStatus;
 use Core\Request;
@@ -28,6 +29,7 @@ final class ContactAdminController
         private readonly ContactManager $contacts,
         private readonly AuthorizationPolicy $authz,
         private readonly ?TransactionalMailer $mailer = null,
+        private readonly ?Cache $cache = null,
     ) {}
 
     public function index(Request $request): Response
@@ -101,6 +103,7 @@ final class ContactAdminController
     public function saveSettings(Request $request): Response
     {
         $this->contacts->saveSettings($request->allInput());
+        $this->cache?->purgeAll();
         $actor = $this->auth->user();
         $this->auth->recordAudit($actor?->id, 'contact.settings', 'settings', null, [], $request->ip);
         $this->session->flash('success', 'İletişim bildirim ayarları kaydedildi.');

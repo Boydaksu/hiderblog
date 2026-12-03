@@ -52,13 +52,20 @@
 
         var progressBar = document.querySelector('[data-reading-progress]');
         if (progressBar) {
+            var progressTicking = false;
             var updateProgress = function () {
+                progressTicking = false;
                 var doc = document.documentElement;
                 var total = doc.scrollHeight - window.innerHeight;
-                var pct = total > 0 ? Math.min(100, Math.max(0, (window.scrollY / total) * 100)) : 0;
-                progressBar.style.width = pct.toFixed(1) + '%';
+                var ratio = total > 0 ? Math.min(1, Math.max(0, window.scrollY / total)) : 0;
+                progressBar.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
             };
-            window.addEventListener('scroll', updateProgress, { passive: true });
+            window.addEventListener('scroll', function () {
+                if (!progressTicking) {
+                    progressTicking = true;
+                    window.requestAnimationFrame(updateProgress);
+                }
+            }, { passive: true });
             updateProgress();
         }
 
@@ -80,10 +87,11 @@
                 ticking = false;
                 var rect = prose.getBoundingClientRect();
                 var span = rect.height - window.innerHeight * 0.6;
-                var read = span > 0 ? (window.innerHeight * 0.4 - rect.top) / span : (rect.top < window.innerHeight ? 1 : 0);
-                var pct = Math.round(Math.min(1, Math.max(0, read)) * 100);
+                var ratio = span > 0 ? (window.innerHeight * 0.4 - rect.top) / span : (rect.top < window.innerHeight ? 1 : 0);
+                var clamped = Math.min(1, Math.max(0, ratio));
+                var pct = Math.round(clamped * 100);
                 if (railBar) {
-                    railBar.style.width = pct + '%';
+                    railBar.style.transform = 'scaleX(' + clamped.toFixed(4) + ')';
                 }
                 if (railValue) {
                     railValue.textContent = pct + '%';

@@ -239,7 +239,7 @@ try {
 
     // 3. Reactions module & theme integration
     $singleRes = $app->handle(Request::create(HttpMethod::GET, '/tr/faz4-reaksiyon', server: $srv));
-    $hasDisallowedInlineScript = preg_match('#<script(?![^>]*(application/ld\+json|data-post-id|src=))[^>]*>#', $singleRes->body) === 1;
+    $hasDisallowedInlineScript = preg_match('#<script(?![^>]*(application/ld\+json|data-post-id|data-theme-init|src=))[^>]*>#', $singleRes->body) === 1;
     $assert(
         'reactions_and_progress_rendered_without_inline_js',
         $singleRes->statusCode === 200

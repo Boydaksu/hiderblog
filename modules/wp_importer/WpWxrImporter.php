@@ -165,6 +165,28 @@ final class WpWxrImporter
         int $maxItems = 25,
         ?callable $downloader = null,
     ): array {
+        return $this->seo->withoutIndexNow(
+            fn(): array => $this->cache->batchPurges(
+                fn(): array => $this->runImportChunk($xmlFilePath, $authorId, $options, $state, $deadline, $maxItems, $downloader),
+            ),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $state
+     * @param (callable(string): ?string)|null $downloader
+     * @return array{state: array<string, mixed>, done: bool}
+     */
+    private function runImportChunk(
+        string $xmlFilePath,
+        int $authorId,
+        array $options,
+        array $state,
+        float $deadline,
+        int $maxItems,
+        ?callable $downloader,
+    ): array {
         if (!FilesystemProbe::isReadableFile($xmlFilePath)) {
             throw new InvalidArgumentException('WXR XML dosyası okunamadı.');
         }
@@ -288,13 +310,17 @@ final class WpWxrImporter
             $state['archive_redirects_done'] = true;
         }
 
-        // Rehydrate the per-run media cache (remote URL => MediaItem) from stored ids.
+        // Rehydrate the per-run media cache (remote URL => MediaItem) in one batch query.
         /** @var array<string, MediaItem> $migratedMediaByUrl */
         $migratedMediaByUrl = [];
-        foreach ((array) $state['media_by_url'] as $url => $mediaId) {
-            $item = $this->media->findById((int) $mediaId);
-            if ($item !== null) {
-                $migratedMediaByUrl[(string) $url] = $item;
+        $rawMediaUrlMap = (array) $state['media_by_url'];
+        if ($rawMediaUrlMap !== []) {
+            $loadedMedia = $this->media->findByIds(array_map('intval', array_values($rawMediaUrlMap)));
+            foreach ($rawMediaUrlMap as $url => $mediaId) {
+                $item = $loadedMedia[(int) $mediaId] ?? null;
+                if ($item !== null) {
+                    $migratedMediaByUrl[(string) $url] = $item;
+                }
             }
         }
 

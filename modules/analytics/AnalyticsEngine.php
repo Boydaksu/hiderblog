@@ -6,6 +6,7 @@ namespace Modules\Analytics;
 
 use Core\Config;
 use Core\Database;
+use Core\Enums\DatabaseDriver;
 use Core\Response;
 use Throwable;
 
@@ -82,7 +83,13 @@ final class AnalyticsEngine
 
         $isUnique = $this->markDailyVisitorIfNew($date, $cleanPath, $ipAddress, $userAgent);
         $this->recordPageView($cleanPath, $safePostId, $date, $isUnique);
-        $this->pruneOldDedupDays($date);
+        try {
+            if (random_int(1, 50) === 1) {
+                $this->pruneOldDedupDays($date);
+            }
+        } catch (Throwable) {
+            // Non-critical housekeeping; cron also cleans old dedup directories.
+        }
 
         return ['recorded' => true, 'unique' => $isUnique];
     }
@@ -243,31 +250,41 @@ final class AnalyticsEngine
 
     private function recordPageView(string $path, ?int $postId, string $date, bool $isUnique): void
     {
-        $existing = $this->db->table('analytics_daily')
-            ->where('path', $path)
-            ->where('stat_date', $date)
-            ->first();
-
-        if ($existing === null) {
-            if ($this->dailyPathLimitReached($date)) {
-                return;
-            }
-            $this->db->insert('analytics_daily', [
-                'post_id' => $postId,
-                'path' => $path,
-                'stat_date' => $date,
-                'views' => 1,
-                'unique_visitors' => $isUnique ? 1 : 0,
-                'avg_read_seconds' => 0,
-            ]);
+        $incUnique = $isUnique ? 1 : 0;
+        $table = $this->db->quoteIdentifier('analytics_daily');
+        $updated = $this->db->execute(
+            "UPDATE {$table} SET views = views + 1, unique_visitors = unique_visitors + ?, post_id = COALESCE(post_id, ?) WHERE path = ? AND stat_date = ?",
+            [$incUnique, $postId, $path, $date],
+        );
+        if ($updated > 0) {
             return;
         }
 
-        $incUnique = $isUnique ? 1 : 0;
+        if ($this->dailyPathLimitReached($date)) {
+            return;
+        }
+
+        if ($this->db->driver === DatabaseDriver::SQLITE) {
+            $this->db->execute(
+                "INSERT INTO {$table} (post_id, path, stat_date, views, unique_visitors, avg_read_seconds)
+                 VALUES (?, ?, ?, 1, ?, 0)
+                 ON CONFLICT(path, stat_date) DO UPDATE SET
+                   views = {$table}.views + 1,
+                   unique_visitors = {$table}.unique_visitors + excluded.unique_visitors,
+                   post_id = COALESCE({$table}.post_id, excluded.post_id)",
+                [$postId, $path, $date, $incUnique],
+            );
+            return;
+        }
+
         $this->db->execute(
-            'UPDATE ' . $this->db->quoteIdentifier('analytics_daily')
-            . ' SET views = views + 1, unique_visitors = unique_visitors + ?, post_id = COALESCE(post_id, ?) WHERE id = ?',
-            [$incUnique, $postId, (int) $existing['id']],
+            "INSERT INTO {$table} (post_id, path, stat_date, views, unique_visitors, avg_read_seconds)
+             VALUES (?, ?, ?, 1, ?, 0)
+             ON DUPLICATE KEY UPDATE
+               views = views + 1,
+               unique_visitors = unique_visitors + ?,
+               post_id = COALESCE(post_id, ?)",
+            [$postId, $path, $date, $incUnique, $incUnique, $postId],
         );
     }
 
@@ -331,7 +348,7 @@ final class AnalyticsEngine
     /**
      * Removes previous days' ephemeral deduplication directories so zero historical visitor markers persist.
      */
-    private function pruneOldDedupDays(string $currentDate): void
+    public function pruneOldDedupDays(string $currentDate): void
     {
         if (!is_dir($this->dedupBaseDir)) {
             return;

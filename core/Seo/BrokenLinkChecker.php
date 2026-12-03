@@ -68,31 +68,47 @@ final class BrokenLinkChecker
             );
         }
 
-        $posts = $this->db->table('posts')
-            ->select('id', 'title', 'slug', 'lang', 'type', 'content')
-            ->where('status', PostStatus::PUBLISHED->value)
-            ->orderBy('updated_at', 'DESC')
-            ->get();
-
         $siteHost = strtolower((string) (parse_url($this->resolvedSiteUrl(), PHP_URL_HOST) ?? ''));
         $ignored = array_flip($this->ignoredUrls());
 
         /** @var array<string, list<array{post_id: int, post_title: string, post_type: string, post_lang: string, post_slug: string}>> $urlMap */
         $urlMap = [];
+        $postsScanned = 0;
+        $lastId = PHP_INT_MAX;
 
-        foreach ($posts as $post) {
-            $links = $this->extractExternalUrls((string) ($post['content'] ?? ''), $siteHost);
-            foreach ($links as $url) {
-                if (isset($ignored[$url])) {
-                    continue;
+        while (true) {
+            $batch = $this->db->table('posts')
+                ->select('id', 'title', 'slug', 'lang', 'type', 'content')
+                ->where('status', PostStatus::PUBLISHED->value)
+                ->where('id', '<', $lastId)
+                ->orderBy('id', 'DESC')
+                ->limit(50)
+                ->get();
+
+            if ($batch === []) {
+                break;
+            }
+
+            foreach ($batch as $post) {
+                $postsScanned++;
+                $lastId = (int) $post['id'];
+                $links = $this->extractExternalUrls((string) ($post['content'] ?? ''), $siteHost);
+                foreach ($links as $url) {
+                    if (isset($ignored[$url])) {
+                        continue;
+                    }
+                    $urlMap[$url][] = [
+                        'post_id' => $lastId,
+                        'post_title' => (string) $post['title'],
+                        'post_type' => (string) ($post['type'] ?? 'post'),
+                        'post_lang' => (string) ($post['lang'] ?? $this->config->defaultLocale),
+                        'post_slug' => (string) $post['slug'],
+                    ];
                 }
-                $urlMap[$url][] = [
-                    'post_id' => (int) $post['id'],
-                    'post_title' => (string) $post['title'],
-                    'post_type' => (string) ($post['type'] ?? 'post'),
-                    'post_lang' => (string) ($post['lang'] ?? $this->config->defaultLocale),
-                    'post_slug' => (string) $post['slug'],
-                ];
+            }
+
+            if (count($batch) < 50) {
+                break;
             }
         }
 
@@ -123,7 +139,7 @@ final class BrokenLinkChecker
 
         $report = [
             'scanned_at' => gmdate('c'),
-            'posts_scanned' => count($posts),
+            'posts_scanned' => $postsScanned,
             'unique_urls_total' => count($allUrls),
             'unique_urls_checked' => count($toCheck),
             'broken_count' => count($brokenItems),

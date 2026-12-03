@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Core\Controllers;
 
 use Core\App;
+use Core\Cache;
 use Core\Config;
 use Core\Content\ContentAccessPolicy;
 use Core\Content\ContentRepresentation;
@@ -35,18 +36,26 @@ final class SeoController
         private readonly ContentLocker $locker,
         private readonly ?ContentAccessPolicy $accessPolicy = null,
         private readonly ?App $app = null,
+        private readonly ?Cache $cache = null,
     ) {}
 
     public function robots(Request $request): Response
     {
-        return Response::text($this->seo->generateRobotsTxt())
+        if ($this->seo->isHiddenFromSearch) {
+            return Response::text($this->seo->generateRobotsTxt())
+                ->withNoCache();
+        }
+
+        $body = $this->cachedSeoString('seo:robots', 3600, ['seo', 'robots'], fn(): string => $this->seo->generateRobotsTxt());
+
+        return Response::text($body)
             ->withCacheControl(3600)
             ->withLiteSpeedCache(3600, ['seo', 'robots']);
     }
 
     public function adsTxt(Request $request): Response
     {
-        $content = $this->seo->generateAdsTxt();
+        $content = $this->cachedSeoString('seo:ads_txt', 3600, ['seo', 'ads_txt'], fn(): string => $this->seo->generateAdsTxt());
         if ($content === '') {
             return Response::error(HttpStatus::NOT_FOUND, 'ads.txt yapılandırılmamış.');
         }
@@ -63,7 +72,9 @@ final class SeoController
                 ->withHeader('X-Robots-Tag', 'noindex, nofollow');
         }
 
-        return Response::markdown($this->seo->generateLlmsTxt())
+        $body = $this->cachedSeoString('seo:llms_txt', 1800, ['seo', 'llms'], fn(): string => $this->seo->generateLlmsTxt());
+
+        return Response::markdown($body)
             ->withCacheControl(1800)
             ->withLiteSpeedCache(1800, ['seo', 'llms']);
     }
@@ -83,8 +94,11 @@ final class SeoController
                 ->withNoCache();
         }
 
+        $key = 'seo:feed_json:' . ($cleanLang ?? 'all');
+        $body = $this->cachedSeoString($key, 1800, ['feed', 'posts'], fn(): string => $this->feeds->renderJsonFeed($cleanLang));
+
         return (new Response(
-            $this->feeds->renderJsonFeed($cleanLang),
+            $body,
             HttpStatus::OK,
             ['Content-Type' => 'application/feed+json; charset=UTF-8'],
         ))
@@ -107,8 +121,11 @@ final class SeoController
                 ->withNoCache();
         }
 
+        $key = 'seo:feed_rss:' . ($cleanLang ?? 'all');
+        $body = $this->cachedSeoString($key, 1800, ['feed', 'posts'], fn(): string => $this->feeds->renderRssXml($cleanLang));
+
         return (new Response(
-            $this->feeds->renderRssXml($cleanLang),
+            $body,
             HttpStatus::OK,
             ['Content-Type' => 'application/rss+xml; charset=UTF-8'],
         ))
@@ -128,7 +145,14 @@ final class SeoController
 
     public function sitemapIndex(Request $request): Response
     {
-        return Response::xml($this->seo->generateSitemapIndex())
+        if ($this->seo->isHiddenFromSearch) {
+            return Response::xml($this->seo->generateSitemapIndex())
+                ->withNoCache();
+        }
+
+        $xml = $this->cachedSeoString('seo:sitemap_index', 1800, ['seo', 'sitemap'], fn(): string => $this->seo->generateSitemapIndex());
+
+        return Response::xml($xml)
             ->withCacheControl(1800)
             ->withLiteSpeedCache(1800, ['seo', 'sitemap']);
     }
@@ -140,7 +164,13 @@ final class SeoController
             return Response::error(HttpStatus::NOT_FOUND, 'Site haritası sayfası bulunamadı.');
         }
 
-        return Response::xml($this->seo->generatePostsSitemap('post', $page))
+        if ($this->seo->isHiddenFromSearch) {
+            return Response::xml($this->seo->generatePostsSitemap('post', $page))->withNoCache();
+        }
+
+        $xml = $this->cachedSeoString('seo:sitemap_posts:' . $page, 1800, ['seo', 'sitemap', 'posts'], fn(): string => $this->seo->generatePostsSitemap('post', $page));
+
+        return Response::xml($xml)
             ->withCacheControl(1800)
             ->withLiteSpeedCache(1800, ['seo', 'sitemap', 'posts']);
     }
@@ -152,16 +182,43 @@ final class SeoController
             return Response::error(HttpStatus::NOT_FOUND, 'Site haritası sayfası bulunamadı.');
         }
 
-        return Response::xml($this->seo->generatePostsSitemap('page', $page))
+        if ($this->seo->isHiddenFromSearch) {
+            return Response::xml($this->seo->generatePostsSitemap('page', $page))->withNoCache();
+        }
+
+        $xml = $this->cachedSeoString('seo:sitemap_pages:' . $page, 1800, ['seo', 'sitemap', 'pages'], fn(): string => $this->seo->generatePostsSitemap('page', $page));
+
+        return Response::xml($xml)
             ->withCacheControl(1800)
             ->withLiteSpeedCache(1800, ['seo', 'sitemap', 'pages']);
     }
 
     public function sitemapTaxonomies(Request $request): Response
     {
-        return Response::xml($this->seo->generateTaxonomiesSitemap())
+        if ($this->seo->isHiddenFromSearch) {
+            return Response::xml($this->seo->generateTaxonomiesSitemap())->withNoCache();
+        }
+
+        $xml = $this->cachedSeoString('seo:sitemap_tax', 1800, ['seo', 'sitemap', 'taxonomies'], fn(): string => $this->seo->generateTaxonomiesSitemap());
+
+        return Response::xml($xml)
             ->withCacheControl(1800)
             ->withLiteSpeedCache(1800, ['seo', 'sitemap', 'taxonomies']);
+    }
+
+    /**
+     * @param list<string> $tags
+     * @param callable(): string $producer
+     */
+    private function cachedSeoString(string $key, int $ttl, array $tags, callable $producer): string
+    {
+        if ($this->cache === null) {
+            return $producer();
+        }
+
+        $val = $this->cache->remember($key, $ttl, $producer, $tags);
+
+        return is_string($val) ? $val : $producer();
     }
 
     public function postMarkdown(Request $request): Response

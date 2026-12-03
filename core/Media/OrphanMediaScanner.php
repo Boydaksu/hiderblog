@@ -251,23 +251,46 @@ final class OrphanMediaScanner
     private function collectReferences(): array
     {
         $ids = [];
-        $chunks = [];
+        $matchedRefs = [];
+        $lastId = 0;
 
-        $postRows = $this->db->table('posts')
-            ->select('featured_image_id', 'content', 'excerpt', 'schema_data', 'canonical_url')
-            ->get();
+        while (true) {
+            $postRows = $this->db->table('posts')
+                ->select('id', 'featured_image_id', 'content', 'excerpt', 'schema_data', 'canonical_url')
+                ->where('id', '>', $lastId)
+                ->orderBy('id', 'ASC')
+                ->limit(50)
+                ->get();
 
-        foreach ($postRows as $row) {
-            $fid = (int) ($row['featured_image_id'] ?? 0);
-            if ($fid > 0) {
-                $ids[$fid] = true;
+            if ($postRows === []) {
+                break;
             }
-            foreach (['content', 'excerpt', 'schema_data', 'canonical_url'] as $field) {
-                if (is_string($row[$field] ?? null) && $row[$field] !== '') {
-                    $chunks[] = $row[$field];
+
+            foreach ($postRows as $row) {
+                $lastId = (int) $row['id'];
+                $fid = (int) ($row['featured_image_id'] ?? 0);
+                if ($fid > 0) {
+                    $ids[$fid] = true;
+                }
+                foreach (['content', 'excerpt', 'schema_data', 'canonical_url'] as $field) {
+                    $val = $row[$field] ?? null;
+                    if (!is_string($val) || $val === '') {
+                        continue;
+                    }
+                    if (preg_match_all('#/?(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9._-]+\.[a-zA-Z0-9]{2,6}#', $val, $m)) {
+                        foreach ($m[0] as $refToken) {
+                            $matchedRefs[$refToken] = true;
+                        }
+                    }
                 }
             }
+
+            if (count($postRows) < 50) {
+                break;
+            }
         }
+
+        $chunks = $matchedRefs !== [] ? [implode("\n", array_keys($matchedRefs))] : [];
 
         $userRows = $this->db->table('users')
             ->select('avatar_url')

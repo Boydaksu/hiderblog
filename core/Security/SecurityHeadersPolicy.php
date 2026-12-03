@@ -10,6 +10,7 @@ use Core\Event;
 use Core\Performance\SpeculationRules;
 use Core\Request;
 use Core\Response;
+use Core\ThemeManager;
 use Modules\Analytics\AnalyticsEngine;
 use Throwable;
 
@@ -298,7 +299,11 @@ final class SecurityHeadersPolicy
                 "connect-src 'self'",
             ];
         } else {
-            $scriptSrc = ["'self'", "'" . AnalyticsEngine::scriptHash() . "'"];
+            $scriptSrc = [
+                "'self'",
+                "'" . AnalyticsEngine::scriptHash() . "'",
+                "'" . ThemeManager::themeInitScriptHash() . "'",
+            ];
 
             if ($this->speculation !== null && $this->speculation->isEnabled) {
                 $scriptSrc[] = "'inline-speculation-rules'";

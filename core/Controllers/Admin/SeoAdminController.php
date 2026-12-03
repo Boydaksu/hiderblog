@@ -138,7 +138,6 @@ final class SeoAdminController
         $llms = $request->input('llms_txt_enabled') ? '1' : '0';
         $md = $request->input('markdown_endpoint') ? '1' : '0';
         $hidden = $request->input('seo_hide_from_search') ? '1' : '0';
-        $hiddenChanged = ($hidden === '1') !== $this->seo->isHiddenFromSearch;
         $siteDesc = trim((string) ($request->input('site_description') ?? ''));
         $key = trim((string) ($request->input('indexnow_key') ?? ''));
 
@@ -161,10 +160,7 @@ final class SeoAdminController
         }
 
         $this->seo->updateSettings($pairs);
-        if ($hiddenChanged) {
-            // Cached pages still carry the old robots meta.
-            $this->cache->purgeAll();
-        }
+        $this->cache->purgeAll();
 
         $user = $this->auth->user();
         $this->auth->recordAudit($user?->id, 'seo.settings', 'settings', null, [
@@ -190,6 +186,7 @@ final class SeoAdminController
 
         try {
             $id = $this->seo->createRedirect($source, $target, $code);
+            $this->cache->purgeAll();
             $user = $this->auth->user();
             $this->auth->recordAudit($user?->id, 'seo.redirect_create', 'redirect', $id, [
                 'source' => $source,
@@ -214,6 +211,7 @@ final class SeoAdminController
     {
         $id = (int) $request->routeParam('id', 0);
         $this->seo->deleteRedirect($id);
+        $this->cache->purgeAll();
 
         $user = $this->auth->user();
         $this->auth->recordAudit($user?->id, 'seo.redirect_delete', 'redirect', $id, [], $request->ip);
@@ -235,6 +233,7 @@ final class SeoAdminController
 
         try {
             $redirectId = $this->seo->convert404ToRedirect($id, $target, $code);
+            $this->cache->purgeAll();
             $user = $this->auth->user();
             $this->auth->recordAudit($user?->id, 'seo.404_convert', 'redirect', $redirectId, [
                 'log_id' => $id,

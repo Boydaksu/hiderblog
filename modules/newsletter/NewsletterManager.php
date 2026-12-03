@@ -369,9 +369,9 @@ final class NewsletterManager
             ];
         }
 
-        // Insert in chunks of 200 to stay safely below SQLite/MySQL placeholder limits
+        // Insert in chunks of 100 (7 columns × 100 = 700 <= SQLite 999 variable limit)
         $this->db->transaction(function () use ($rowsToInsert): void {
-            foreach (array_chunk($rowsToInsert, 200) as $chunk) {
+            foreach (array_chunk($rowsToInsert, 100) as $chunk) {
                 $this->db->table('mail_queue')->insertBatch($chunk);
             }
         });

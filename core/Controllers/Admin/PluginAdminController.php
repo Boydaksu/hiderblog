@@ -7,6 +7,7 @@ namespace Core\Controllers\Admin;
 use Core\Admin\AdminView;
 use Core\App;
 use Core\Auth;
+use Core\Cache;
 use Core\Config;
 use Core\Enums\HttpStatus;
 use Core\PluginManager;
@@ -27,6 +28,7 @@ final class PluginAdminController
         private readonly AdminView $view,
         private readonly PluginManager $plugins,
         private readonly ?App $app = null,
+        private readonly ?Cache $cache = null,
     ) {}
 
     public function index(Request $request): Response
@@ -91,6 +93,7 @@ final class PluginAdminController
         $user = $this->auth->user();
 
         if ($result['ok']) {
+            $this->purgeSiteCache();
             $this->auth->recordAudit($user?->id, 'plugin.activate', 'plugin', null, ['slug' => $slug], $request->ip);
             if ($request->wantsJson) {
                 return Response::json(['ok' => true, 'slug' => $slug]);
@@ -117,6 +120,7 @@ final class PluginAdminController
     {
         $slug = (string) $request->routeParam('slug', '');
         $this->plugins->deactivate($slug);
+        $this->purgeSiteCache();
         $user = $this->auth->user();
         $this->auth->recordAudit($user?->id, 'plugin.deactivate', 'plugin', null, ['slug' => $slug], $request->ip);
 
@@ -153,6 +157,7 @@ final class PluginAdminController
         } else {
             $this->plugins->disableEmergencySafeMode();
         }
+        $this->purgeSiteCache();
 
         $user = $this->auth->user();
         $this->auth->recordAudit($user?->id, 'plugin.safe_mode_toggled', 'plugin', null, [
@@ -166,5 +171,11 @@ final class PluginAdminController
         $this->session->flash('success', $enable ? 'Acil Safe Mode kilidi etkinleştirildi.' : 'Acil Safe Mode kilidi kaldırıldı.');
 
         return Response::redirect($this->config->adminPath . '/plugins', HttpStatus::SEE_OTHER);
+    }
+
+    private function purgeSiteCache(): void
+    {
+        $cache = $this->cache ?? ($this->app !== null && $this->app->has(Cache::class) ? $this->app->make(Cache::class) : null);
+        $cache?->purgeAll();
     }
 }

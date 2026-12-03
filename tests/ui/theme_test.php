@@ -136,13 +136,16 @@ try {
     $assert('single_author_box', str_contains($single, 'class="author-box"') && str_contains($single, 'Kısa biyografi.'));
     $assert('search_has_label', str_contains($home, '<label for="site-search" class="visually-hidden">'));
     $assert('theme_css_url_is_versioned', preg_match('#href="/theme-assets/style\.css\?v=[0-9a-f]{10}"#', $home) === 1);
-    $assert('color_toggle_button', str_contains($home, 'data-theme-toggle') && str_contains($home, ' hidden>') && preg_match('#<script src="/theme-assets/theme-mode\.js\?v=[0-9a-f]{10}"></script>#', $home) === 1, 'button hidden until the script shows it');
+    $homeRes = $app->handle(new Request(HttpMethod::GET, '/tr'));
+    $csp = (string) $homeRes->header('Content-Security-Policy');
+    $assert('color_toggle_button', str_contains($home, 'data-theme-toggle') && str_contains($home, ' hidden>') && preg_match('#<script src="/theme-assets/theme-mode\.js\?v=[0-9a-f]{10}" defer></script>#', $home) === 1, 'button hidden until the script shows it');
+    $assert('theme_init_script_csp_hashed', str_contains($home, 'data-theme-init') && str_contains($csp, Core\ThemeManager::themeInitScriptHash()) && preg_match("/script-src [^;]*'unsafe-inline'/", $csp) !== 1);
     $assert('single_rail_and_share', str_contains($single, 'class="article-rail"') && str_contains($single, 'class="share-inline"') && str_contains($single, 'https://www.linkedin.com/sharing/share-offsite/?url=http%3A%2F%2F127.0.0.1%2Ftr%2Ftema-yazisi'));
     $header = substr($single, (int) strpos($single, '<header class="article-header">'), (int) strpos($single, '</header>', (int) strpos($single, '<header class="article-header">')) - (int) strpos($single, '<header class="article-header">'));
     $assert('single_share_under_title', str_contains($header, 'class="share-inline"') && substr_count($single, 'class="share-inline"') === 1);
     $assert('single_rail_reading_progress', str_contains($single, 'data-rail-progress') && str_contains($single, 'data-rail-progress-value'));
     $assert('html_revalidates_in_browser', str_contains((string) $app->handle(new Request(HttpMethod::GET, '/tr/ucuncu-yazi'))->header('Cache-Control'), 'max-age=0, s-maxage='));
-    $assert('theme_has_no_inline_scripts', !preg_match('#<script(?![^>]*(application/ld\+json|data-post-id|src=))[^>]*>#', $home . $single), 'only JSON-LD and the analytics beacon may be inline');
+    $assert('theme_has_no_inline_scripts', !preg_match('#<script(?![^>]*(application/ld\+json|data-post-id|data-theme-init|src=))[^>]*>#', $home . $single), 'only JSON-LD, theme-init and the analytics beacon may be inline');
 
     // Child theme translation chain merges parent fallback + child overrides cleanly per locale.
     $parentT = $tmpRoot . '/parent-theme';

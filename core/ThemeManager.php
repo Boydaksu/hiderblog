@@ -22,6 +22,8 @@ use Throwable;
  */
 final class ThemeManager
 {
+    public const string THEME_INIT_SCRIPT = "try{var s=localStorage.getItem('hb-theme');if(s==='light'||s==='dark'){document.documentElement.setAttribute('data-theme',s);}}catch(e){}";
+
     private const array ALLOWED_ASSET_MIMES = [
         'css' => 'text/css; charset=UTF-8',
         'js' => 'application/javascript; charset=UTF-8',
@@ -38,6 +40,12 @@ final class ThemeManager
     public private(set) string $themesDir;
 
     private ?string $cachedActiveSlug = null;
+
+    /** @var array<string, ThemeManifest>|null */
+    private ?array $cachedDiscovered = null;
+
+    /** @var list<string>|null */
+    private ?array $cachedChain = null;
 
     public string $activeThemeSlug {
         get {
@@ -80,8 +88,12 @@ final class ThemeManager
      */
     public function discover(): array
     {
+        if ($this->cachedDiscovered !== null) {
+            return $this->cachedDiscovered;
+        }
+
         if (!is_dir($this->themesDir)) {
-            return [];
+            return $this->cachedDiscovered = [];
         }
 
         $themes = [];
@@ -101,7 +113,7 @@ final class ThemeManager
 
         ksort($themes);
 
-        return $themes;
+        return $this->cachedDiscovered = $themes;
     }
 
     /**
@@ -279,6 +291,10 @@ final class ThemeManager
      */
     public function resolutionChain(): array
     {
+        if ($this->cachedChain !== null) {
+            return $this->cachedChain;
+        }
+
         $themes = $this->discover();
         $activeSlug = $this->activeThemeSlug;
         $dirs = [];
@@ -295,7 +311,7 @@ final class ThemeManager
             $dirs[] = $themes['default']->directory;
         }
 
-        return $dirs;
+        return $this->cachedChain = $dirs;
     }
 
     /**
@@ -380,10 +396,15 @@ final class ThemeManager
             : '/theme-assets/' . $clean;
     }
 
+    public static function themeInitScriptHash(): string
+    {
+        return 'sha256-' . base64_encode(hash('sha256', self::THEME_INIT_SCRIPT, true));
+    }
+
     /**
      * Serves a static asset from the active or parent theme's assets/ directory with immutable cache headers.
      */
-    public function serveAsset(string $relativeAsset): ?Response
+    public function serveAsset(string $relativeAsset, ?Request $request = null): ?Response
     {
         $clean = ltrim(str_replace('\\', '/', trim($relativeAsset)), '/');
         if ($clean === '' || str_contains($clean, '..') || str_contains($clean, "\0")) {
@@ -406,16 +427,26 @@ final class ThemeManager
         }
 
         $etag = substr(hash('sha256', $content), 0, 20);
+        $cacheHeaders = [
+            'Cache-Control' => 'public, max-age=31536000, immutable',
+            'X-LiteSpeed-Cache-Control' => 'public, max-age=31536000',
+        ];
+
+        $ifNoneMatch = trim((string) ($request?->header('if-none-match') ?? ''));
+        if ($ifNoneMatch !== '' && ($ifNoneMatch === $etag || trim(str_replace(['W/', '"'], '', $ifNoneMatch)) === $etag)) {
+            return (new Response('', HttpStatus::NOT_MODIFIED, $cacheHeaders))->withETag($etag);
+        }
 
         return (new Response($content, HttpStatus::OK, [
             'Content-Type' => self::ALLOWED_ASSET_MIMES[$ext],
-            'Cache-Control' => 'public, max-age=31536000, immutable',
-        ]))->withETag($etag);
+        ] + $cacheHeaders))->withETag($etag);
     }
 
     public function resetActiveCache(): void
     {
         $this->cachedActiveSlug = null;
+        $this->cachedDiscovered = null;
+        $this->cachedChain = null;
         $this->cachedColorMode = null;
         $this->cachedAppearance = null;
     }

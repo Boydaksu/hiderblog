@@ -6,6 +6,7 @@ namespace Core\Controllers\Admin;
 
 use Core\Admin\AdminView;
 use Core\Auth;
+use Core\Cache;
 use Core\Config;
 use Core\Enums\HttpStatus;
 use Core\Request;
@@ -32,6 +33,7 @@ final class NewsletterAdminController
         private readonly AdminView $view,
         private readonly NewsletterManager $newsletter,
         private readonly AuthorizationPolicy $authz,
+        private readonly ?Cache $cache = null,
     ) {}
 
     public function index(Request $request): Response
@@ -279,6 +281,7 @@ final class NewsletterAdminController
     {
         try {
             $this->newsletter->saveSettings($request->allInput());
+            $this->cache?->purgeAll();
             $user = $this->auth->user();
             $this->auth->recordAudit($user?->id, 'newsletter.settings', 'settings', null, $this->newsletter->settingsSummary(), $request->ip);
             if ($request->wantsJson) {

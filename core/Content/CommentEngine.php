@@ -45,6 +45,9 @@ final class CommentEngine
 
     private readonly SafeHttpClient $safeHttp;
 
+    /** @var array<string, string|null> */
+    private array $settingsCache = [];
+
     public function __construct(
         private readonly Database $db,
         private readonly Config $config,
@@ -466,11 +469,17 @@ HTML;
 
     private function setting(string $key, string $default = ''): string
     {
+        if (array_key_exists($key, $this->settingsCache)) {
+            return $this->settingsCache[$key] ?? $default;
+        }
+
         try {
             $val = $this->db->table('settings')
                 ->where('setting_key', $key)
                 ->value('setting_value');
-            return is_string($val) ? $val : $default;
+            $this->settingsCache[$key] = is_string($val) ? $val : null;
+
+            return $this->settingsCache[$key] ?? $default;
         } catch (Throwable) {
             return $default;
         }

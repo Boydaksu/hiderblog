@@ -42,6 +42,9 @@ use Modules\Reactions\ReactionManager;
  */
 final class FrontController
 {
+    /** @var array<string, list<array<string, mixed>>> */
+    private array $categoriesCache = [];
+
     public function __construct(
         private readonly ThemeManager $themes,
         private readonly PostRepository $posts,
@@ -315,6 +318,17 @@ final class FrontController
                 );
             }
         }
+
+        $enrichedHtml = $this->enrichLocalImages($rendered->html);
+        if ($enrichedHtml !== $rendered->html) {
+            $rendered = new RenderedContent(
+                html: $enrichedHtml,
+                tocHtml: $rendered->tocHtml,
+                tocItems: $rendered->tocItems,
+                wordCount: $rendered->wordCount,
+                readingTimeMinutes: $rendered->readingTimeMinutes,
+            );
+        }
         $sidebarAdsHtml = $this->ads->isExcluded($postSlug, $categorySlugs)
             ? ''
             : $this->sidebarAds($visitorDevice);
@@ -369,9 +383,12 @@ final class FrontController
         $langSwitchUrls = [];
         $groupId = (int) ($post['translation_group_id'] ?? 0);
         if ($groupId > 0) {
-            foreach ($this->posts->translations($groupId) as $loc => $sib) {
+            $translations = is_array($post['translations'] ?? null)
+                ? $post['translations']
+                : $this->posts->translations($groupId);
+            foreach ($translations as $loc => $sib) {
                 if (($sib['status'] ?? '') === PostStatus::PUBLISHED->value && !empty($sib['slug'])) {
-                    $langSwitchUrls[$loc] = '/' . $loc . '/' . (string) $sib['slug'];
+                    $langSwitchUrls[(string) $loc] = '/' . (string) $loc . '/' . (string) $sib['slug'];
                 }
             }
         }
@@ -522,7 +539,7 @@ final class FrontController
     public function asset(Request $request): Response
     {
         $path = (string) $request->routeParam('path', '');
-        $response = $this->themes->serveAsset($path);
+        $response = $this->themes->serveAsset($path, $request);
 
         return $response ?? Response::error(HttpStatus::NOT_FOUND, 'Tema dosyası bulunamadı.');
     }
@@ -539,11 +556,10 @@ final class FrontController
         }
 
         $isFirstPage = $page === 1;
-        $cardPictures = $this->renderCardPictures($listing['items'], $isFirstPage);
         $cardCategories = $this->posts->primaryCategories(array_map(static fn(array $i): int => (int) $i['id'], $listing['items']));
         $topics = $isFirstPage
             ? array_slice(array_values(array_filter(
-                $this->taxonomies->list(TaxonomyType::CATEGORY, $lang),
+                $this->allCategories($lang),
                 static fn(array $t): bool => (int) ($t['post_count'] ?? 0) > 0,
             )), 0, 10)
             : [];
@@ -561,7 +577,14 @@ final class FrontController
             }
             $editorPicks = $this->posts->editorPicks($lang, 4);
         }
-        $pickPictures = $this->renderCardPictures($editorPicks, false, true);
+
+        $neededMediaIds = array_merge(
+            array_map(static fn(array $i): int => (int) ($i['featured_image_id'] ?? 0), $listing['items']),
+            array_map(static fn(array $i): int => (int) ($i['featured_image_id'] ?? 0), $editorPicks),
+        );
+        $preloadedMedia = $this->media->findByIds($neededMediaIds);
+        $cardPictures = $this->renderCardPictures($listing['items'], $isFirstPage, false, $preloadedMedia);
+        $pickPictures = $this->renderCardPictures($editorPicks, false, true, $preloadedMedia);
 
         $siteName = $this->seo->siteName;
         $siteDesc = $this->seo->setting('site_description', '');
@@ -577,8 +600,8 @@ final class FrontController
             'robots' => $index['robots'],
             'lang' => $lang,
             'kind' => 'home',
-            'image_url' => $this->firstImageUrl($listing['items']),
-            'alternates' => $isFirstPage ? $this->homeAlternates() : [],
+            'image_url' => $this->firstImageUrl($listing['items'], $preloadedMedia),
+            'alternates' => $isFirstPage ? $this->homeAlternates($lang, (int) $listing['total']) : [],
             'items' => $listing['items'],
         ]);
 
@@ -704,11 +727,12 @@ final class FrontController
 
     /**
      * @param list<array<string, mixed>> $items
+     * @param array<int, \Core\Media\MediaItem>|null $preloadedMedia
      * @return array<int, string>
      */
-    private function renderCardPictures(array $items, bool $withLead = false, bool $lazyAll = false): array
+    private function renderCardPictures(array $items, bool $withLead = false, bool $lazyAll = false, ?array $preloadedMedia = null): array
     {
-        $media = $this->media->findByIds(array_map(static fn(array $i): int => (int) ($i['featured_image_id'] ?? 0), $items));
+        $media = $preloadedMedia ?? $this->media->findByIds(array_map(static fn(array $i): int => (int) ($i['featured_image_id'] ?? 0), $items));
         $map = [];
         foreach (array_values($items) as $idx => $item) {
             $m = $media[(int) ($item['featured_image_id'] ?? 0)] ?? null;
@@ -732,10 +756,11 @@ final class FrontController
      * Featured image of the first post that has one (archive og:image).
      *
      * @param list<array<string, mixed>> $items
+     * @param array<int, \Core\Media\MediaItem>|null $preloadedMedia
      */
-    private function firstImageUrl(array $items): ?string
+    private function firstImageUrl(array $items, ?array $preloadedMedia = null): ?string
     {
-        $media = $this->media->findByIds(array_map(static fn(array $i): int => (int) ($i['featured_image_id'] ?? 0), $items));
+        $media = $preloadedMedia ?? $this->media->findByIds(array_map(static fn(array $i): int => (int) ($i['featured_image_id'] ?? 0), $items));
         foreach ($items as $item) {
             $m = $media[(int) ($item['featured_image_id'] ?? 0)] ?? null;
             if ($m !== null && $m->isImage()) {
@@ -751,11 +776,14 @@ final class FrontController
      *
      * @return array<string, string>
      */
-    private function homeAlternates(): array
+    private function homeAlternates(?string $knownLang = null, ?int $knownTotal = null): array
     {
         $out = [];
         foreach ($this->configuredLocales() as $loc) {
-            if ((int) $this->posts->publishedCards($loc, 1, 1)['total'] > 0) {
+            $hasPosts = ($knownLang !== null && $loc === $knownLang)
+                ? ($knownTotal ?? 0) > 0
+                : ((int) $this->posts->publishedCards($loc, 1, 1)['total'] > 0);
+            if ($hasPosts) {
                 $out[$loc] = $this->seo->siteUrl . '/' . $loc;
             }
         }
@@ -810,9 +838,17 @@ final class FrontController
     /**
      * @return list<array<string, mixed>>
      */
+    private function allCategories(string $lang): array
+    {
+        return $this->categoriesCache[$lang] ??= $this->taxonomies->list(TaxonomyType::CATEGORY, $lang);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function navCategories(string $lang): array
     {
-        return array_slice($this->taxonomies->list(TaxonomyType::CATEGORY, $lang), 0, 6);
+        return array_slice($this->allCategories($lang), 0, 6);
     }
 
     /**
@@ -850,6 +886,48 @@ final class FrontController
         }
 
         return $this->newsletter->renderSubscribeForm($lang, $returnPath);
+    }
+
+    /**
+     * Enriches inline `/uploads/...` <img> tags in article HTML with intrinsic
+     * width/height and responsive WebP srcset in one batch query.
+     */
+    private function enrichLocalImages(string $html): string
+    {
+        if (!str_contains($html, '/uploads/') || preg_match_all('/<img\b[^>]*\bsrc=["\'](\/uploads\/[^"\'?#]+)["\'][^>]*>/i', $html, $matches) < 1) {
+            return $html;
+        }
+
+        $mediaMap = $this->media->findByPaths($matches[1]);
+        if ($mediaMap === []) {
+            return $html;
+        }
+
+        return preg_replace_callback('/<img\b([^>]*)>/i', static function (array $m) use ($mediaMap): string {
+            $attrs = $m[1];
+            if (preg_match('/\bsrc=["\'](\/uploads\/[^"\'?#]+)["\']/i', $attrs, $srcM) !== 1) {
+                return $m[0];
+            }
+            $item = $mediaMap[$srcM[1]] ?? null;
+            if ($item === null || !$item->isImage()) {
+                return $m[0];
+            }
+            $extra = '';
+            if ($item->width !== null && $item->width > 0 && preg_match('/\bwidth\s*=/i', $attrs) !== 1) {
+                $extra .= ' width="' . $item->width . '"';
+            }
+            if ($item->height !== null && $item->height > 0 && preg_match('/\bheight\s*=/i', $attrs) !== 1) {
+                $extra .= ' height="' . $item->height . '"';
+            }
+            $srcset = $item->srcset('webp');
+            if ($srcset !== '' && preg_match('/\bsrcset\s*=/i', $attrs) !== 1) {
+                $extra .= ' srcset="' . Response::escape($srcset) . '" sizes="(max-width: 768px) 100vw, 760px"';
+            }
+            if ($extra === '') {
+                return $m[0];
+            }
+            return '<img' . $attrs . $extra . '>';
+        }, $html) ?? $html;
     }
 
     /**
